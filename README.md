@@ -1,17 +1,136 @@
-# routa
+<p align="center">
+  <img src="assets/images/routa_logo.png" width="112" alt="Routa logo" />
+</p>
 
-Routa - a precise, lightweight proxy client
+<h1 align="center">Routa</h1>
 
-## Getting Started
+<p align="center">精密、轻量的通用代理客户端<br/>Flutter · <code>hiddify-sing-box</code></p>
 
-This project is a starting point for a Flutter application.
+Routa（*Route + Aura*）把“线路管理”和“分流策略”彻底拆开：订阅只提供节点池，场景卡片、自定义规则和出口选择则独立保存、随改随生效。界面遵循精密仪器风和“简约 / 专业”双信息密度，优先保证低内存、低耗电和克制的动效。
 
-A few resources to get you started if this is your first Flutter project:
+## 功能特性
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+- **全协议订阅解析**：订阅 URL / 剪贴板 / 扫码 / `routa://`、`clash://` 深链导入；解析 Clash YAML、Base64 分享链接列表、原生 `sing-box` JSON、Clash Provider，覆盖 VLESS、VMess、Trojan、Shadowsocks、Hysteria2、TUIC、WireGuard、AnyTLS、SOCKS/HTTP 及 XHTTP/REALITY/Encryption 等扩展参数
+- **统一配置编译器**：把节点池、场景分流、自定义规则、DNS 与 Tailscale 输出为标准 `sing-box` JSON，并在运行时热重载
+- **场景化分流**：按「自定义规则 > 场景规则集 > 兜底策略」三层匹配；内置 AI / 开发 / 流媒体 / 国内直连 / 广告拦截等场景卡片，支持二进制 `.srs` 规则集与自定义远程规则集
+- **分流透视与实时监控**：输入域名或 IP 查询命中的规则、场景与出口；监控页提供活跃连接、最近连接历史、一键分流和环形日志缓冲
+- **节点与策略组**：Selector / URLTest / Fallback 策略组、自定义节点组、并发延迟测速、一键换更稳线路
+- **系统集成**：Android 端支持原生 `VpnService`（独立 `:vpn` 进程）、分应用代理、快捷设置磁贴、前台通知；Windows 端支持系统代理（带崩溃恢复）、系统托盘和开机自启
+- **体验细节**：简体中文 / English、深浅主题与多强调色（默认曜石单色）、配置备份与恢复
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+> 更完整的产品规划见 [`FEATURES.md`](FEATURES.md)，UI/UE 重设计说明见 [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md)。两份文档中的勾选状态尚未与代码进度同步，以实际代码与测试为准。
+
+## 平台状态
+
+| 平台 | 状态 | 说明 |
+| :--- | :--- | :--- |
+| **Android (arm64-v8a)** | 主要平台 | 通过 `libbox.aar` 拉起内核；`minSdk 24`，仅打包 `arm64-v8a` |
+| **Windows** | 开发中 | 已接系统代理接管/恢复、托盘基础菜单、开机自启；TUN/Wintun 与提权服务尚未实现 |
+
+## 快速开始
+
+### 环境要求
+
+- Flutter **3.50.4**（对应 `pubspec.yaml` 中 Dart SDK `^3.14.4`）
+- JDK 17（构建 Android）
+- Android SDK（`compileSdk` 由 Flutter 提供，当前环境为 SDK 36）
+- Windows 构建需要 Visual Studio 2022（Desktop development with C++）
+- 运行 `flutter doctor` 确认工具链就绪
+
+### 获取代码与依赖
+
+```bash
+git clone <your-repo-url> routa
+cd routa
+flutter pub get
+```
+
+### 内核二进制准备
+
+业务层只生成标准 `sing-box` JSON，内核以 `hiddify-sing-box` 为运行时：
+
+- **Android**：`android/app/libs/libbox.aar` 已随仓库提供，无需额外操作。
+- **Windows**：内核可执行文件与依赖**不入库**（`windows/core/*.exe`、`*.dll` 已被忽略）。请将匹配版本的 `routa-core.exe` 与 `libcronet.dll` 放到 `windows/core/`（保留 `CORE-LICENSE.txt`）。
+  - 开发态（从项目根目录运行）会自动在 `windows/core/` 查找内核；安装包旁则查找 `routa-core.exe` 或 `core/routa-core.exe`。
+  - 也可以用环境变量 `ROUTA_CORE_PATH` 指定内核可执行文件的绝对路径。
+
+### 运行与构建
+
+```bash
+# 静态检查与测试
+flutter analyze
+flutter test
+
+# 运行
+flutter run -d windows
+flutter run -d <android-device-id>
+
+# 构建
+flutter build windows --release
+flutter build apk --release     # 产物：build/app/outputs/flutter-apk/app-release.apk
+```
+
+#### Android 发布签名（可选）
+
+`android/app/build.gradle.kts` 会在缺少签名配置时回退到 debug 签名。正式发布时把 keystore 放到 `android/app/`，并创建 `android/key.properties`：
+
+```properties
+storePassword=<store password>
+keyPassword=<key password>
+keyAlias=routa
+storeFile=routa-release.jks
+```
+
+`storeFile` 相对于 `android/app/` 解析（也可填绝对路径）。`android/key.properties` 与 `*.jks` / `*.keystore` 已加入 `.gitignore`，切勿提交。
+
+## 项目结构
+
+```text
+lib/
+├── app/                  # 入口、主题（曜石设计系统）、5 Tab 外壳、全局状态、公共组件与抽屉
+│   └── state/            # AppController（连接、订阅、分流、测速、导入导出）
+├── core/
+│   ├── compiler/         # sing-box 配置编译器
+│   ├── engine/           # 内核生命周期、Clash API、系统代理、Android VPN 通道、自启动
+│   ├── import/           # routa:// / clash:// 深链解析
+│   ├── models/           # 设置、节点、订阅、分流模型
+│   ├── parser/           # 订阅抓取与多格式解析
+│   ├── routing/          # 场景目录、路由透视、.srs 规则集管理
+│   └── storage/          # JSON 文件持久化（原子写入 + 备份）
+└── features/             # Dashboard / Proxies / Routing / Activity / Settings 五大页面
+
+android/app/src/main/kotlin/app/routa/routa/
+├── MainActivity.kt       # MethodChannel / EventChannel、深链与扫码入口
+├── RoutaVpnService.kt    # 独立 :vpn 进程中的 libbox VpnService
+├── RoutaVpnState.kt      # 原生连接状态与 connectedAt 持久化
+└── RoutaTileService.kt   # 快捷设置磁贴
+
+windows/                  # Windows runner（Flutter 桌面外壳）
+└── core/                 # 内核二进制目录（exe/dll 不入库，仅保留许可证）
+
+test/                     # 单元与 Widget 测试（解析器、编译器、路由透视、状态逻辑、窄屏溢出）
+```
+
+状态管理使用 **Riverpod 3**，持久化为单个 `store.json`（写入时保留 `.bak`），不依赖数据库。
+
+## 本地数据位置
+
+| 平台 | 配置与缓存目录 |
+| :--- | :--- |
+| Windows | `%APPDATA%\Routa` |
+| Android | 应用私有目录 `filesDir/routa` |
+
+目录下包含 `store.json`、`runtime/`（运行时配置与系统代理备份）、`rulesets/`（`.srs` 缓存）、`logs/`、`backups/`、`core/`。设置页也提供配置备份导出 / 导入。
+
+## 测试与 CI
+
+- `flutter analyze` 与 `flutter test` 应保持零问题、全部通过；修改解析器、编译器、路由逻辑时请补充对应测试。
+- GitHub Actions 配置见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)，包含三个 job：
+  1. **Analyze & Test**（ubuntu-latest）
+  2. **Build Android APK**（ubuntu-latest + JDK 17；无签名密钥时使用 debug 签名，仅作编译验证，并上传 APK artifact）
+  3. **Build Windows**（windows-latest；验证 Flutter 侧编译并上传 Release 目录 artifact，不含未入库的内核二进制）
+
+## 第三方与许可
+
+- 内核运行时来自 `hiddify-sing-box`（`libbox`），遵循 GPLv3 及附加命名限制，详见 [`windows/core/CORE-LICENSE.txt`](windows/core/CORE-LICENSE.txt)。
+- 本仓库目前尚未添加根目录 `LICENSE` 文件；对外分发前请按内核许可证要求补齐。
