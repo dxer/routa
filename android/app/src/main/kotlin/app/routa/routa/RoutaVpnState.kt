@@ -12,11 +12,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/// Cross-process VPN start options (per-app routing + notification node name).
+/// Cross-process VPN start options (per-app routing + notification display).
 data class VpnOptions(
     val perAppMode: String = "off",
     val perAppList: List<String> = emptyList(),
     val nodeName: String = "",
+    val language: String = "zh",
+    val proxyMode: String = "rule",
+    val notifyShowSpeed: Boolean = true,
+    val notifyShowNode: Boolean = true,
+    val clashApiPort: Int = 9090,
 )
 
 /// Shared VPN status snapshot.
@@ -209,7 +214,17 @@ object RoutaVpnState {
 
     /// Single-writer cross-process options file (replaces multi-process
     /// SharedPreferences, whose per-process cache is unreliable across `:vpn`).
-    fun saveVpnOptions(context: Context, perAppMode: String, perAppList: List<String>, nodeName: String) {
+    fun saveVpnOptions(
+        context: Context,
+        perAppMode: String,
+        perAppList: List<String>,
+        nodeName: String,
+        language: String = "zh",
+        proxyMode: String = "rule",
+        notifyShowSpeed: Boolean = true,
+        notifyShowNode: Boolean = true,
+        clashApiPort: Int = 9090,
+    ) {
         synchronized(this) {
             try {
                 val file = optionsFile(context)
@@ -217,6 +232,11 @@ object RoutaVpnState {
                     .put("perAppMode", perAppMode)
                     .put("perAppList", JSONArray(perAppList))
                     .put("nodeName", nodeName)
+                    .put("language", language)
+                    .put("proxyMode", proxyMode)
+                    .put("notifyShowSpeed", notifyShowSpeed)
+                    .put("notifyShowNode", notifyShowNode)
+                    .put("clashApiPort", clashApiPort)
                 atomicWrite(file, json.toString())
             } catch (_: Throwable) {
             }
@@ -239,6 +259,11 @@ object RoutaVpnState {
                     perAppMode = json.optString("perAppMode", "off"),
                     perAppList = list,
                     nodeName = json.optString("nodeName", activeNodeName),
+                    language = json.optString("language", "zh").ifEmpty { "zh" },
+                    proxyMode = json.optString("proxyMode", "rule").ifEmpty { "rule" },
+                    notifyShowSpeed = json.optBoolean("notifyShowSpeed", true),
+                    notifyShowNode = json.optBoolean("notifyShowNode", true),
+                    clashApiPort = json.optInt("clashApiPort", 9090).let { if (it in 1024..65535) it else 9090 },
                 )
             } catch (_: Throwable) {
                 VpnOptions(nodeName = activeNodeName)

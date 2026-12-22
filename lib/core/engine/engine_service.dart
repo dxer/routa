@@ -270,6 +270,11 @@ class EngineService {
           perAppMode: settings.perAppMode,
           perAppList: settings.perAppList,
           nodeName: nodeName,
+          language: settings.language,
+          proxyMode: settings.proxyMode.name,
+          notifyShowSpeed: settings.notifyShowSpeed,
+          notifyShowNode: settings.notifyShowNode,
+          clashApiPort: settings.clashApiPort,
         );
         // Wait briefly for the service to reach connected state or Clash API readiness.
         final deadline = DateTime.now().add(const Duration(seconds: 12));
@@ -465,6 +470,11 @@ class EngineService {
           perAppMode: settings.perAppMode,
           perAppList: settings.perAppList,
           nodeName: nodeName,
+          language: settings.language,
+          proxyMode: settings.proxyMode.name,
+          notifyShowSpeed: settings.notifyShowSpeed,
+          notifyShowNode: settings.notifyShowNode,
+          clashApiPort: settings.clashApiPort,
         );
         appendLog('info', 'Routing configuration hot-reloaded', 'app');
         return;
@@ -475,9 +485,19 @@ class EngineService {
     await restart(configJson: configJson, settings: settings, nodeName: nodeName);
   }
 
-  Future<void> updateActiveNode(String nodeName) async {
+  Future<void> updateNotificationDisplay({
+    required String nodeName,
+    required AppSettings settings,
+  }) async {
     if (Platform.isAndroid) {
-      await AndroidVpnChannel.updateNodeName(nodeName);
+      await AndroidVpnChannel.updateVpnDisplay(
+        nodeName: nodeName,
+        language: settings.language,
+        proxyMode: settings.proxyMode.name,
+        notifyShowSpeed: settings.notifyShowSpeed,
+        notifyShowNode: settings.notifyShowNode,
+        clashApiPort: settings.clashApiPort,
+      );
     }
   }
 

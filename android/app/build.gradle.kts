@@ -79,6 +79,8 @@ kotlin {
 
 dependencies {
     implementation(files("libs/libbox.aar"))
+    // Local WebSocket client for the Android notification live-speed stream.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
 
 flutter {

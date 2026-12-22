@@ -4,8 +4,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
@@ -18,11 +20,14 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.Process
+import android.os.SystemClock
 import android.system.OsConstants
 import android.util.Base64
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import io.nekohasekai.libbox.AutoRedirectHandlerRef
 import io.nekohasekai.libbox.AutoRedirectSession
 import io.nekohasekai.libbox.BridgeOptions
@@ -52,6 +57,12 @@ import io.nekohasekai.libbox.newCommandServer
 import io.nekohasekai.libbox.checkConfig as libboxCheckConfig
 import io.nekohasekai.libbox.setup as libboxSetup
 import io.nekohasekai.libbox.version as libboxVersion
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONObject
 import java.io.File
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -59,7 +70,9 @@ import java.net.InetSocketAddress
 import java.net.InterfaceAddress
 import java.net.NetworkInterface
 import java.security.KeyStore
+import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
@@ -72,6 +85,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         const val ACTION_STOP = "app.routa.routa.ACTION_STOP"
         const val ACTION_RELOAD = "app.routa.routa.ACTION_RELOAD"
         const val ACTION_UPDATE_NODE = "app.routa.routa.ACTION_UPDATE_NODE"
+        const val ACTION_UPDATE_DISPLAY = "app.routa.routa.ACTION_UPDATE_DISPLAY"
         const val ACTION_CHECK_CONFIG = "app.routa.routa.ACTION_CHECK_CONFIG"
         const val ACTION_CHECK_RESULT = "app.routa.routa.ACTION_CHECK_RESULT"
         const val EXTRA_CONFIG_PATH = "config_path"
@@ -145,10 +159,50 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
+    @Volatile
+    private var isScreenOn: Boolean = true
+
+    @Volatile
+    private var foregroundStarted: Boolean = false
+
+    private var screenReceiver: BroadcastReceiver? = null
+
+    @Volatile
+    private var trafficGeneration: Int = 0
+
+    @Volatile
+    private var trafficSocket: WebSocket? = null
+
+    @Volatile
+    private var trafficConnecting: Boolean = false
+
+    private var trafficRetryAttempt: Int = 0
+    private var trafficRetryRunnable: Runnable? = null
+    private var trafficNotifyRunnable: Runnable? = null
+    private var lastTrafficNotifyMs: Long = 0L
+
+    @Volatile
+    private var hasTrafficSample: Boolean = false
+
+    @Volatile
+    private var latestUp: Long = 0L
+
+    @Volatile
+    private var latestDown: Long = 0L
+
+    private val httpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(2, TimeUnit.SECONDS)
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            .pingInterval(30, TimeUnit.SECONDS)
+            .build()
+    }
+
     override fun onCreate() {
         super.onCreate()
         RoutaVpnState.bindContext(this)
         connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        registerScreenReceiver()
         createNotificationChannel()
     }
 
@@ -162,10 +216,34 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 val nodeName = intent.getStringExtra(EXTRA_NODE_NAME) ?: ""
                 RoutaVpnState.activeNodeName = nodeName
                 val current = RoutaVpnState.readVpnOptions(this)
-                RoutaVpnState.saveVpnOptions(this, current.perAppMode, current.perAppList, nodeName)
+                RoutaVpnState.saveVpnOptions(
+                    this,
+                    current.perAppMode,
+                    current.perAppList,
+                    nodeName,
+                    current.language,
+                    current.proxyMode,
+                    current.notifyShowSpeed,
+                    current.notifyShowNode,
+                    current.clashApiPort,
+                )
                 if (RoutaVpnState.status == "connected") {
-                    updateNotification("Connected", nodeName)
                     RoutaVpnState.update("connected")
+                    mainHandler.post { onConnectedUi() }
+                }
+                return START_STICKY
+            }
+            ACTION_UPDATE_DISPLAY -> {
+                val latest = RoutaVpnState.readVpnOptions(this)
+                RoutaVpnState.activeNodeName = latest.nodeName
+                mainHandler.post {
+                    createNotificationChannel()
+                    if (RoutaVpnState.status == "connected") {
+                        startTrafficMonitorIfNeeded()
+                    } else {
+                        stopTrafficMonitor()
+                    }
+                    refreshNotification()
                 }
                 return START_STICKY
             }
@@ -226,7 +304,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 val perAppList = intent?.getStringArrayListExtra(EXTRA_PER_APP_LIST)
                     ?: opts.perAppList
                 RoutaVpnState.activeNodeName = nodeName
-                startForegroundCompat(buildNotification("Connecting...", nodeName))
+                startForegroundCompat()
                 startVpnInternal(cfgPath, nodeName, perAppMode, perAppList)
                 return START_STICKY
             }
@@ -247,6 +325,8 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         if (RoutaVpnState.status != "disconnected" && RoutaVpnState.status != "error") {
             RoutaVpnState.update("disconnected")
         }
+        unregisterScreenReceiver()
+        stopTrafficMonitor()
         try {
             closeServerAndTun()
         } catch (_: Throwable) {
@@ -258,7 +338,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     private fun reloadVpnInternal(configPath: String, nodeName: String, perAppMode: String, perAppList: List<String>) {
         val existingServer = commandServer
         if (existingServer == null) {
-            startForegroundCompat(buildNotification("Connecting...", nodeName))
+            startForegroundCompat()
             startVpnInternal(configPath, nodeName, perAppMode, perAppList)
             return
         }
@@ -281,7 +361,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     ),
                 )
                 RoutaVpnState.update("connected")
-                mainHandler.post { updateNotification("Connected", nodeName) }
+                mainHandler.post { onConnectedUi() }
             } catch (t: Throwable) {
                 Log.w(TAG, "Hot reload failed; falling back to full restart", t)
                 closeServerAndTun()
@@ -313,6 +393,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
     private fun startVpnInternal(configPath: String, nodeName: String, perAppMode: String, perAppList: List<String>) {
         RoutaVpnState.update("connecting")
+        mainHandler.post { refreshNotification() }
         executor.execute {
             try {
                 ensureLibboxSetup(applicationContext)
@@ -340,9 +421,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 )
 
                 RoutaVpnState.update("connected")
-                mainHandler.post {
-                    updateNotification("Connected", nodeName)
-                }
+                mainHandler.post { onConnectedUi() }
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to start VPN", t)
                 closeServerAndTun()
@@ -365,6 +444,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             return
         }
         RoutaVpnState.update("disconnecting")
+        stopTrafficMonitor()
         executor.execute {
             closeServerAndTun()
             RoutaVpnState.update("disconnected")
@@ -378,6 +458,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     }
 
     private fun closeServerAndTun() {
+        stopTrafficMonitor()
         unregisterNetworkMonitor()
         try {
             commandServer?.closeService()
@@ -710,7 +791,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     override fun registerMyInterface(name: String) {}
 
     override fun sendNotification(notification: CoreNotification) {
-        updateNotification(notification.title, notification.body)
+        mainHandler.post { refreshNotification() }
     }
 
     override fun cancelNotification(identifier: String, typeID: Int) {}
@@ -783,22 +864,71 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     // Notification helpers
     // -------------------------------------------------------------------------
 
+    private fun options(): VpnOptions = RoutaVpnState.readVpnOptions(this)
+
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val en = options().language == "en"
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Routa VPN",
+                if (en) "Routa VPN status" else "Routa VPN 状态",
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "Routa VPN connection status"
+                description = if (en) "VPN connection status and live speed" else "VPN 连接状态与实时速率"
                 setShowBadge(false)
+                enableVibration(false)
+                setSound(null, null)
             }
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(channel)
         }
     }
 
-    private fun buildNotification(title: String, body: String): Notification {
+    private fun formatRateValue(bytesPerSecond: Long): String {
+        val value = bytesPerSecond.coerceAtLeast(0L).toDouble()
+        if (value < 1024.0) return "${value.toLong()} B/s"
+        val units = arrayOf("KB/s", "MB/s", "GB/s", "TB/s")
+        var scaled = value / 1024.0
+        var unit = 0
+        while (scaled >= 1024.0 && unit < units.size - 1) {
+            scaled /= 1024.0
+            unit++
+        }
+        val text = if (scaled >= 100.0) {
+            String.format(Locale.US, "%.0f", scaled)
+        } else {
+            String.format(Locale.US, "%.1f", scaled)
+        }
+        return "$text ${units[unit]}"
+    }
+
+    private fun formatRate(down: Long, up: Long): String =
+        "↓ ${formatRateValue(down)}  ↑ ${formatRateValue(up)}"
+
+    private fun buildNotification(): Notification {
+        val opts = options()
+        val en = opts.language == "en"
+        val status = RoutaVpnState.status
+        val connected = status == "connected"
+        val node = opts.nodeName.trim()
+        val showNode = opts.notifyShowNode && node.isNotEmpty()
+        val showSpeed = connected && opts.notifyShowSpeed && isScreenOn && hasTrafficSample
+        val modeLabel = when (opts.proxyMode) {
+            "global" -> if (en) "Global" else "全局模式"
+            "direct" -> if (en) "Direct" else "直连模式"
+            else -> if (en) "Rule" else "规则模式"
+        }
+        val stateLabel = when (status) {
+            "connected" -> if (en) "Connected" else "已连接"
+            "disconnecting" -> if (en) "Disconnecting" else "正在断开"
+            else -> if (en) "Connecting" else "正在连接"
+        }
+        val contentParts = mutableListOf<String>()
+        if (showNode) contentParts.add(node)
+        if (showSpeed) contentParts.add(formatRate(latestDown, latestUp))
+        if (contentParts.isEmpty()) contentParts.add(if (connected) modeLabel else stateLabel)
+        val content = contentParts.joinToString(" · ")
+
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -817,36 +947,257 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Routa · $title")
-            .setContentText(body.ifEmpty { "VPN service active" })
+
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_routa)
+            .setContentTitle("Routa · $stateLabel")
+            .setContentText(content)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openPending)
-            .addAction(0, "Disconnect", stopPending)
-            .build()
+            .addAction(0, if (en) "Disconnect" else "断开连接", stopPending)
+        if (connected) {
+            if (content != modeLabel) builder.setSubText(modeLabel)
+            val since = RoutaVpnState.connectedAtEpochMs
+            if (since != null) {
+                builder.setWhen(since).setShowWhen(true).setUsesChronometer(true)
+            } else {
+                builder.setShowWhen(false)
+            }
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText("$content\n$modeLabel"))
+        } else {
+            builder.setShowWhen(false)
+        }
+        return builder.build()
     }
 
-    private fun startForegroundCompat(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+    private fun startForegroundCompat() {
+        foregroundStarted = true
+        val notification = buildNotification()
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (t: Throwable) {
+            foregroundStarted = false
+            throw t
         }
     }
 
-    private fun updateNotification(title: String, body: String) {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIFICATION_ID, buildNotification(title, body))
+    private fun refreshNotification() {
+        if (!foregroundStarted) return
+        try {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(NOTIFICATION_ID, buildNotification())
+        } catch (_: Throwable) {
+        }
     }
 
     private fun stopForegroundCompat() {
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        foregroundStarted = false
+        try {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } catch (_: Throwable) {
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Live speed monitor for the notification (screen-on only)
+    // -------------------------------------------------------------------------
+
+    private fun registerScreenReceiver() {
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        isScreenOn = pm?.isInteractive ?: true
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                val nowOn = when (intent?.action) {
+                    Intent.ACTION_SCREEN_ON -> true
+                    Intent.ACTION_SCREEN_OFF -> false
+                    else -> isScreenOn
+                }
+                if (nowOn == isScreenOn) return
+                isScreenOn = nowOn
+                if (nowOn) {
+                    startTrafficMonitorIfNeeded()
+                    refreshNotification()
+                } else {
+                    stopTrafficMonitor(refresh = true)
+                }
+            }
+        }
+        screenReceiver = receiver
+        try {
+            ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun unregisterScreenReceiver() {
+        val receiver = screenReceiver ?: return
+        screenReceiver = null
+        try {
+            unregisterReceiver(receiver)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun startTrafficMonitorIfNeeded() {
+        val opts = options()
+        val shouldRun = foregroundStarted &&
+            RoutaVpnState.status == "connected" &&
+            opts.notifyShowSpeed &&
+            isScreenOn
+        if (!shouldRun) {
+            stopTrafficMonitor()
+            return
+        }
+        if (trafficSocket != null || trafficConnecting) return
+        trafficRetryRunnable?.let { mainHandler.removeCallbacks(it) }
+        trafficRetryRunnable = null
+        val gen = ++trafficGeneration
+        trafficConnecting = true
+        val request = try {
+            Request.Builder().url("ws://127.0.0.1:${opts.clashApiPort}/traffic").build()
+        } catch (_: Throwable) {
+            trafficConnecting = false
+            return
+        }
+        try {
+            httpClient.newWebSocket(request, object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    mainHandler.post {
+                        if (gen != trafficGeneration) {
+                            try {
+                                webSocket.close(1000, null)
+                            } catch (_: Throwable) {
+                            }
+                            return@post
+                        }
+                        trafficConnecting = false
+                        trafficSocket = webSocket
+                        trafficRetryAttempt = 0
+                    }
+                }
+
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    try {
+                        val json = JSONObject(text)
+                        val up = json.optLong("up", 0L).coerceAtLeast(0L)
+                        val down = json.optLong("down", 0L).coerceAtLeast(0L)
+                        mainHandler.post {
+                            if (gen != trafficGeneration) return@post
+                            latestUp = up
+                            latestDown = down
+                            hasTrafficSample = true
+                            scheduleTrafficNotification()
+                        }
+                    } catch (_: Throwable) {
+                    }
+                }
+
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                    mainHandler.post {
+                        if (gen != trafficGeneration) return@post
+                        trafficConnecting = false
+                        if (trafficSocket === webSocket) trafficSocket = null
+                        val hadSample = hasTrafficSample
+                        hasTrafficSample = false
+                        if (hadSample) refreshNotification()
+                        scheduleTrafficRetry()
+                    }
+                }
+
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                    mainHandler.post {
+                        if (gen != trafficGeneration) return@post
+                        trafficConnecting = false
+                        if (trafficSocket === webSocket) trafficSocket = null
+                        val hadSample = hasTrafficSample
+                        hasTrafficSample = false
+                        if (hadSample) refreshNotification()
+                        scheduleTrafficRetry()
+                    }
+                }
+            })
+        } catch (_: Throwable) {
+            trafficConnecting = false
+        }
+    }
+
+    private fun stopTrafficMonitor(refresh: Boolean = false) {
+        trafficGeneration++
+        trafficConnecting = false
+        trafficNotifyRunnable?.let { mainHandler.removeCallbacks(it) }
+        trafficNotifyRunnable = null
+        trafficRetryRunnable?.let { mainHandler.removeCallbacks(it) }
+        trafficRetryRunnable = null
+        val socket = trafficSocket
+        trafficSocket = null
+        if (socket != null) {
+            try {
+                socket.close(1000, null)
+            } catch (_: Throwable) {
+            }
+        }
+        val hadSample = hasTrafficSample
+        hasTrafficSample = false
+        latestUp = 0L
+        latestDown = 0L
+        if (refresh && hadSample) refreshNotification()
+    }
+
+    private fun scheduleTrafficRetry() {
+        if (trafficRetryRunnable != null) return
+        val opts = options()
+        if (!foregroundStarted || RoutaVpnState.status != "connected" || !opts.notifyShowSpeed || !isScreenOn) return
+        val delay = (3000L shl trafficRetryAttempt.coerceAtMost(3)).coerceAtMost(30000L)
+        trafficRetryAttempt++
+        val runnable = Runnable {
+            trafficRetryRunnable = null
+            startTrafficMonitorIfNeeded()
+        }
+        trafficRetryRunnable = runnable
+        mainHandler.postDelayed(runnable, delay)
+    }
+
+    private fun scheduleTrafficNotification() {
+        if (!foregroundStarted || !isScreenOn) return
+        val now = SystemClock.elapsedRealtime()
+        val elapsed = now - lastTrafficNotifyMs
+        if (elapsed >= 2000L && trafficNotifyRunnable == null) {
+            lastTrafficNotifyMs = now
+            refreshNotification()
+            return
+        }
+        if (trafficNotifyRunnable == null) {
+            val runnable = Runnable {
+                trafficNotifyRunnable = null
+                if (!isScreenOn || RoutaVpnState.status != "connected") return@Runnable
+                lastTrafficNotifyMs = SystemClock.elapsedRealtime()
+                refreshNotification()
+            }
+            trafficNotifyRunnable = runnable
+            mainHandler.postDelayed(runnable, (2000L - elapsed).coerceAtLeast(100L))
+        }
+    }
+
+    private fun onConnectedUi() {
+        refreshNotification()
+        // Give the core a moment to publish the Clash API before connecting.
+        mainHandler.postDelayed({ startTrafficMonitorIfNeeded() }, 700L)
     }
 
     private fun RoutePrefix.toIpPrefix(): IpPrefix {

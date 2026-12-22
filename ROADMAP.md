@@ -23,7 +23,7 @@
 | Android 内核 | 已接入 `libbox.aar`，`RoutaVpnService` 运行在独立 `:vpn` 进程；连接状态与 `connectedAt` 文件持久化；网络变化回调已监听 |
 | Android 系统集成 | 前台常驻通知（基础）、快捷设置磁贴（开/关）、开机自启/自动连接设置、Android 13+ 通知权限运行时申请、深链 `routa://` / `clash://`、扫码导入 |
 | Android 分应用代理 | 已具备黑/白名单（`exclude`/`include`）与已安装应用搜索；编译侧已有包名规则匹配器 |
-| Android 通知 | 仅标题 + 节点名 + 单一 Disconnect 操作；文案硬编码英文；无速率/时延显示与模式快捷操作 |
+| Android 通知 | 已升级：中/英本地化、节点名 + 代理模式 + 实时速率（亮屏 2s 刷新、息屏自动停刷）、系统计时器、单色通知图标、断开操作；待真机验证 |
 | Android 更新与发布 | 无 App 内更新；release 构建依赖本地 `key.properties`（缺失时回退 debug 签名） |
 | 配置模型 | 单一 `store.json`（订阅池 + 场景 + 规则 + 设置），无多 Profile |
 | 分流 | 场景卡片三层优先级、自定义规则（7 种匹配器）、`.srs` 规则集、路由透视 |
@@ -36,7 +36,7 @@
 
 ## 二、P0 — Android 日常可用闭环（先做）
 
-### 1. [ ] Android 通知栏增强
+### 1. [~] Android 通知栏增强
 - **对标**：Karing Android 常驻通知与快捷控制。
 - **现状**：`RoutaVpnService.buildNotification` 仅“标题 + 节点名 + Disconnect”按钮，硬编码英文；息屏/后台无停刷策略；小图标使用启动图标。
 - **内容**：
@@ -45,6 +45,7 @@
   - 快捷操作：断开连接、打开 App、可选切换代理模式；
   - 点击通知回到主界面并保持单实例。
 - **验收**：Android 8–16 上通知正常驻留与更新；切语言/模式后通知同步；息屏后无定时唤醒；断开后通知与前台服务清理干净。
+- **实现状态**：已落地 `RoutaVpnService` 通知重构（本地化、节点/模式/速率、计时器、单色通知图标 `ic_stat_routa`、OkHttp WebSocket 本地 `/traffic` 流、亮屏 2s 节流、息屏关流停刷、`notifyShowSpeed` / `notifyShowNode` 设置与即时同步）；`flutter analyze`、`flutter test`、`flutter build apk --release` 通过，待在 Android 真机验证通知样式与息屏行为。模式快捷切换按钮暂未加入。
 
 ### 2. [ ] 每订阅抓取控制
 - **对标**：Karing `useragent_settings_screen`。
@@ -172,7 +173,7 @@
 ## 六、建议迭代批次（Android 优先）
 
 ### 第一批：Android 日常闭环
-1. Android 通知栏增强（P0-1）
+1. `[~]` Android 通知栏增强（P0-1）
 2. 每订阅抓取控制（P0-2）
 3. App 内自动更新（P0-3，Android APK）
 4. 备份与同步：WebDAV + 局域网（P0-4）

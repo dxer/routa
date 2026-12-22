@@ -99,6 +99,11 @@ class AndroidVpnChannel {
     required String perAppMode,
     required List<String> perAppList,
     String? nodeName,
+    String language = 'zh',
+    String proxyMode = 'rule',
+    bool notifyShowSpeed = true,
+    bool notifyShowNode = true,
+    int clashApiPort = 9090,
   }) async {
     if (!isSupported) return;
     await _method.invokeMethod<void>('startVpn', {
@@ -106,6 +111,11 @@ class AndroidVpnChannel {
       'perAppMode': perAppMode,
       'perAppList': perAppList,
       'nodeName': nodeName ?? '',
+      'language': language,
+      'proxyMode': proxyMode,
+      'notifyShowSpeed': notifyShowSpeed,
+      'notifyShowNode': notifyShowNode,
+      'clashApiPort': clashApiPort,
     });
   }
 
@@ -119,6 +129,11 @@ class AndroidVpnChannel {
     required String perAppMode,
     required List<String> perAppList,
     String? nodeName,
+    String language = 'zh',
+    String proxyMode = 'rule',
+    bool notifyShowSpeed = true,
+    bool notifyShowNode = true,
+    int clashApiPort = 9090,
   }) async {
     if (!isSupported) return;
     await _method.invokeMethod<void>('reloadVpn', {
@@ -126,7 +141,36 @@ class AndroidVpnChannel {
       'perAppMode': perAppMode,
       'perAppList': perAppList,
       'nodeName': nodeName ?? '',
+      'language': language,
+      'proxyMode': proxyMode,
+      'notifyShowSpeed': notifyShowSpeed,
+      'notifyShowNode': notifyShowNode,
+      'clashApiPort': clashApiPort,
     });
+  }
+
+  /// Updates only what the Android foreground notification displays (node
+  /// name, language, proxy mode, notification toggles) without reloading the
+  /// tunnel config.
+  static Future<void> updateVpnDisplay({
+    String? nodeName,
+    required String language,
+    required String proxyMode,
+    required bool notifyShowSpeed,
+    required bool notifyShowNode,
+    required int clashApiPort,
+  }) async {
+    if (!isSupported) return;
+    try {
+      await _method.invokeMethod<void>('updateVpnDisplay', {
+        'nodeName': nodeName ?? '',
+        'language': language,
+        'proxyMode': proxyMode,
+        'notifyShowSpeed': notifyShowSpeed,
+        'notifyShowNode': notifyShowNode,
+        'clashApiPort': clashApiPort,
+      });
+    } catch (_) {}
   }
 
   static Future<void> updateNodeName(String nodeName) async {

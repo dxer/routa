@@ -67,6 +67,8 @@ class AppSettings {
     this.subAutoUpdate = true,
     this.perAppMode = 'off',
     this.perAppList = const [],
+    this.notifyShowSpeed = true,
+    this.notifyShowNode = true,
     this.tailscaleEnabled = false,
     this.tailscaleAuthKey = '',
     this.tailscaleControlUrl = '',
@@ -100,6 +102,8 @@ class AppSettings {
   final bool subAutoUpdate;
   final String perAppMode; // off | exclude | include
   final List<String> perAppList;
+  final bool notifyShowSpeed;
+  final bool notifyShowNode;
   final bool tailscaleEnabled;
   final String tailscaleAuthKey;
   final String tailscaleControlUrl;
@@ -134,6 +138,8 @@ class AppSettings {
     bool? subAutoUpdate,
     String? perAppMode,
     List<String>? perAppList,
+    bool? notifyShowSpeed,
+    bool? notifyShowNode,
     bool? tailscaleEnabled,
     String? tailscaleAuthKey,
     String? tailscaleControlUrl,
@@ -167,6 +173,8 @@ class AppSettings {
       subAutoUpdate: subAutoUpdate ?? this.subAutoUpdate,
       perAppMode: perAppMode ?? this.perAppMode,
       perAppList: perAppList ?? this.perAppList,
+      notifyShowSpeed: notifyShowSpeed ?? this.notifyShowSpeed,
+      notifyShowNode: notifyShowNode ?? this.notifyShowNode,
       tailscaleEnabled: tailscaleEnabled ?? this.tailscaleEnabled,
       tailscaleAuthKey: tailscaleAuthKey ?? this.tailscaleAuthKey,
       tailscaleControlUrl: tailscaleControlUrl ?? this.tailscaleControlUrl,
@@ -202,6 +210,8 @@ class AppSettings {
         'subAutoUpdate': subAutoUpdate,
         'perAppMode': perAppMode,
         'perAppList': perAppList,
+        'notifyShowSpeed': notifyShowSpeed,
+        'notifyShowNode': notifyShowNode,
         'tailscaleEnabled': tailscaleEnabled,
         'tailscaleAuthKey': tailscaleAuthKey,
         'tailscaleControlUrl': tailscaleControlUrl,
@@ -240,6 +250,8 @@ class AppSettings {
       subAutoUpdate: json['subAutoUpdate'] as bool? ?? true,
       perAppMode: json['perAppMode'] as String? ?? 'off',
       perAppList: (json['perAppList'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      notifyShowSpeed: json['notifyShowSpeed'] as bool? ?? true,
+      notifyShowNode: json['notifyShowNode'] as bool? ?? true,
       tailscaleEnabled: json['tailscaleEnabled'] as bool? ?? false,
       tailscaleAuthKey: json['tailscaleAuthKey'] as String? ?? '',
       tailscaleControlUrl: json['tailscaleControlUrl'] as String? ?? '',

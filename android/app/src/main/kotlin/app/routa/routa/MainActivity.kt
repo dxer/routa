@@ -183,9 +183,40 @@ class MainActivity : FlutterActivity() {
             }
             "updateNodeName" -> {
                 val nodeName = call.argument<String>("nodeName") ?: ""
+                val existing = RoutaVpnState.readVpnOptions(this)
+                RoutaVpnState.saveVpnOptions(
+                    this,
+                    existing.perAppMode,
+                    existing.perAppList,
+                    nodeName,
+                    existing.language,
+                    existing.proxyMode,
+                    existing.notifyShowSpeed,
+                    existing.notifyShowNode,
+                    existing.clashApiPort,
+                )
                 val intent = Intent(this, RoutaVpnService::class.java).apply {
-                    action = RoutaVpnService.ACTION_UPDATE_NODE
-                    putExtra(RoutaVpnService.EXTRA_NODE_NAME, nodeName)
+                    action = RoutaVpnService.ACTION_UPDATE_DISPLAY
+                }
+                startService(intent)
+                result.success(null)
+            }
+            "updateVpnDisplay" -> {
+                val existing = RoutaVpnState.readVpnOptions(this)
+                val nodeName = call.argument<String>("nodeName") ?: ""
+                RoutaVpnState.saveVpnOptions(
+                    this,
+                    existing.perAppMode,
+                    existing.perAppList,
+                    nodeName.ifEmpty { existing.nodeName },
+                    call.argument<String>("language") ?: existing.language,
+                    call.argument<String>("proxyMode") ?: existing.proxyMode,
+                    call.argument<Boolean>("notifyShowSpeed") ?: existing.notifyShowSpeed,
+                    call.argument<Boolean>("notifyShowNode") ?: existing.notifyShowNode,
+                    call.argument<Int>("clashApiPort") ?: existing.clashApiPort,
+                )
+                val intent = Intent(this, RoutaVpnService::class.java).apply {
+                    action = RoutaVpnService.ACTION_UPDATE_DISPLAY
                 }
                 startService(intent)
                 result.success(null)
@@ -320,10 +351,25 @@ class MainActivity : FlutterActivity() {
         val perAppMode = call.argument<String>("perAppMode") ?: "off"
         val perAppList = call.argument<List<String>>("perAppList") ?: emptyList()
         val nodeName = call.argument<String>("nodeName") ?: ""
+        val language = call.argument<String>("language") ?: "zh"
+        val proxyMode = call.argument<String>("proxyMode") ?: "rule"
+        val notifyShowSpeed = call.argument<Boolean>("notifyShowSpeed") ?: true
+        val notifyShowNode = call.argument<Boolean>("notifyShowNode") ?: true
+        val clashApiPort = call.argument<Int>("clashApiPort") ?: 9090
 
         val cfgFile = RoutaVpnState.lastConfigFile(this)
         cfgFile.writeText(configJson)
-        RoutaVpnState.saveVpnOptions(this, perAppMode, perAppList, nodeName)
+        RoutaVpnState.saveVpnOptions(
+            this,
+            perAppMode,
+            perAppList,
+            nodeName,
+            language,
+            proxyMode,
+            notifyShowSpeed,
+            notifyShowNode,
+            clashApiPort,
+        )
 
         val intent = Intent(this, RoutaVpnService::class.java).apply {
             this.action = action

@@ -373,6 +373,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   onTap: () => _pickAndroidApps(settings),
                   trailing: Icon(Icons.chevron_right_rounded, size: 18, color: p.muted),
                 ),
+              SettingRow(
+                icon: Icons.notifications_active_outlined,
+                title: isZh ? '通知栏实时速率' : 'Live speed in notification',
+                subtitle: isZh ? '仅亮屏时刷新，息屏自动暂停' : 'Updates only while the screen is on',
+                trailing: Switch(
+                  value: settings.notifyShowSpeed,
+                  onChanged: (v) => _update(settings.copyWith(notifyShowSpeed: v)),
+                ),
+              ),
+              SettingRow(
+                icon: Icons.visibility_outlined,
+                title: isZh ? '通知栏显示节点名称' : 'Show node name in notification',
+                subtitle: isZh ? '关闭后锁屏与通知栏不显示节点' : 'Hide node on lock screen and notification',
+                trailing: Switch(
+                  value: settings.notifyShowNode,
+                  onChanged: (v) => _update(settings.copyWith(notifyShowNode: v)),
+                ),
+              ),
             ],
             SettingRow(
               icon: Icons.device_hub_rounded,

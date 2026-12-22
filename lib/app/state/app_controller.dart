@@ -824,7 +824,7 @@ class AppController extends Notifier<AppState> {
       await _engine.clashApi.selectProxy(group, targetTag);
       state = state.copyWith(groupSelections: {...state.groupSelections, group: targetTag});
       if (isProxyGroup) {
-        unawaited(_engine.updateActiveNode(state.activeNodeTag ?? targetTag));
+        unawaited(_engine.updateNotificationDisplay(nodeName: state.activeNodeTag ?? targetTag, settings: state.settings));
         _notify(_t('已切换到 ${_proxyTargetLabel(targetTag)}', 'Switched to ${_proxyTargetLabel(targetTag)}'));
       }
       await _refreshProxies();
@@ -988,7 +988,7 @@ class AppController extends Notifier<AppState> {
       final nextSettings = state.settings.copyWith(selectedNodeTag: bestTag);
       state = state.copyWith(settings: nextSettings, groupSelections: {...state.groupSelections, 'proxy': bestTag});
       _persist();
-      unawaited(_engine.updateActiveNode(state.activeNodeTag ?? bestTag));
+      unawaited(_engine.updateNotificationDisplay(nodeName: state.activeNodeTag ?? bestTag, settings: state.settings));
       await _refreshProxies();
       _scheduleExitIpRefresh(force: true);
       _notify(_t('已切换到更稳线路：$bestTag（$bestLatency ms）', 'Switched to a steadier line: $bestTag ($bestLatency ms)'));
@@ -1056,6 +1056,17 @@ class AppController extends Notifier<AppState> {
     _persist();
     if (!prev.useRuleSets && next.useRuleSets) {
       unawaited(_prefetchMissingRuleSets());
+    }
+    final displayChanged = prev.language != next.language ||
+        prev.proxyMode != next.proxyMode ||
+        prev.notifyShowSpeed != next.notifyShowSpeed ||
+        prev.notifyShowNode != next.notifyShowNode ||
+        prev.clashApiPort != next.clashApiPort;
+    if (Platform.isAndroid && displayChanged && state.engineStatus == EngineStatus.connected) {
+      unawaited(_engine.updateNotificationDisplay(
+        nodeName: state.activeNodeTag ?? '',
+        settings: next,
+      ));
     }
     if (_runtimeAffecting(prev, next) && state.engineStatus == EngineStatus.connected) {
       final forceRestart = prev.mixedPort != next.mixedPort ||
