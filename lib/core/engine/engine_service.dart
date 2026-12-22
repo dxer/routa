@@ -45,24 +45,34 @@ class _EngineFailure implements Exception {
 /// stays nearly idle in the background or tray.
 class EngineService {
   EngineService({required this.repo, required this.ruleSets}) {
-    systemProxy = SystemProxy(File('${repo.runtimeDir}${Platform.pathSeparator}system_proxy_backup.json'));
+    systemProxy = SystemProxy(
+      File(
+        '${repo.runtimeDir}${Platform.pathSeparator}system_proxy_backup.json',
+      ),
+    );
   }
 
   final AppRepository repo;
   final RuleSetManager ruleSets;
   late final SystemProxy systemProxy;
 
-  final StreamController<EngineStatusInfo> _statusCtrl = StreamController<EngineStatusInfo>.broadcast();
-  final StreamController<TrafficSample> _trafficCtrl = StreamController<TrafficSample>.broadcast();
-  final StreamController<List<ConnectionInfo>> _connectionsCtrl = StreamController<List<ConnectionInfo>>.broadcast();
-  final StreamController<LogEntry> _logCtrl = StreamController<LogEntry>.broadcast();
+  final StreamController<EngineStatusInfo> _statusCtrl =
+      StreamController<EngineStatusInfo>.broadcast();
+  final StreamController<TrafficSample> _trafficCtrl =
+      StreamController<TrafficSample>.broadcast();
+  final StreamController<List<ConnectionInfo>> _connectionsCtrl =
+      StreamController<List<ConnectionInfo>>.broadcast();
+  final StreamController<LogEntry> _logCtrl =
+      StreamController<LogEntry>.broadcast();
 
   Stream<EngineStatusInfo> get statusStream => _statusCtrl.stream;
   Stream<TrafficSample> get trafficStream => _trafficCtrl.stream;
   Stream<List<ConnectionInfo>> get connectionsStream => _connectionsCtrl.stream;
   Stream<LogEntry> get logStream => _logCtrl.stream;
 
-  EngineStatusInfo _info = const EngineStatusInfo(status: EngineStatus.disconnected);
+  EngineStatusInfo _info = const EngineStatusInfo(
+    status: EngineStatus.disconnected,
+  );
   EngineStatusInfo get info => _info;
 
   String? _corePath;
@@ -94,12 +104,38 @@ class EngineService {
   List<LogEntry> get bufferedLogs => List.unmodifiable(_logRing);
 
   Future<void> init() async {
+    // Restore the ports from user settings before any core call so a cold start
+    // into an already-connected :vpn process talks to the right Clash API.
+    final stored = repo.loadStore().settings;
+    _clashPort = stored.clashApiPort;
+    _mixedPort = stored.mixedPort;
     if (Platform.isAndroid) {
-      _androidStatusSub = AndroidVpnChannel.statusEvents().listen(_onAndroidVpnStatus);
+      _androidStatusSub = AndroidVpnChannel.statusEvents().listen(
+        _onAndroidVpnStatus,
+      );
     } else if (await systemProxy.recoverStale()) {
-      appendLog('warning', 'Restored system proxy settings left over from a previous session.', 'app');
+      appendLog(
+        'warning',
+        'Restored system proxy settings left over from a previous session.',
+        'app',
+      );
     }
     await detectCore();
+  }
+
+  /// Re-reads the native VPN snapshot, e.g. after returning from background
+  /// where a state broadcast or network change might have been missed.
+  Future<void> refreshAndroidStatus() async {
+    if (!Platform.isAndroid) return;
+    if (_info.status == EngineStatus.connecting ||
+        _info.status == EngineStatus.disconnecting) {
+      return;
+    }
+    final status = await AndroidVpnChannel.getStatus();
+    if (_info.status == EngineStatus.connecting || _info.status == EngineStatus.disconnecting) {
+      return;
+    }
+    _onAndroidVpnStatus(status);
   }
 
   void _onAndroidVpnStatus(AndroidVpnStatus event) {
@@ -119,7 +155,8 @@ class EngineService {
           : DateTime.fromMillisecondsSinceEpoch(event.connectedAtEpochMs!);
       _emitStatus(EngineStatus.connected, connectedAt: at);
       if (_monitoringDesired) _startMonitoring();
-    } else if (mapped == EngineStatus.disconnected || mapped == EngineStatus.error) {
+    } else if (mapped == EngineStatus.disconnected ||
+        mapped == EngineStatus.error) {
       _stopMonitoring();
       _emitStatus(mapped, error: event.error);
     } else {
@@ -131,7 +168,8 @@ class EngineService {
     if (Platform.isAndroid) {
       final status = await AndroidVpnChannel.getStatus();
       _corePath = 'libbox.aar';
-      _coreVersion = (status.coreVersion != null && status.coreVersion!.isNotEmpty)
+      _coreVersion =
+          (status.coreVersion != null && status.coreVersion!.isNotEmpty)
           ? status.coreVersion
           : 'hiddify-v5';
       final mapped = switch (status.status) {
@@ -141,7 +179,8 @@ class EngineService {
         'error' => EngineStatus.error,
         _ => EngineStatus.disconnected,
       };
-      final at = mapped == EngineStatus.connected && status.connectedAtEpochMs != null
+      final at =
+          mapped == EngineStatus.connected && status.connectedAtEpochMs != null
           ? DateTime.fromMillisecondsSinceEpoch(status.connectedAtEpochMs!)
           : null;
       _emitStatus(mapped, error: status.error, connectedAt: at);
@@ -151,7 +190,9 @@ class EngineService {
     String? version;
     if (path != null) {
       try {
-        final res = await Process.run(path, ['version']).timeout(const Duration(seconds: 5));
+        final res = await Process.run(path, [
+          'version',
+        ]).timeout(const Duration(seconds: 5));
         final out = '${res.stdout}\n${res.stderr}';
         final match = RegExp(r'version\s+(\S+)').firstMatch(out);
         version = match?.group(1);
@@ -173,7 +214,9 @@ class EngineService {
     final exeDir = File(Platform.resolvedExecutable).parent.path;
     candidates.add('$exeDir$sep$exeName');
     candidates.add('$exeDir${sep}core$sep$exeName');
-    candidates.add('${Directory.current.path}${sep}windows${sep}core$sep$exeName');
+    candidates.add(
+      '${Directory.current.path}${sep}windows${sep}core$sep$exeName',
+    );
     candidates.add('${Directory.current.path}${sep}core$sep$exeName');
     candidates.add('${repo.coreDir}$sep$exeName');
     for (final c in candidates) {
@@ -186,9 +229,16 @@ class EngineService {
   int get mixedPort => _mixedPort;
 
   bool get isConnected => _info.status == EngineStatus.connected;
-  bool get isBusy => _info.status == EngineStatus.connecting || _info.status == EngineStatus.disconnecting;
+  bool get isBusy =>
+      _info.status == EngineStatus.connecting ||
+      _info.status == EngineStatus.disconnecting;
 
-  void _emitStatus(EngineStatus status, {String? error, String? warning, DateTime? connectedAt}) {
+  void _emitStatus(
+    EngineStatus status, {
+    String? error,
+    String? warning,
+    DateTime? connectedAt,
+  }) {
     if (status == EngineStatus.connected) {
       _connectedAt = connectedAt ?? _connectedAt ?? DateTime.now();
     } else {
@@ -206,7 +256,12 @@ class EngineService {
   }
 
   void appendLog(String level, String message, String source) {
-    final entry = LogEntry(time: DateTime.now(), level: level, message: message, source: source);
+    final entry = LogEntry(
+      time: DateTime.now(),
+      level: level,
+      message: message,
+      source: source,
+    );
     _logRing.add(entry);
     if (_logRing.length > maxLogEntries) {
       _logRing.removeRange(0, _logRing.length - maxLogEntries);
@@ -225,10 +280,15 @@ class EngineService {
       }
     }
     final core = _corePath;
-    if (core == null) return const CoreCheckResult(false, 'Core binary not found');
+    if (core == null) {
+      return const CoreCheckResult(false, 'Core binary not found');
+    }
     try {
-      final res = await Process.run(core, ['check', '-c', configPath], workingDirectory: repo.runtimeDir)
-          .timeout(const Duration(seconds: 20));
+      final res = await Process.run(
+        core,
+        ['check', '-c', configPath],
+        workingDirectory: repo.runtimeDir,
+      ).timeout(const Duration(seconds: 20));
       final out = '${res.stdout}\n${res.stderr}'.trim();
       return CoreCheckResult(res.exitCode == 0, out);
     } catch (e) {
@@ -236,7 +296,11 @@ class EngineService {
     }
   }
 
-  Future<void> start({required String configJson, required AppSettings settings, String? nodeName}) async {
+  Future<void> start({
+    required String configJson,
+    required AppSettings settings,
+    String? nodeName,
+  }) async {
     if (_info.status == EngineStatus.connected ||
         _info.status == EngineStatus.connecting ||
         _info.status == EngineStatus.disconnecting) {
@@ -250,7 +314,9 @@ class EngineService {
     if (Platform.isAndroid) {
       try {
         if (settings.perAppMode == 'include' && settings.perAppList.isEmpty) {
-          throw _EngineFailure('Per-app proxy allow-list mode has no selected applications.');
+          throw _EngineFailure(
+            'Per-app proxy allow-list mode has no selected applications.',
+          );
         }
         final granted = await AndroidVpnChannel.prepareVpn();
         if (gen != _generation) return;
@@ -262,9 +328,15 @@ class EngineService {
         final (ok, output) = await AndroidVpnChannel.checkConfig(configJson);
         if (gen != _generation) return;
         if (!ok) {
-          throw _EngineFailure('Configuration check failed${output.isEmpty ? '' : ':\n${_truncate(output, 800)}'}');
+          throw _EngineFailure(
+            'Configuration check failed${output.isEmpty ? '' : ':\n${_truncate(output, 800)}'}',
+          );
         }
-        appendLog('info', 'Starting Android VPN service (${_coreVersion ?? 'libbox'})', 'app');
+        appendLog(
+          'info',
+          'Starting Android VPN service (${_coreVersion ?? 'libbox'})',
+          'app',
+        );
         await AndroidVpnChannel.startVpn(
           configJson: configJson,
           perAppMode: settings.perAppMode,
@@ -296,10 +368,26 @@ class EngineService {
         if (gen != _generation) return;
         if (_info.status != EngineStatus.connected) {
           final st = await AndroidVpnChannel.getStatus();
+          if (st.status == 'connected') {
+            final at = st.connectedAtEpochMs == null
+                ? null
+                : DateTime.fromMillisecondsSinceEpoch(st.connectedAtEpochMs!);
+            _emitStatus(EngineStatus.connected, connectedAt: at);
+            if (_monitoringDesired) _startMonitoring();
+            appendLog('info', 'Android VPN connected', 'app');
+            return;
+          }
           if (st.status == 'error') {
             throw _EngineFailure(st.error ?? 'VPN service failed to start.');
           }
-          _emitStatus(EngineStatus.error, error: 'VPN service did not become ready in time.');
+          // Never leave an orphan VPN service when we report a start failure.
+          try {
+            await AndroidVpnChannel.stopVpn();
+          } catch (_) {}
+          _emitStatus(
+            EngineStatus.error,
+            error: 'VPN service did not become ready in time.',
+          );
         } else {
           appendLog('info', 'Android VPN connected', 'app');
         }
@@ -308,6 +396,10 @@ class EngineService {
         final message = e is _EngineFailure ? e.message : e.toString();
         appendLog('error', message, 'app');
         _emitStatus(EngineStatus.error, error: message);
+        // Best-effort cleanup if the VPN service was already requested.
+        try {
+          await AndroidVpnChannel.stopVpn();
+        } catch (_) {}
       }
       return;
     }
@@ -315,7 +407,9 @@ class EngineService {
     try {
       final core = _corePath ?? (_locateCore());
       if (core == null) {
-        throw _EngineFailure('Core binary not found. Place routa-core.exe next to the app or set ROUTA_CORE_PATH.');
+        throw _EngineFailure(
+          'Core binary not found. Place routa-core.exe next to the app or set ROUTA_CORE_PATH.',
+        );
       }
       _corePath = core;
       _tail.clear();
@@ -325,10 +419,16 @@ class EngineService {
       final check = await checkConfig(repo.runtimeConfigPath);
       if (gen != _generation) return;
       if (!check.ok) {
-        throw _EngineFailure('Configuration check failed${check.output.isEmpty ? '' : ':\n${_truncate(check.output, 800)}'}');
+        throw _EngineFailure(
+          'Configuration check failed${check.output.isEmpty ? '' : ':\n${_truncate(check.output, 800)}'}',
+        );
       }
 
-      appendLog('info', 'Starting core ${_coreVersion ?? ''} on mixed port $_mixedPort', 'app');
+      appendLog(
+        'info',
+        'Starting core ${_coreVersion ?? ''} on mixed port $_mixedPort',
+        'app',
+      );
       final proc = await Process.start(
         core,
         ['run', '-c', repo.runtimeConfigPath, '--disable-color'],
@@ -340,8 +440,14 @@ class EngineService {
       );
       _process = proc;
       _intentionalStop = false;
-      _stdoutSub = proc.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(_handleCoreLine);
-      _stderrSub = proc.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen(_handleCoreLine);
+      _stdoutSub = proc.stdout
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .listen(_handleCoreLine);
+      _stderrSub = proc.stderr
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .listen(_handleCoreLine);
       unawaited(proc.exitCode.then((code) => _onProcessExit(proc, code)));
 
       String? ready;
@@ -358,7 +464,9 @@ class EngineService {
       }
       if (gen != _generation) return;
       if (ready == null) {
-        final details = _tail.isEmpty ? '' : '\n${_tail.sublist(_tail.length > 8 ? _tail.length - 8 : 0).join('\n')}';
+        final details = _tail.isEmpty
+            ? ''
+            : '\n${_tail.sublist(_tail.length > 8 ? _tail.length - 8 : 0).join('\n')}';
         throw _EngineFailure('Core did not become ready in time.$details');
       }
       if (!identical(_process, proc)) {
@@ -370,7 +478,11 @@ class EngineService {
         if (Platform.isWindows) {
           final ok = await systemProxy.apply(port: _mixedPort);
           if (ok) {
-            appendLog('info', 'System proxy set to 127.0.0.1:$_mixedPort', 'app');
+            appendLog(
+              'info',
+              'System proxy set to 127.0.0.1:$_mixedPort',
+              'app',
+            );
           } else {
             warning = 'Connected, but the system proxy could not be applied.';
             appendLog('warning', warning, 'app');
@@ -415,7 +527,9 @@ class EngineService {
       return;
     }
     if (_process == null) {
-      if (_info.status != EngineStatus.disconnected) _emitStatus(EngineStatus.disconnected);
+      if (_info.status != EngineStatus.disconnected) {
+        _emitStatus(EngineStatus.disconnected);
+      }
       await systemProxy.restore();
       return;
     }
@@ -444,23 +558,34 @@ class EngineService {
     appendLog('info', 'Disconnected', 'app');
   }
 
-  Future<void> restart({required String configJson, required AppSettings settings, String? nodeName}) async {
+  Future<void> restart({
+    required String configJson,
+    required AppSettings settings,
+    String? nodeName,
+  }) async {
     await stop();
     await start(configJson: configJson, settings: settings, nodeName: nodeName);
   }
 
   /// Hot-reloads the running core on Android without tearing down the VPN tunnel
   /// (`tunFd`). Falls back to a clean restart on desktop or when not connected.
-  Future<void> reload({required String configJson, required AppSettings settings, String? nodeName}) async {
+  Future<void> reload({
+    required String configJson,
+    required AppSettings settings,
+    String? nodeName,
+  }) async {
     if (Platform.isAndroid && _info.status == EngineStatus.connected) {
       if (settings.perAppMode == 'include' && settings.perAppList.isEmpty) {
-        throw _EngineFailure('Per-app proxy allow-list mode has no selected applications.');
+        throw _EngineFailure(
+          'Per-app proxy allow-list mode has no selected applications.',
+        );
       }
       final configFile = File(repo.runtimeConfigPath);
       await configFile.writeAsString(configJson, flush: true);
       final (ok, output) = await AndroidVpnChannel.checkConfig(configJson);
       if (!ok) {
-        final message = 'Configuration check failed${output.isEmpty ? '' : ':\n${_truncate(output, 800)}'}';
+        final message =
+            'Configuration check failed${output.isEmpty ? '' : ':\n${_truncate(output, 800)}'}';
         appendLog('error', 'Hot reload rejected: $message', 'app');
         throw _EngineFailure(message);
       }
@@ -479,10 +604,18 @@ class EngineService {
         appendLog('info', 'Routing configuration hot-reloaded', 'app');
         return;
       } catch (e) {
-        appendLog('warning', 'Hot reload failed ($e), falling back to restart', 'app');
+        appendLog(
+          'warning',
+          'Hot reload failed ($e), falling back to restart',
+          'app',
+        );
       }
     }
-    await restart(configJson: configJson, settings: settings, nodeName: nodeName);
+    await restart(
+      configJson: configJson,
+      settings: settings,
+      nodeName: nodeName,
+    );
   }
 
   Future<void> updateNotificationDisplay({
@@ -507,7 +640,8 @@ class EngineService {
     _stopMonitoring();
     if (_intentionalStop) return;
     unawaited(systemProxy.restore());
-    final message = 'Core exited unexpectedly (code $code).${_tailSuffix()}'.trim();
+    final message = 'Core exited unexpectedly (code $code).${_tailSuffix()}'
+        .trim();
     appendLog('error', message, 'app');
     _emitStatus(EngineStatus.error, error: message);
   }
@@ -529,7 +663,9 @@ class EngineService {
   }
 
   void _handleCoreLine(String rawLine) {
-    final line = rawLine.replaceAll(RegExp(r'\x1B\[[0-9;]*[A-Za-z]'), '').trim();
+    final line = rawLine
+        .replaceAll(RegExp(r'\x1B\[[0-9;]*[A-Za-z]'), '')
+        .trim();
     if (line.isEmpty) return;
     _tail.add(line);
     if (_tail.length > 30) _tail.removeAt(0);
@@ -558,7 +694,9 @@ class EngineService {
       final old = _logSub;
       _logSub = null;
       unawaited(old?.cancel());
-      _logSub = clashApi.logsStream(level: _logLevel).listen(
+      _logSub = clashApi
+          .logsStream(level: _logLevel)
+          .listen(
             (entry) => appendLog(entry.level, entry.message, entry.source),
             onError: (_) {},
           );
@@ -586,13 +724,18 @@ class EngineService {
       onError: (_) {},
       onDone: _onTrafficDone,
     );
-    _logSub = api.logsStream(level: _logLevel).listen(
-      (entry) => appendLog(entry.level, entry.message, entry.source),
-      onError: (_) {},
-    );
+    _logSub = api
+        .logsStream(level: _logLevel)
+        .listen(
+          (entry) => appendLog(entry.level, entry.message, entry.source),
+          onError: (_) {},
+        );
     _connectionsTimer?.cancel();
     _pollConnections();
-    _connectionsTimer = Timer.periodic(const Duration(milliseconds: 2500), (_) => _pollConnections());
+    _connectionsTimer = Timer.periodic(
+      const Duration(milliseconds: 2500),
+      (_) => _pollConnections(),
+    );
   }
 
   void _onTrafficDone() {
@@ -604,7 +747,9 @@ class EngineService {
     if (_monitoringDesired && _info.status == EngineStatus.connected) {
       _reconnectTimer?.cancel();
       _reconnectTimer = Timer(const Duration(seconds: 2), () {
-        if (_monitoringDesired && _info.status == EngineStatus.connected && _trafficSub == null) {
+        if (_monitoringDesired &&
+            _info.status == EngineStatus.connected &&
+            _trafficSub == null) {
           _startMonitoring();
         }
       });
@@ -629,7 +774,9 @@ class EngineService {
     _pollInFlight = true;
     try {
       final list = await clashApi.connections();
-      if (_info.status == EngineStatus.connected && _monitoringDesired && !_connectionsCtrl.isClosed) {
+      if (_info.status == EngineStatus.connected &&
+          _monitoringDesired &&
+          !_connectionsCtrl.isClosed) {
         _connectionsCtrl.add(list);
       }
     } catch (_) {
@@ -650,15 +797,18 @@ class EngineService {
     if (pid == null) return null;
     try {
       if (Platform.isWindows) {
-        final res = await Process.run(
-          'powershell',
-          ['-NoProfile', '-NonInteractive', '-Command', '(Get-Process -Id $pid -ErrorAction SilentlyContinue).WorkingSet64'],
-        ).timeout(const Duration(seconds: 5));
+        final res = await Process.run('powershell', [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          '(Get-Process -Id $pid -ErrorAction SilentlyContinue).WorkingSet64',
+        ]).timeout(const Duration(seconds: 5));
         return int.tryParse(res.stdout.toString().trim());
       }
       final status = File('/proc/$pid/status');
       if (status.existsSync()) {
-        final match = RegExp(r'VmRSS:\s+(\d+)').firstMatch(status.readAsStringSync());
+        final match = RegExp(r'VmRSS:\s+(\d+)')
+            .firstMatch(status.readAsStringSync());
         if (match != null) return int.parse(match.group(1)!) * 1024;
       }
     } catch (_) {}
@@ -675,7 +825,8 @@ class EngineService {
     try {
       final status = File('/proc/self/status');
       if (status.existsSync()) {
-        final match = RegExp(r'VmRSS:\s+(\d+)').firstMatch(status.readAsStringSync());
+        final match = RegExp(r'VmRSS:\s+(\d+)')
+            .firstMatch(status.readAsStringSync());
         if (match != null) return int.parse(match.group(1)!) * 1024;
       }
     } catch (_) {}
@@ -692,35 +843,54 @@ class EngineService {
     await _logCtrl.close();
   }
 
-  static String _truncate(String s, int max) => s.length <= max ? s : '${s.substring(0, max)}…';
+  static String _truncate(String s, int max) =>
+      s.length <= max ? s : '${s.substring(0, max)}…';
 
   /// Converts common low-level Go/Android/Windows errors into concise,
   /// user-actionable messages while preserving the raw reason for logs.
   static String humanizeError(String raw, {bool isZh = true}) {
     final lower = raw.toLowerCase();
-    if (lower.contains('vpn permission was denied') || lower.contains('missing vpn permission')) {
-      return isZh ? '未授予 VPN 权限，请在系统弹窗中点击「确定」允许连接。' : 'VPN permission denied. Please approve the system prompt to connect.';
+    if (lower.contains('vpn permission was denied') ||
+        lower.contains('missing vpn permission')) {
+      return isZh
+          ? '未授予 VPN 权限，请在系统弹窗中点击「确定」允许连接。'
+          : 'VPN permission denied. Please approve the system prompt to connect.';
     }
-    if (lower.contains('address already in use') || lower.contains('only one usage of each socket')) {
-      return isZh ? '本地端口已被占用，请在「设置 → 混合端口 / Clash API 端口」更换端口后重试。' : 'Local port is already in use. Change the mixed or Clash API port in Settings.';
+    if (lower.contains('address already in use') ||
+        lower.contains('only one usage of each socket')) {
+      return isZh
+          ? '本地端口已被占用，请在「设置 → 混合端口 / Clash API 端口」更换端口后重试。'
+          : 'Local port is already in use. Change the mixed or Clash API port in Settings.';
     }
     if (lower.contains('core binary not found')) {
-      return isZh ? '未找到内核文件 routa-core.exe，请检查安装目录或 ROUTA_CORE_PATH。' : 'Core binary routa-core.exe not found.';
+      return isZh
+          ? '未找到内核文件 routa-core.exe，请检查安装目录或 ROUTA_CORE_PATH。'
+          : 'Core binary routa-core.exe not found.';
     }
     if (lower.contains('bad certificate') || lower.contains('x509:')) {
-      return isZh ? 'TLS 证书校验失败，请检查节点 SNI / 证书配置或系统时间。' : 'TLS certificate verification failed. Check node SNI or system clock.';
+      return isZh
+          ? 'TLS 证书校验失败，请检查节点 SNI / 证书配置或系统时间。'
+          : 'TLS certificate verification failed. Check node SNI or system clock.';
     }
     if (lower.contains('no such host')) {
-      return isZh ? '域名解析失败，请检查网络连接或更换 DNS 预设。' : 'DNS lookup failed. Check network or DNS preset.';
+      return isZh
+          ? '域名解析失败，请检查网络连接或更换 DNS 预设。'
+          : 'DNS lookup failed. Check network or DNS preset.';
     }
     if (lower.contains('did not become ready in time')) {
-      return isZh ? '内核启动超时，请在「监控 → 日志」查看详细错误原因。' : 'Core startup timed out. Check Activity → Logs for details.';
+      return isZh
+          ? '内核启动超时，请在「监控 → 日志」查看详细错误原因。'
+          : 'Core startup timed out. Check Activity → Logs for details.';
     }
     if (lower.contains('configuration check failed')) {
-      return isZh ? '生成的配置未通过内核校验，请点击「设置 → 校验当前配置」查看细节。' : 'Config validation failed. Open Settings → Validate config for details.';
+      return isZh
+          ? '生成的配置未通过内核校验，请点击「设置 → 校验当前配置」查看细节。'
+          : 'Config validation failed. Open Settings → Validate config for details.';
     }
     if (lower.contains('allow-list mode has no selected applications')) {
-      return isZh ? '分应用代理处于白名单模式但未选择任何应用，请先选择应用。' : 'Per-app allow-list mode has no apps selected. Pick at least one app first.';
+      return isZh
+          ? '分应用代理处于白名单模式但未选择任何应用，请先选择应用。'
+          : 'Per-app allow-list mode has no apps selected. Pick at least one app first.';
     }
     return raw;
   }

@@ -155,6 +155,10 @@ test/                     # 单元与 Widget 测试（解析器、编译器、�
   2. **Build Android APK**（ubuntu-latest + JDK 17；无签名密钥时使用 debug 签名，仅作编译验证，并上传 APK artifact）
   3. **Build Windows**（windows-latest；验证 Flutter 侧编译并上传 Release 目录 artifact，不含未入库的内核二进制）
 
+## 真机验证
+
+稳定性、省电与网络切换的真机验证步骤与记录模板见 [`ANDROID_STABILITY_CHECKLIST.md`](ANDROID_STABILITY_CHECKLIST.md)。
+
 ## 第三方与许可
 
 - 内核运行时来自 `hiddify-sing-box`（`libbox`），遵循 GPLv3 及附加命名限制，详见 [`windows/core/CORE-LICENSE.txt`](windows/core/CORE-LICENSE.txt)。

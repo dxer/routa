@@ -15,10 +15,10 @@ class AndroidAppInfo {
   final bool isSystem;
 
   factory AndroidAppInfo.fromMap(Map<dynamic, dynamic> map) => AndroidAppInfo(
-        packageName: (map['packageName'] ?? '').toString(),
-        label: (map['label'] ?? map['packageName'] ?? '').toString(),
-        isSystem: map['isSystem'] == true,
-      );
+    packageName: (map['packageName'] ?? '').toString(),
+    label: (map['label'] ?? map['packageName'] ?? '').toString(),
+    isSystem: map['isSystem'] == true,
+  );
 }
 
 class AndroidVpnPaths {
@@ -35,12 +35,14 @@ class AndroidVpnStatus {
     this.connectedAtEpochMs,
   });
 
-  final String status; // disconnected | connecting | connected | disconnecting | error
+  final String
+  status; // disconnected | connecting | connected | disconnecting | error
   final String? error;
   final String? coreVersion;
   final int? connectedAtEpochMs;
 
-  factory AndroidVpnStatus.fromMap(Map<dynamic, dynamic> map) => AndroidVpnStatus(
+  factory AndroidVpnStatus.fromMap(Map<dynamic, dynamic> map) =>
+      AndroidVpnStatus(
         status: (map['status'] ?? 'disconnected').toString(),
         error: map['error']?.toString(),
         coreVersion: map['coreVersion']?.toString(),
@@ -49,7 +51,10 @@ class AndroidVpnStatus {
 }
 
 class AndroidAppVersion {
-  const AndroidAppVersion({required this.versionName, required this.versionCode});
+  const AndroidAppVersion({
+    required this.versionName,
+    required this.versionCode,
+  });
   final String versionName;
   final int versionCode;
 }
@@ -201,7 +206,9 @@ class AndroidVpnChannel {
   static Future<void> updateNodeName(String nodeName) async {
     if (!isSupported) return;
     try {
-      await _method.invokeMethod<void>('updateNodeName', {'nodeName': nodeName});
+      await _method.invokeMethod<void>('updateNodeName', {
+        'nodeName': nodeName,
+      });
     } catch (_) {}
   }
 
@@ -232,7 +239,9 @@ class AndroidVpnChannel {
   static Future<AndroidVpnStatus> getStatus() async {
     if (!isSupported) return const AndroidVpnStatus(status: 'disconnected');
     try {
-      final res = await _method.invokeMethod<Map<dynamic, dynamic>>('getStatus');
+      final res = await _method.invokeMethod<Map<dynamic, dynamic>>(
+        'getStatus',
+      );
       if (res == null) return const AndroidVpnStatus(status: 'disconnected');
       return AndroidVpnStatus.fromMap(res);
     } catch (_) {
@@ -277,7 +286,9 @@ class AndroidVpnChannel {
   static Future<AndroidAppVersion?> getAppVersion() async {
     if (!isSupported) return null;
     try {
-      final res = await _method.invokeMethod<Map<dynamic, dynamic>>('getAppVersion');
+      final res = await _method.invokeMethod<Map<dynamic, dynamic>>(
+        'getAppVersion',
+      );
       if (res == null) return null;
       final name = (res['versionName'] ?? '1.0.0').toString();
       final code = (res['versionCode'] as num?)?.toInt() ?? 1;
@@ -295,12 +306,19 @@ class AndroidVpnChannel {
       return const AndroidUpdateVerification(ok: false, error: 'unsupported');
     }
     try {
-      final res = await _method.invokeMethod<Map<dynamic, dynamic>>('verifyUpdateApk', {
-        'path': path,
-        if (sha256 != null && sha256.trim().isNotEmpty) 'sha256': sha256.trim(),
-      });
+      final res = await _method.invokeMethod<Map<dynamic, dynamic>>(
+        'verifyUpdateApk',
+        {
+          'path': path,
+          if (sha256 != null && sha256.trim().isNotEmpty)
+            'sha256': sha256.trim(),
+        },
+      );
       if (res == null) {
-        return const AndroidUpdateVerification(ok: false, error: 'verify_error');
+        return const AndroidUpdateVerification(
+          ok: false,
+          error: 'verify_error',
+        );
       }
       return AndroidUpdateVerification(
         ok: res['ok'] == true,
@@ -318,9 +336,15 @@ class AndroidVpnChannel {
       return const AndroidInstallResult(status: 'error', error: 'unsupported');
     }
     try {
-      final res = await _method.invokeMethod<Map<dynamic, dynamic>>('installApk', {'path': path});
+      final res = await _method.invokeMethod<Map<dynamic, dynamic>>(
+        'installApk',
+        {'path': path},
+      );
       if (res == null) {
-        return const AndroidInstallResult(status: 'error', error: 'install_failed');
+        return const AndroidInstallResult(
+          status: 'error',
+          error: 'install_failed',
+        );
       }
       return AndroidInstallResult(
         status: (res['status'] ?? 'error').toString(),
@@ -331,10 +355,22 @@ class AndroidVpnChannel {
     }
   }
 
+  static Future<bool> openVpnSettings() async {
+    if (!isSupported) return false;
+    try {
+      final res = await _method.invokeMethod<bool>('openVpnSettings');
+      return res == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<bool> openExternalUrl(String url) async {
     if (!isSupported) return false;
     try {
-      final res = await _method.invokeMethod<bool>('openExternalUrl', {'url': url});
+      final res = await _method.invokeMethod<bool>('openExternalUrl', {
+        'url': url,
+      });
       return res == true;
     } catch (_) {
       return false;
@@ -344,7 +380,9 @@ class AndroidVpnChannel {
   static Future<List<AndroidAppInfo>> getInstalledApps() async {
     if (!isSupported) return const [];
     try {
-      final list = await _method.invokeMethod<List<dynamic>>('getInstalledApps');
+      final list = await _method.invokeMethod<List<dynamic>>(
+        'getInstalledApps',
+      );
       if (list == null) return const [];
       return list
           .whereType<Map<dynamic, dynamic>>()

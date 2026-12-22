@@ -30,10 +30,20 @@ class _NavItem {
 }
 
 const _navItems = <_NavItem>[
-  _NavItem(Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, '首页', 'Home'),
+  _NavItem(
+    Icons.space_dashboard_outlined,
+    Icons.space_dashboard_rounded,
+    '首页',
+    'Home',
+  ),
   _NavItem(Icons.hub_outlined, Icons.hub_rounded, '节点', 'Proxies'),
   _NavItem(Icons.alt_route_outlined, Icons.alt_route_rounded, '分流', 'Routing'),
-  _NavItem(Icons.monitor_heart_outlined, Icons.monitor_heart_rounded, '监控', 'Activity'),
+  _NavItem(
+    Icons.monitor_heart_outlined,
+    Icons.monitor_heart_rounded,
+    '监控',
+    'Activity',
+  ),
   _NavItem(Icons.settings_outlined, Icons.settings_rounded, '设置', 'Settings'),
 ];
 
@@ -59,6 +69,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     });
     _updateTimer = Timer.periodic(const Duration(hours: 6), (_) {
       if (!mounted) return;
+      if (!ref.read(appControllerProvider).appInForeground) return;
       unawaited(ref.read(updateControllerProvider.notifier).maybeAutoCheck());
     });
   }
@@ -104,54 +115,61 @@ class _AppShellState extends ConsumerState<AppShell> {
         });
       },
     );
-    ref.listen<int>(
-      appControllerProvider.select((s) => s.noticeSeq),
-      (previous, next) {
-        final s = ref.read(appControllerProvider);
-        final message = s.notice;
-        if (message == null) return;
-        final p = context.palette;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          final messenger = ScaffoldMessenger.of(context);
-          messenger.hideCurrentSnackBar();
-          messenger.showSnackBar(
-            SnackBar(
-              backgroundColor: s.noticeError ? p.danger : null,
-              duration: Duration(seconds: s.noticeError ? 4 : 3),
-              content: Row(
-                children: [
-                  Icon(
-                    s.noticeError ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
-                    size: 18,
-                    color: s.noticeError ? Colors.white : (p.isDark ? p.accent : Colors.white),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      message,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: s.noticeError ? Colors.white : (p.isDark ? p.text : Colors.white),
-                      ),
+    ref.listen<int>(appControllerProvider.select((s) => s.noticeSeq), (
+      previous,
+      next,
+    ) {
+      final s = ref.read(appControllerProvider);
+      final message = s.notice;
+      if (message == null) return;
+      final p = context.palette;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(
+          SnackBar(
+            backgroundColor: s.noticeError ? p.danger : null,
+            duration: Duration(seconds: s.noticeError ? 4 : 3),
+            content: Row(
+              children: [
+                Icon(
+                  s.noticeError
+                      ? Icons.error_outline_rounded
+                      : Icons.check_circle_outline_rounded,
+                  size: 18,
+                  color: s.noticeError
+                      ? Colors.white
+                      : (p.isDark ? p.accent : Colors.white),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: s.noticeError
+                          ? Colors.white
+                          : (p.isDark ? p.text : Colors.white),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          );
-        });
-      },
+          ),
+        );
+      });
+    });
+
+    final engineStatus = ref.watch(
+      appControllerProvider.select((s) => s.engineStatus),
+    );
+    final foreground = ref.watch(
+      appControllerProvider.select((s) => s.appInForeground),
     );
 
-    final engineStatus = ref.watch(appControllerProvider.select((s) => s.engineStatus));
-    final foreground = ref.watch(appControllerProvider.select((s) => s.appInForeground));
-
     final pages = <Widget>[
-      DashboardPage(
-        active: _index == 0,
-        onOpenProxies: () => _goTo(1),
-      ),
+      DashboardPage(active: _index == 0, onOpenProxies: () => _goTo(1)),
       const ProxiesPage(),
       const RoutingPage(),
       ActivityPage(active: _index == 3),
@@ -165,7 +183,9 @@ class _AppShellState extends ConsumerState<AppShell> {
       statusBarBrightness: p.isDark ? Brightness.dark : Brightness.light,
       systemStatusBarContrastEnforced: false,
       systemNavigationBarColor: p.surface,
-      systemNavigationBarIconBrightness: p.isDark ? Brightness.light : Brightness.dark,
+      systemNavigationBarIconBrightness: p.isDark
+          ? Brightness.light
+          : Brightness.dark,
       systemNavigationBarContrastEnforced: false,
     );
 
@@ -177,10 +197,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         index: _index,
         children: [
           for (var i = 0; i < pages.length; i++)
-            TickerMode(
-              enabled: i == _index && foreground,
-              child: pages[i],
-            ),
+            TickerMode(enabled: i == _index && foreground, child: pages[i]),
         ],
       ),
     );
@@ -192,19 +209,31 @@ class _AppShellState extends ConsumerState<AppShell> {
         body: wide
             ? Row(
                 children: [
-                  _SideRail(index: _index, onSelect: _goTo, status: engineStatus, foreground: foreground),
+                  _SideRail(
+                    index: _index,
+                    onSelect: _goTo,
+                    status: engineStatus,
+                    foreground: foreground,
+                  ),
                   Expanded(child: content),
                 ],
               )
             : content,
-        bottomNavigationBar: wide ? null : _BottomBar(index: _index, onSelect: _goTo),
+        bottomNavigationBar: wide
+            ? null
+            : _BottomBar(index: _index, onSelect: _goTo),
       ),
     );
   }
 }
 
 class _SideRail extends StatelessWidget {
-  const _SideRail({required this.index, required this.onSelect, required this.status, required this.foreground});
+  const _SideRail({
+    required this.index,
+    required this.onSelect,
+    required this.status,
+    required this.foreground,
+  });
   final int index;
   final ValueChanged<int> onSelect;
   final EngineStatus status;
@@ -248,7 +277,12 @@ class _SideRail extends StatelessWidget {
 }
 
 class _RailItem extends StatelessWidget {
-  const _RailItem({required this.item, required this.selected, required this.label, required this.onTap});
+  const _RailItem({
+    required this.item,
+    required this.selected,
+    required this.label,
+    required this.onTap,
+  });
   final _NavItem item;
   final bool selected;
   final String label;
@@ -329,11 +363,26 @@ class _RailStatus extends StatelessWidget {
           decoration: BoxDecoration(
             color: color,
             shape: BoxShape.circle,
-            boxShadow: active ? [BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 7, spreadRadius: 1)] : null,
+            boxShadow: active
+                ? [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.5),
+                      blurRadius: 7,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : null,
           ),
         ),
         const SizedBox(height: 5),
-        Text('1.0', style: TextStyle(fontSize: 10, color: p.muted, fontFamily: RoutaTheme.monoFont)),
+        Text(
+          '1.0',
+          style: TextStyle(
+            fontSize: 10,
+            color: p.muted,
+            fontFamily: RoutaTheme.monoFont,
+          ),
+        ),
       ],
     );
   }

@@ -318,6 +318,20 @@ class MainActivity : FlutterActivity() {
                 val path = call.argument<String>("path") ?: ""
                 result.success(installUpdateApk(path))
             }
+            "openVpnSettings" -> {
+                val opened = try {
+                    startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    true
+                } catch (_: Throwable) {
+                    try {
+                        startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        true
+                    } catch (_: Throwable) {
+                        false
+                    }
+                }
+                result.success(opened)
+            }
             "openExternalUrl" -> {
                 val url = call.argument<String>("url") ?: ""
                 val uri = try {
