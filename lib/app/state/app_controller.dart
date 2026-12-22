@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/backup/backup_service.dart';
 import '../../core/compiler/singbox_config_compiler.dart';
 import '../../core/engine/clash_api.dart';
 import '../../core/engine/engine_service.dart';
@@ -547,9 +548,21 @@ class AppController extends Notifier<AppState> {
     });
     _autoUpdateTimer = Timer.periodic(const Duration(hours: 6), (_) => checkAutoUpdateSubscriptions());
     _startupSubCheckTimer = Timer(const Duration(seconds: 3), () => checkAutoUpdateSubscriptions());
+    unawaited(_maybeAutoBackup());
     if (state.settings.autoConnect && state.enabledNodes.isNotEmpty) {
       await connect();
     }
+  }
+
+  Future<void> _maybeAutoBackup() async {
+    try {
+      await BackupService.createLocalSnapshot(
+        dir: Directory(_repo.backupsDir),
+        payload: buildBackupJson(),
+        retention: state.settings.backupRetentionCount,
+        minInterval: const Duration(hours: 12),
+      );
+    } catch (_) {}
   }
 
   void _notify(String message, {bool error = false}) {
@@ -2194,12 +2207,19 @@ class AppController extends Notifier<AppState> {
     );
   }
 
-  /// Serializes the current store as a portable backup payload. Writing files
-  /// is left to the system save dialog so exports don't accumulate hidden copies.
+  /// Serializes the current store as a portable backup payload.
+  ///
+  /// Credentials that are device-local (Tailscale auth key, WebDAV password)
+  /// are stripped so backups can be safely uploaded or shared. Writing files is
+  /// left to the system save dialog so exports don't accumulate hidden copies.
   String buildBackupJson() {
     final now = DateTime.now();
+    final safeSettings = state.settings.copyWith(
+      tailscaleAuthKey: '',
+      webDavPassword: '',
+    );
     final data = StoreData(
-      settings: state.settings,
+      settings: safeSettings,
       subscriptions: state.subscriptions,
       scenes: state.scenes,
       customRules: state.customRules,
@@ -2216,10 +2236,28 @@ class AppController extends Notifier<AppState> {
   Future<bool> importBackup(String text) async {
     try {
       final parsed = AppRepository.parseStoreJson(text);
+      // Keep a reversible snapshot of the current state before replacing it.
+      try {
+        await BackupService.createLocalSnapshot(
+          dir: Directory(_repo.backupsDir),
+          payload: buildBackupJson(),
+          retention: state.settings.backupRetentionCount,
+        );
+      } catch (_) {}
       if (state.engineStatus == EngineStatus.connected) {
         await _engine.stop();
       }
-      final sanitized = _sanitizeSelectedNode(parsed.settings, parsed.subscriptions, parsed.customGroups);
+      // Backups strip device-local secrets; keep the existing values when the
+      // imported payload leaves them empty.
+      final mergedSettings = parsed.settings.copyWith(
+        tailscaleAuthKey: parsed.settings.tailscaleAuthKey.isEmpty
+            ? state.settings.tailscaleAuthKey
+            : parsed.settings.tailscaleAuthKey,
+        webDavPassword: parsed.settings.webDavPassword.isEmpty
+            ? state.settings.webDavPassword
+            : parsed.settings.webDavPassword,
+      );
+      final sanitized = _sanitizeSelectedNode(mergedSettings, parsed.subscriptions, parsed.customGroups);
       state = state.copyWith(
         settings: sanitized,
         subscriptions: parsed.subscriptions,

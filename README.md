@@ -16,7 +16,7 @@ Routa（*Route + Aura*）把“线路管理”和“分流策略”彻底拆开�
 - **分流透视与实时监控**：输入域名或 IP 查询命中的规则、场景与出口；监控页提供活跃连接、最近连接历史、一键分流和环形日志缓冲
 - **节点与策略组**：Selector / URLTest / Fallback 策略组、自定义节点组、并发延迟测速、一键换更稳线路
 - **系统集成**：Android 端支持原生 `VpnService`（独立 `:vpn` 进程）、分应用代理、快捷设置磁贴、中英双语前台通知（节点 / 模式 / 实时速率，亮屏 2s 刷新、息屏自动停刷）；Windows 端支持系统代理（带崩溃恢复）、系统托盘和开机自启
-- **体验细节**：简体中文 / English、深浅主题与多强调色（默认曜石单色）、配置备份与恢复
+- **体验细节**：简体中文 / English、深浅主题与多强调色（默认曜石单色）；配置备份与恢复、本地自动快照（保留 N 份）、WebDAV 同步（时间戳/手动冲突策略）与局域网二维码互传（备份自动剔除 Tailscale Auth Key 与 WebDAV 密码）
 
 > 产品功能清单见 [`FEATURES.md`](FEATURES.md)，UI/UE 重设计说明见 [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md)，对标 Karing 的差距分析与迭代计划见 [`ROADMAP.md`](ROADMAP.md)。`FEATURES.md` 与 `REDESIGN_PLAN.md` 中的勾选状态尚未与代码进度同步，以实际代码、测试与 `ROADMAP.md` 为准。
 

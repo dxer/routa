@@ -79,6 +79,12 @@ class AppSettings {
     this.autoCheckUpdate = true,
     this.dismissedUpdateVersion = '',
     this.lastUpdateCheckEpochMs = 0,
+    this.webDavUrl = '',
+    this.webDavUsername = '',
+    this.webDavPassword = '',
+    this.syncConflictPolicy = 'timestamp',
+    this.backupRetentionCount = 5,
+    this.lastSyncEpochMs = 0,
   });
 
   final String themeMode; // system | light | dark
@@ -118,6 +124,12 @@ class AppSettings {
   final bool autoCheckUpdate;
   final String dismissedUpdateVersion;
   final int lastUpdateCheckEpochMs;
+  final String webDavUrl;
+  final String webDavUsername;
+  final String webDavPassword;
+  final String syncConflictPolicy; // timestamp | manual
+  final int backupRetentionCount;
+  final int lastSyncEpochMs;
 
   AppSettings copyWith({
     String? themeMode,
@@ -158,6 +170,12 @@ class AppSettings {
     bool? autoCheckUpdate,
     String? dismissedUpdateVersion,
     int? lastUpdateCheckEpochMs,
+    String? webDavUrl,
+    String? webDavUsername,
+    String? webDavPassword,
+    String? syncConflictPolicy,
+    int? backupRetentionCount,
+    int? lastSyncEpochMs,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -197,6 +215,12 @@ class AppSettings {
       autoCheckUpdate: autoCheckUpdate ?? this.autoCheckUpdate,
       dismissedUpdateVersion: dismissedUpdateVersion ?? this.dismissedUpdateVersion,
       lastUpdateCheckEpochMs: lastUpdateCheckEpochMs ?? this.lastUpdateCheckEpochMs,
+      webDavUrl: webDavUrl ?? this.webDavUrl,
+      webDavUsername: webDavUsername ?? this.webDavUsername,
+      webDavPassword: webDavPassword ?? this.webDavPassword,
+      syncConflictPolicy: syncConflictPolicy ?? this.syncConflictPolicy,
+      backupRetentionCount: backupRetentionCount ?? this.backupRetentionCount,
+      lastSyncEpochMs: lastSyncEpochMs ?? this.lastSyncEpochMs,
     );
   }
 
@@ -238,6 +262,12 @@ class AppSettings {
         'autoCheckUpdate': autoCheckUpdate,
         'dismissedUpdateVersion': dismissedUpdateVersion,
         'lastUpdateCheckEpochMs': lastUpdateCheckEpochMs,
+        'webDavUrl': webDavUrl,
+        'webDavUsername': webDavUsername,
+        'webDavPassword': webDavPassword,
+        'syncConflictPolicy': syncConflictPolicy,
+        'backupRetentionCount': backupRetentionCount,
+        'lastSyncEpochMs': lastSyncEpochMs,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -282,6 +312,12 @@ class AppSettings {
       autoCheckUpdate: json['autoCheckUpdate'] as bool? ?? true,
       dismissedUpdateVersion: json['dismissedUpdateVersion'] as String? ?? '',
       lastUpdateCheckEpochMs: (json['lastUpdateCheckEpochMs'] as num?)?.toInt() ?? 0,
+      webDavUrl: json['webDavUrl'] as String? ?? '',
+      webDavUsername: json['webDavUsername'] as String? ?? '',
+      webDavPassword: json['webDavPassword'] as String? ?? '',
+      syncConflictPolicy: ((json['syncConflictPolicy'] as String?) == 'manual') ? 'manual' : 'timestamp',
+      backupRetentionCount: ((json['backupRetentionCount'] as num?)?.toInt() ?? 5).clamp(1, 100),
+      lastSyncEpochMs: (json['lastSyncEpochMs'] as num?)?.toInt() ?? 0,
     );
   }
 }

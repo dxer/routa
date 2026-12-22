@@ -15,6 +15,7 @@ import '../../core/engine/windows_startup.dart';
 import '../../core/models/app_settings.dart';
 import '../../core/update/update_controller.dart';
 import '../../core/utils/local_dialog.dart';
+import '../backup/backup_sync_page.dart';
 import '../../app/widgets/update_dialog.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
@@ -759,6 +760,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         SectionHeader(title: isZh ? '备份' : 'Backup'),
         SettingsGroup(
           children: [
+            SettingRow(
+              icon: Icons.cloud_sync_outlined,
+              title: isZh ? '备份与同步' : 'Backup & sync',
+              subtitle: isZh ? 'WebDAV · 局域网互传 · 自动快照' : 'WebDAV · LAN transfer · auto snapshots',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const BackupSyncPage()),
+              ),
+              trailing: Icon(Icons.chevron_right_rounded, size: 18, color: p.muted),
+            ),
             SettingRow(
               icon: Icons.file_download_outlined,
               title: isZh ? '导出配置' : 'Export',

@@ -31,7 +31,7 @@
 | 策略组 | 仅 `selector` / `urltest` |
 | 监控 | 实时连接、200 条最近历史、环形日志、实时波形；无持久化统计 |
 | DNS | 远程/直连 DNS 预设 + 自定义 DoH/DoT/UDP、FakeIP、IPv6；无 DNS 规则与服务器测速面板 |
-| 备份 | 手动导出/导入 JSON；无 WebDAV/局域网同步 |
+| 备份 | 手动导出/导入 JSON + 本地自动快照（保留 N 份）+ WebDAV 同步（冲突策略：时间戳/手动）+ 局域网二维码互传；备份自动剔除 Tailscale Auth Key 与 WebDAV 密码 |
 | 语言 | 简体中文 / English（内联 `isZh`），原生通知文案未本地化 |
 | Windows | 系统代理（含备份恢复）、基础托盘（显示/连接/退出）、开机自启；TUN 与提权服务未实现 |
 
@@ -62,11 +62,12 @@
 - **验收**：旧版本收到提示后可完成覆盖安装；网络失败不打断使用；不会反复弹窗。
 - **实现状态**：已落地：`UpdateService`（版本比较、GitHub Releases / JSON 清单解析、APK 流式下载与取消）；`UpdateController`（手动/24h 自动检查、忽略版本、下载进度、准备与重试安装）；更新弹窗与设置页「更新」分区（检查更新、自动检查开关、更新源地址，可用 `--dart-define=ROUTA_UPDATE_URL=...` 预置）；原生 `getAppVersion` / `verifyUpdateApk`（SHA-256 + 包名 + 签名一致）/ `installApk`（未知来源授权引导 + FileProvider）/ `openExternalUrl`。`flutter analyze`、`flutter test`、`flutter build apk --release` 通过；待在 Android 真机验证覆盖安装与未知来源授权流程（需同一签名）。
 
-### 4. [ ] 备份与多端同步
+### 4. [~] 备份与多端同步
 - **对标**：Karing `backup_and_sync_webdav_screen` / `backup_and_sync_lan_sync_screen` / 自动备份。
 - **现状**：仅设置页手动导出/导入 JSON（`buildBackupJson` 等）。
 - **内容**：WebDAV 同步（配置、Profile、规则集索引）与局域网/二维码互传；自动备份保留最近 N 份；冲突策略（时间戳 / 手动选择）；Android 上支持导出到系统文件选择器（SAF）。
 - **验收**：两台 Android 设备通过同一 WebDAV 可互相恢复；断网时跳过并稍后重试；备份不包含可被越权利用的明文密钥配置。
+- **实现状态**：已落地 `BackupService`（`test/backup_sync_test.dart`）：WebDAV 客户端（PROPFIND 测试连接 / GET / PUT + Basic Auth + 错误码）、局域网一次性 HTTP 分享（随机 token、5 分钟有效、取一次后关闭、二维码/链接）、本地快照保留 N 份（3/5/10）与 12h 节流自动备份、备份内容对比忽略 `exportedAt`、`BackupSyncPage`（设置 → 备份与同步：WebDAV 配置/冲突策略/测试/上传/恢复/智能同步、局域网分享与导入、快照列表恢复/删除）；`buildBackupJson` 自动剔除 Tailscale Auth Key 与 WebDAV 密码，`importBackup` 保留本机凭据并在恢复前自动快照，启动时自动备份。**未包含**：多 Profile（待 P0-5）与大体积 `.srs` 二进制同步（规则集按 URL 重新下载；仅 `customRuleSets` 索引随 store JSON 同步）。`flutter analyze`、全部测试（77 项）与 `flutter build apk --release` 通过；待两台设备真机互传验证。
 
 ### 5. [ ] 多 Profile（配置文件包）管理
 - **对标**：Karing `my_profiles_screen` / `my_profiles_merge_screen` / `my_profiles_reorder_screen`。
@@ -179,7 +180,7 @@
 1. `[~]` Android 通知栏增强（P0-1）
 2. `[~]` 每订阅抓取控制（P0-2）
 3. `[~]` App 内自动更新（P0-3，Android APK）
-4. 备份与同步：WebDAV + 局域网（P0-4）
+4. `[~]` 备份与同步：WebDAV + 局域网（P0-4）
 
 ### 第二批：架构、数据与内核参数
 5. 多 Profile 管理（P0-5）
