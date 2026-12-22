@@ -22,6 +22,8 @@ Routa（*Route + Aura*）把“线路管理”和“分流策略”彻底拆开�
 
 ## 平台状态
 
+> 当前迭代优先级：**Android 优先**。先补齐 Android 端对标 Karing 的日常闭环与分流深度；Windows 保留现有能力，TUN/Wintun 等大项延后。详见 [`ROADMAP.md`](ROADMAP.md)。
+
 | 平台 | 状态 | 说明 |
 | :--- | :--- | :--- |
 | **Android (arm64-v8a)** | 主要平台 | 通过 `libbox.aar` 拉起内核；`minSdk 24`，仅打包 `arm64-v8a` |
