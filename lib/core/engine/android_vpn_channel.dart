@@ -48,6 +48,31 @@ class AndroidVpnStatus {
       );
 }
 
+class AndroidAppVersion {
+  const AndroidAppVersion({required this.versionName, required this.versionCode});
+  final String versionName;
+  final int versionCode;
+}
+
+class AndroidUpdateVerification {
+  const AndroidUpdateVerification({
+    required this.ok,
+    this.error,
+    this.versionName,
+    this.versionCode,
+  });
+  final bool ok;
+  final String? error;
+  final String? versionName;
+  final int? versionCode;
+}
+
+class AndroidInstallResult {
+  const AndroidInstallResult({required this.status, this.error});
+  final String status; // started | needs_permission | error
+  final String? error;
+}
+
 /// Typed bridge to Routa's native Android VpnService and libbox runtime.
 class AndroidVpnChannel {
   static const MethodChannel _method = MethodChannel('app.routa/vpn');
@@ -246,6 +271,73 @@ class AndroidVpnChannel {
       return await _method.invokeMethod<int>('getSdkInt');
     } catch (_) {
       return null;
+    }
+  }
+
+  static Future<AndroidAppVersion?> getAppVersion() async {
+    if (!isSupported) return null;
+    try {
+      final res = await _method.invokeMethod<Map<dynamic, dynamic>>('getAppVersion');
+      if (res == null) return null;
+      final name = (res['versionName'] ?? '1.0.0').toString();
+      final code = (res['versionCode'] as num?)?.toInt() ?? 1;
+      return AndroidAppVersion(versionName: name, versionCode: code);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<AndroidUpdateVerification> verifyUpdateApk({
+    required String path,
+    String? sha256,
+  }) async {
+    if (!isSupported) {
+      return const AndroidUpdateVerification(ok: false, error: 'unsupported');
+    }
+    try {
+      final res = await _method.invokeMethod<Map<dynamic, dynamic>>('verifyUpdateApk', {
+        'path': path,
+        if (sha256 != null && sha256.trim().isNotEmpty) 'sha256': sha256.trim(),
+      });
+      if (res == null) {
+        return const AndroidUpdateVerification(ok: false, error: 'verify_error');
+      }
+      return AndroidUpdateVerification(
+        ok: res['ok'] == true,
+        error: res['error']?.toString(),
+        versionName: res['versionName']?.toString(),
+        versionCode: (res['versionCode'] as num?)?.toInt(),
+      );
+    } catch (e) {
+      return AndroidUpdateVerification(ok: false, error: e.toString());
+    }
+  }
+
+  static Future<AndroidInstallResult> installApk(String path) async {
+    if (!isSupported) {
+      return const AndroidInstallResult(status: 'error', error: 'unsupported');
+    }
+    try {
+      final res = await _method.invokeMethod<Map<dynamic, dynamic>>('installApk', {'path': path});
+      if (res == null) {
+        return const AndroidInstallResult(status: 'error', error: 'install_failed');
+      }
+      return AndroidInstallResult(
+        status: (res['status'] ?? 'error').toString(),
+        error: res['error']?.toString(),
+      );
+    } catch (e) {
+      return AndroidInstallResult(status: 'error', error: e.toString());
+    }
+  }
+
+  static Future<bool> openExternalUrl(String url) async {
+    if (!isSupported) return false;
+    try {
+      final res = await _method.invokeMethod<bool>('openExternalUrl', {'url': url});
+      return res == true;
+    } catch (_) {
+      return false;
     }
   }
 

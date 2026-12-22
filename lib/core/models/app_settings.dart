@@ -75,6 +75,10 @@ class AppSettings {
     this.tailscaleHostname = '',
     this.tailscaleExitNode = '',
     this.tailscaleAcceptRoutes = false,
+    this.updateFeedUrl = const String.fromEnvironment('ROUTA_UPDATE_URL'),
+    this.autoCheckUpdate = true,
+    this.dismissedUpdateVersion = '',
+    this.lastUpdateCheckEpochMs = 0,
   });
 
   final String themeMode; // system | light | dark
@@ -110,6 +114,10 @@ class AppSettings {
   final String tailscaleHostname;
   final String tailscaleExitNode;
   final bool tailscaleAcceptRoutes;
+  final String updateFeedUrl;
+  final bool autoCheckUpdate;
+  final String dismissedUpdateVersion;
+  final int lastUpdateCheckEpochMs;
 
   AppSettings copyWith({
     String? themeMode,
@@ -146,6 +154,10 @@ class AppSettings {
     String? tailscaleHostname,
     String? tailscaleExitNode,
     bool? tailscaleAcceptRoutes,
+    String? updateFeedUrl,
+    bool? autoCheckUpdate,
+    String? dismissedUpdateVersion,
+    int? lastUpdateCheckEpochMs,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -181,6 +193,10 @@ class AppSettings {
       tailscaleHostname: tailscaleHostname ?? this.tailscaleHostname,
       tailscaleExitNode: tailscaleExitNode ?? this.tailscaleExitNode,
       tailscaleAcceptRoutes: tailscaleAcceptRoutes ?? this.tailscaleAcceptRoutes,
+      updateFeedUrl: updateFeedUrl ?? this.updateFeedUrl,
+      autoCheckUpdate: autoCheckUpdate ?? this.autoCheckUpdate,
+      dismissedUpdateVersion: dismissedUpdateVersion ?? this.dismissedUpdateVersion,
+      lastUpdateCheckEpochMs: lastUpdateCheckEpochMs ?? this.lastUpdateCheckEpochMs,
     );
   }
 
@@ -218,6 +234,10 @@ class AppSettings {
         'tailscaleHostname': tailscaleHostname,
         'tailscaleExitNode': tailscaleExitNode,
         'tailscaleAcceptRoutes': tailscaleAcceptRoutes,
+        'updateFeedUrl': updateFeedUrl,
+        'autoCheckUpdate': autoCheckUpdate,
+        'dismissedUpdateVersion': dismissedUpdateVersion,
+        'lastUpdateCheckEpochMs': lastUpdateCheckEpochMs,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -258,6 +278,10 @@ class AppSettings {
       tailscaleHostname: json['tailscaleHostname'] as String? ?? '',
       tailscaleExitNode: json['tailscaleExitNode'] as String? ?? '',
       tailscaleAcceptRoutes: json['tailscaleAcceptRoutes'] as bool? ?? false,
+      updateFeedUrl: json['updateFeedUrl'] as String? ?? const String.fromEnvironment('ROUTA_UPDATE_URL'),
+      autoCheckUpdate: json['autoCheckUpdate'] as bool? ?? true,
+      dismissedUpdateVersion: json['dismissedUpdateVersion'] as String? ?? '',
+      lastUpdateCheckEpochMs: (json['lastUpdateCheckEpochMs'] as num?)?.toInt() ?? 0,
     );
   }
 }

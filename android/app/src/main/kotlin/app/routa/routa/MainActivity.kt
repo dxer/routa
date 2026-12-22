@@ -8,20 +8,26 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.content.pm.Signature
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
@@ -284,6 +290,52 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
+            "getAppVersion" -> {
+                @Suppress("DEPRECATION")
+                val info = packageManager.getPackageInfo(packageName, 0)
+                val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    info.longVersionCode
+                } else {
+                    @Suppress("DEPRECATION")
+                    info.versionCode.toLong()
+                }
+                result.success(
+                    mapOf(
+                        "versionName" to (info.versionName ?: "1.0.0"),
+                        "versionCode" to code,
+                    )
+                )
+            }
+            "verifyUpdateApk" -> {
+                val path = call.argument<String>("path") ?: ""
+                val sha256 = (call.argument<String>("sha256") ?: "").trim().lowercase()
+                thread(name = "routa-verify-apk") {
+                    val res = verifyUpdateApkFile(path, sha256)
+                    runOnUiThread { result.success(res) }
+                }
+            }
+            "installApk" -> {
+                val path = call.argument<String>("path") ?: ""
+                result.success(installUpdateApk(path))
+            }
+            "openExternalUrl" -> {
+                val url = call.argument<String>("url") ?: ""
+                val uri = try {
+                    Uri.parse(url)
+                } catch (_: Throwable) {
+                    null
+                }
+                if (uri == null || !(uri.scheme == "http" || uri.scheme == "https")) {
+                    result.success(false)
+                } else {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        result.success(true)
+                    } catch (_: Throwable) {
+                        result.success(false)
+                    }
+                }
+            }
             "getInstalledApps" -> {
                 thread(name = "routa-list-apps") {
                     val pm = packageManager
@@ -450,4 +502,112 @@ class MainActivity : FlutterActivity() {
             }
         }
     }
+
+    @Suppress("DEPRECATION")
+    private fun verifyUpdateApkFile(path: String, expectedSha256: String): Map<String, Any?> {
+        val file = File(path)
+        if (!file.exists() || !file.isFile) {
+            return mapOf("ok" to false, "error" to "file_missing")
+        }
+        return try {
+            if (expectedSha256.isNotEmpty()) {
+                val md = MessageDigest.getInstance("SHA-256")
+                file.inputStream().use { input ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read <= 0) break
+                        md.update(buf, 0, read)
+                    }
+                }
+                val actual = sha256Hex(md.digest())
+                if (actual != expectedSha256) {
+                    return mapOf("ok" to false, "error" to "sha256_mismatch")
+                }
+            }
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
+            val archive = packageManager.getPackageArchiveInfo(file.absolutePath, flags)
+                ?: return mapOf("ok" to false, "error" to "invalid_apk")
+            if (archive.packageName != packageName) {
+                return mapOf("ok" to false, "error" to "package_mismatch")
+            }
+            val appInfo = packageManager.getPackageInfo(packageName, flags)
+            val archiveSigners = signerDigests(archive)
+            val appSigners = signerDigests(appInfo)
+            if (archiveSigners.isEmpty() || appSigners.isEmpty() || archiveSigners != appSigners) {
+                return mapOf("ok" to false, "error" to "signature_mismatch")
+            }
+            val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                archive.longVersionCode
+            } else {
+                archive.versionCode.toLong()
+            }
+            mapOf(
+                "ok" to true,
+                "versionName" to (archive.versionName ?: ""),
+                "versionCode" to code,
+            )
+        } catch (_: Throwable) {
+            mapOf("ok" to false, "error" to "verify_error")
+        }
+    }
+
+    private fun signerDigests(info: PackageInfo): Set<String> {
+        val sigs: Array<Signature> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.signingInfo?.apkContentsSigners ?: emptyArray()
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures ?: emptyArray()
+        }
+        val md = MessageDigest.getInstance("SHA-256")
+        return sigs.map { sig ->
+            md.reset()
+            sha256Hex(md.digest(sig.toByteArray()))
+        }.toSet()
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String {
+        val sb = StringBuilder(bytes.size * 2)
+        for (b in bytes) {
+            val v = b.toInt() and 0xFF
+            sb.append("0123456789abcdef"[v ushr 4])
+            sb.append("0123456789abcdef"[v and 0x0F])
+        }
+        return sb.toString()
+    }
+
+    private fun installUpdateApk(path: String): Map<String, Any?> {
+        val file = File(path)
+        if (!file.exists() || !file.isFile) {
+            return mapOf("status" to "error", "error" to "file_missing")
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:$packageName"),
+                    )
+                )
+            } catch (_: Throwable) {
+            }
+            return mapOf("status" to "needs_permission")
+        }
+        return try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            mapOf("status" to "started")
+        } catch (t: Throwable) {
+            mapOf("status" to "error", "error" to (t.message ?: "install_failed"))
+        }
+    }
+
 }

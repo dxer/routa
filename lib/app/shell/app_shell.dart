@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/engine/android_vpn_channel.dart';
 import '../../core/engine/engine_service.dart';
 import '../../core/import/deep_link.dart';
+import '../../core/update/update_controller.dart';
 import '../../features/activity/activity_page.dart';
 import '../../features/dashboard/dashboard_page.dart';
 import '../../features/proxies/proxies_page.dart';
@@ -17,6 +18,7 @@ import '../state/app_controller.dart';
 import '../theme/routa_theme.dart';
 import '../widgets/import_helpers.dart';
 import '../widgets/routa_widgets.dart';
+import '../widgets/update_dialog.dart';
 
 class _NavItem {
   const _NavItem(this.icon, this.activeIcon, this.zh, this.en);
@@ -45,15 +47,25 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   int _index = 0;
   StreamSubscription<String>? _deepLinkSub;
+  Timer? _updateTimer;
 
   @override
   void initState() {
     super.initState();
     _deepLinkSub = AndroidVpnChannel.deepLinkEvents().listen(_onDeepLink);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(updateControllerProvider.notifier).initialize());
+    });
+    _updateTimer = Timer.periodic(const Duration(hours: 6), (_) {
+      if (!mounted) return;
+      unawaited(ref.read(updateControllerProvider.notifier).maybeAutoCheck());
+    });
   }
 
   @override
   void dispose() {
+    _updateTimer?.cancel();
     _deepLinkSub?.cancel();
     super.dispose();
   }
@@ -81,6 +93,17 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String?>(
+      updateControllerProvider.select((s) => s.promptVersion),
+      (previous, next) {
+        if (next == null) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (!mounted) return;
+          ref.read(updateControllerProvider.notifier).consumePrompt();
+          await showUpdateDialog(context);
+        });
+      },
+    );
     ref.listen<int>(
       appControllerProvider.select((s) => s.noticeSeq),
       (previous, next) {

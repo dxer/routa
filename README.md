@@ -72,6 +72,29 @@ flutter build windows --release
 flutter build apk --release     # 产物：build/app/outputs/flutter-apk/app-release.apk
 ```
 
+#### Android 应用内更新（可选）
+
+设置页「更新」分区可以配置更新源（也可在构建时用 `ROUTA_UPDATE_URL` 预置），支持两种格式：
+
+- **GitHub Releases API**：`https://api.github.com/repos/<owner>/<repo>/releases/latest`
+- **JSON 清单**：
+
+```json
+{
+  "version": "1.1.0",
+  "notes": "更新说明",
+  "apkUrl": "https://example.com/routa-1.1.0-arm64.apk",
+  "sha256": "<64 位十六进制，可选>",
+  "pageUrl": "https://example.com/release"
+}
+```
+
+```bash
+flutter build apk --release --dart-define=ROUTA_UPDATE_URL=https://api.github.com/repos/<owner>/<repo>/releases/latest
+```
+
+自动检查每 24 小时最多一次，忽略某个版本后不会再次自动弹窗，手动检查仍可看到。下载后会在原生层校验 SHA-256、包名与签名是否与当前安装包一致，通过后才调起系统安装器；因此发布新版本必须使用同一签名，并递增 `pubspec.yaml` 的版本号。CI 产出的 debug 签名包不能用于正式版本的覆盖更新。
+
 #### Android 发布签名（可选）
 
 `android/app/build.gradle.kts` 会在缺少签名配置时回退到 debug 签名。正式发布时把 keystore 放到 `android/app/`，并创建 `android/key.properties`：

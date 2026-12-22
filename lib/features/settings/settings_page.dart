@@ -13,7 +13,9 @@ import '../../core/compiler/singbox_config_compiler.dart';
 import '../../core/engine/android_vpn_channel.dart';
 import '../../core/engine/windows_startup.dart';
 import '../../core/models/app_settings.dart';
+import '../../core/update/update_controller.dart';
 import '../../core/utils/local_dialog.dart';
+import '../../app/widgets/update_dialog.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -80,6 +82,47 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       return;
     }
     _update(settings.copyWith(delayTestUrl: url));
+  }
+
+  Future<void> _editUpdateFeed(AppSettings settings) async {
+    final isZh = context.isZh;
+    final value = await showTextPromptDialog(
+      context,
+      title: isZh ? '更新源地址' : 'Update feed URL',
+      label: isZh ? 'GitHub Releases API 或 JSON 清单（留空禁用）' : 'GitHub Releases API or manifest JSON (empty to disable)',
+      initial: settings.updateFeedUrl,
+      hint: 'https://api.github.com/repos/<owner>/<repo>/releases/latest',
+      confirmLabel: isZh ? '保存' : 'Save',
+    );
+    if (value == null) return;
+    final trimmed = value.trim();
+    if (trimmed.isNotEmpty) {
+      final uri = Uri.tryParse(trimmed);
+      if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https') || uri.host.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(isZh ? '请输入有效的 http(s) 地址' : 'Enter a valid http(s) URL')),
+        );
+        return;
+      }
+    }
+    _update(settings.copyWith(updateFeedUrl: trimmed));
+  }
+
+  Future<void> _checkUpdate() async {
+    final controller = ref.read(updateControllerProvider.notifier);
+    await controller.checkManually();
+    if (!mounted) return;
+    final state = ref.read(updateControllerProvider);
+    final isZh = context.isZh;
+    if (state.available != null) {
+      await showUpdateDialog(context);
+      return;
+    }
+    final message = state.checkError != null
+        ? localizeUpdateError(state.checkError!, isZh)
+        : (isZh ? '已是最新版本' : 'You are up to date');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _editCustomDns({required bool remote, required AppSettings settings}) async {
@@ -237,6 +280,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final p = context.palette;
     final isZh = context.isZh;
     final wide = MediaQuery.sizeOf(context).width >= 960;
+    final updateChecking = ref.watch(updateControllerProvider.select((s) => s.checking));
+    final appVersionName = ref.watch(updateControllerProvider.select((s) => s.currentVersion?.name));
+    final offeredVersion = ref.watch(updateControllerProvider.select((s) => s.available?.version));
     final hPad = wide ? 28.0 : 16.0;
 
     final appearance = Column(
@@ -620,6 +666,49 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ],
     );
 
+    final updates = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(title: isZh ? '更新' : 'Updates'),
+        SettingsGroup(
+          children: [
+            SettingRow(
+              icon: Icons.system_update_alt_rounded,
+              title: isZh ? '检查更新' : 'Check for updates',
+              subtitle: updateChecking
+                  ? (isZh ? '正在检查…' : 'Checking…')
+                  : offeredVersion != null
+                      ? (isZh ? '发现新版本 v$offeredVersion' : 'New version v$offeredVersion available')
+                      : (isZh ? '当前 v${appVersionName ?? '1.0.0'} · 点按检查' : 'Current v${appVersionName ?? '1.0.0'} · tap to check'),
+              onTap: updateChecking ? null : _checkUpdate,
+              trailing: updateChecking
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(Icons.chevron_right_rounded, size: 18, color: p.muted),
+            ),
+            SettingRow(
+              icon: Icons.sync_rounded,
+              title: isZh ? '自动检查更新' : 'Auto check for updates',
+              subtitle: isZh ? '每 24 小时最多一次，需先配置更新源' : 'At most once per 24 h, requires a feed URL',
+              trailing: Switch(
+                value: settings.autoCheckUpdate,
+                onChanged: (v) => _update(settings.copyWith(autoCheckUpdate: v)),
+              ),
+            ),
+            SettingRow(
+              icon: Icons.link_rounded,
+              title: isZh ? '更新源地址' : 'Update feed URL',
+              subtitle: settings.updateFeedUrl.trim().isEmpty
+                  ? (isZh ? '未配置' : 'Not configured')
+                  : settings.updateFeedUrl.trim(),
+              monoSubtitle: true,
+              onTap: () => _editUpdateFeed(settings),
+              trailing: Icon(Icons.chevron_right_rounded, size: 18, color: p.muted),
+            ),
+          ],
+        ),
+      ],
+    );
+
     final diagnostics = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -706,7 +795,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       children: [
                         const Text('Routa', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                         const SizedBox(width: 8),
-                        RoutaPill(label: 'v1.0.0', color: p.accent, mono: true, fontSize: 10),
+                        RoutaPill(label: 'v${appVersionName ?? '1.0.0'}', color: p.accent, mono: true, fontSize: 10),
                       ],
                     ),
                     const SizedBox(height: 3),
@@ -744,7 +833,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [appearance, const SizedBox(height: 18), backup],
+                            children: [appearance, const SizedBox(height: 18), updates, const SizedBox(height: 18), backup],
                           ),
                         ),
                         const SizedBox(width: 18),
@@ -769,6 +858,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       integration,
                       const SizedBox(height: 18),
                       diagnostics,
+                      const SizedBox(height: 18),
+                      updates,
                       const SizedBox(height: 18),
                       backup,
                     ],

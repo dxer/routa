@@ -24,7 +24,7 @@
 | Android 系统集成 | 前台常驻通知（基础）、快捷设置磁贴（开/关）、开机自启/自动连接设置、Android 13+ 通知权限运行时申请、深链 `routa://` / `clash://`、扫码导入 |
 | Android 分应用代理 | 已具备黑/白名单（`exclude`/`include`）与已安装应用搜索；编译侧已有包名规则匹配器 |
 | Android 通知 | 已升级：中/英本地化、节点名 + 代理模式 + 实时速率（亮屏 2s 刷新、息屏自动停刷）、系统计时器、单色通知图标、断开操作；待真机验证 |
-| Android 更新与发布 | 无 App 内更新；release 构建依赖本地 `key.properties`（缺失时回退 debug 签名） |
+| Android 更新与发布 | 已支持应用内更新（可配置 GitHub Releases API 或 JSON 清单、下载 APK、SHA-256/包名/签名校验、FileProvider 调起系统安装）；release 构建依赖本地 `key.properties`（缺失时回退 debug 签名） |
 | 配置模型 | 单一 `store.json`（订阅池 + 场景 + 规则 + 设置），无多 Profile |
 | 订阅抓取 | 支持每订阅自定义 User-Agent、请求头、自动更新间隔；手动更新与自动更新共用配置；失败保留旧节点并标记错误 |
 | 分流 | 场景卡片三层优先级、自定义规则（7 种匹配器）、`.srs` 规则集、路由透视 |
@@ -55,11 +55,12 @@
 - **验收**：设置后立即生效并持久化；同一订阅在不同 UA 下返回不同内容时可正确切换抓取。
 - **实现状态**：已落地：`Subscription` 新增 `userAgent` / `extraHeaders` / `autoUpdateMinutes` / `lastUpdateError`；抓取器支持自定义 UA（不再回退内置 UA）与请求头；添加订阅与编辑订阅均支持抓取设置；自动更新按每订阅间隔判断，重试失败保留旧节点并在订阅卡片显示错误提示；补 `test/subscription_fetch_control_test.dart`（含本地 HTTP 服务器测试自定义 UA/请求头、失败保留、成功清除错误、持久化）。`flutter analyze` 与全部测试通过，待真机验证界面交互。
 
-### 3. [ ] App 内自动更新（Android APK）
+### 3. [~] App 内自动更新（Android APK）
 - **对标**：Karing `auto_update_manager` + `version_update_screen`。
 - **现状**：无版本检查与下载安装流程；订阅自动更新已有（6 小时周期）。
 - **内容**：从 GitHub Releases / 分发源检查版本；提示更新、下载 APK、拉起系统安装（适配 Android 7+ FileProvider 与“安装未知来源应用”权限）；设置项控制自动检查；校验包名与签名，失败时回退浏览器下载。
 - **验收**：旧版本收到提示后可完成覆盖安装；网络失败不打断使用；不会反复弹窗。
+- **实现状态**：已落地：`UpdateService`（版本比较、GitHub Releases / JSON 清单解析、APK 流式下载与取消）；`UpdateController`（手动/24h 自动检查、忽略版本、下载进度、准备与重试安装）；更新弹窗与设置页「更新」分区（检查更新、自动检查开关、更新源地址，可用 `--dart-define=ROUTA_UPDATE_URL=...` 预置）；原生 `getAppVersion` / `verifyUpdateApk`（SHA-256 + 包名 + 签名一致）/ `installApk`（未知来源授权引导 + FileProvider）/ `openExternalUrl`。`flutter analyze`、`flutter test`、`flutter build apk --release` 通过；待在 Android 真机验证覆盖安装与未知来源授权流程（需同一签名）。
 
 ### 4. [ ] 备份与多端同步
 - **对标**：Karing `backup_and_sync_webdav_screen` / `backup_and_sync_lan_sync_screen` / 自动备份。
@@ -177,7 +178,7 @@
 ### 第一批：Android 日常闭环
 1. `[~]` Android 通知栏增强（P0-1）
 2. `[~]` 每订阅抓取控制（P0-2）
-3. App 内自动更新（P0-3，Android APK）
+3. `[~]` App 内自动更新（P0-3，Android APK）
 4. 备份与同步：WebDAV + 局域网（P0-4）
 
 ### 第二批：架构、数据与内核参数
