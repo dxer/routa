@@ -1,0 +1,864 @@
+package app.routa.routa
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.IpPrefix
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.VpnService
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.os.Process
+import android.system.OsConstants
+import android.util.Base64
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import io.nekohasekai.libbox.AutoRedirectHandlerRef
+import io.nekohasekai.libbox.AutoRedirectSession
+import io.nekohasekai.libbox.BridgeOptions
+import io.nekohasekai.libbox.BridgeSession
+import io.nekohasekai.libbox.CommandServer
+import io.nekohasekai.libbox.CommandServerHandler
+import io.nekohasekai.libbox.ConnectionOwner
+import io.nekohasekai.libbox.InterfaceTypeCellular
+import io.nekohasekai.libbox.InterfaceTypeEthernet
+import io.nekohasekai.libbox.InterfaceTypeOther
+import io.nekohasekai.libbox.InterfaceTypeWIFI
+import io.nekohasekai.libbox.InterfaceUpdateListenerRef
+import io.nekohasekai.libbox.LocalDNSTransport
+import io.nekohasekai.libbox.NeighborUpdateListenerRef
+import io.nekohasekai.libbox.NetworkInterface as CoreNetworkInterface
+import io.nekohasekai.libbox.Notification as CoreNotification
+import io.nekohasekai.libbox.OverrideOptions
+import io.nekohasekai.libbox.PlatformInterface
+import io.nekohasekai.libbox.PlatformUser
+import io.nekohasekai.libbox.RoutePrefix
+import io.nekohasekai.libbox.SetupOptions
+import io.nekohasekai.libbox.ShellSession
+import io.nekohasekai.libbox.SystemProxyStatus
+import io.nekohasekai.libbox.TunOptions
+import io.nekohasekai.libbox.WIFIState
+import io.nekohasekai.libbox.newCommandServer
+import io.nekohasekai.libbox.checkConfig as libboxCheckConfig
+import io.nekohasekai.libbox.setup as libboxSetup
+import io.nekohasekai.libbox.version as libboxVersion
+import java.io.File
+import java.net.Inet6Address
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.InterfaceAddress
+import java.net.NetworkInterface
+import java.security.KeyStore
+import java.util.concurrent.Executors
+
+class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
+
+    companion object {
+        private const val TAG = "RoutaVpnService"
+        private const val CHANNEL_ID = "routa_vpn_channel"
+        private const val NOTIFICATION_ID = 1001
+
+        const val ACTION_START = "app.routa.routa.ACTION_START"
+        const val ACTION_STOP = "app.routa.routa.ACTION_STOP"
+        const val ACTION_RELOAD = "app.routa.routa.ACTION_RELOAD"
+        const val ACTION_UPDATE_NODE = "app.routa.routa.ACTION_UPDATE_NODE"
+        const val ACTION_CHECK_CONFIG = "app.routa.routa.ACTION_CHECK_CONFIG"
+        const val ACTION_CHECK_RESULT = "app.routa.routa.ACTION_CHECK_RESULT"
+        const val EXTRA_CONFIG_PATH = "config_path"
+        const val EXTRA_NODE_NAME = "node_name"
+        const val EXTRA_PER_APP_MODE = "per_app_mode"
+        const val EXTRA_PER_APP_LIST = "per_app_list"
+        const val EXTRA_REQUEST_ID = "request_id"
+        const val EXTRA_CHECK_OK = "check_ok"
+        const val EXTRA_CHECK_OUTPUT = "check_output"
+
+        private const val OOM_MEMORY_LIMIT_BYTES = 36L * 1024L * 1024L
+
+        @Volatile
+        private var libboxInitialized = false
+
+        @Volatile
+        private var cachedSystemCerts: List<String>? = null
+
+        fun ensureLibboxSetup(context: Context) {
+            if (libboxInitialized) return
+            synchronized(this) {
+                if (libboxInitialized) return
+                val baseDir = File(context.filesDir, "routa").apply { mkdirs() }
+                val workingDir = File(baseDir, "runtime").apply { mkdirs() }
+                val tempDir = File(context.cacheDir, "routa").apply { mkdirs() }
+                libboxSetup(
+                    SetupOptions(
+                        basePath = baseDir.absolutePath,
+                        workingPath = workingDir.absolutePath,
+                        tempPath = tempDir.absolutePath,
+                        fixAndroidStack = true,
+                        commandServerListenPort = 0,
+                        commandServerSecret = "",
+                        logMaxLines = 200L,
+                        debug = false,
+                        crashReportSource = "android",
+                        appVersion = "1.0.0",
+                        appMarketingVersion = "1.0.0",
+                        oomKillerEnabled = true,
+                        oomKillerDisabled = false,
+                        oomMemoryLimit = OOM_MEMORY_LIMIT_BYTES,
+                        powerReportEnabled = false,
+                        platformMetadata = "",
+                    )
+                )
+                try {
+                    val v = libboxVersion()
+                    if (v.isNotEmpty()) RoutaVpnState.coreVersion = v
+                } catch (_: Throwable) {
+                }
+                libboxInitialized = true
+            }
+        }
+    }
+
+    private val executor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private lateinit var connectivity: ConnectivityManager
+
+    @Volatile
+    private var commandServer: CommandServer? = null
+
+    @Volatile
+    private var tunFd: ParcelFileDescriptor? = null
+
+    @Volatile
+    private var interfaceListener: InterfaceUpdateListenerRef? = null
+
+    @Volatile
+    private var lastNetworkHandle: Long? = null
+
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        RoutaVpnState.bindContext(this)
+        connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        createNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopVpnInternal()
+                return START_NOT_STICKY
+            }
+            ACTION_UPDATE_NODE -> {
+                val nodeName = intent.getStringExtra(EXTRA_NODE_NAME) ?: ""
+                RoutaVpnState.activeNodeName = nodeName
+                val current = RoutaVpnState.readVpnOptions(this)
+                RoutaVpnState.saveVpnOptions(this, current.perAppMode, current.perAppList, nodeName)
+                if (RoutaVpnState.status == "connected") {
+                    updateNotification("Connected", nodeName)
+                    RoutaVpnState.update("connected")
+                }
+                return START_STICKY
+            }
+            ACTION_RELOAD -> {
+                val cfgPath = intent.getStringExtra(EXTRA_CONFIG_PATH)
+                    ?: RoutaVpnState.lastConfigFile(this).absolutePath
+                val opts = RoutaVpnState.readVpnOptions(this)
+                val nodeName = intent.getStringExtra(EXTRA_NODE_NAME)
+                    ?: opts.nodeName
+                val perAppMode = intent.getStringExtra(EXTRA_PER_APP_MODE)
+                    ?: opts.perAppMode
+                val perAppList = intent.getStringArrayListExtra(EXTRA_PER_APP_LIST)
+                    ?: opts.perAppList
+                RoutaVpnState.activeNodeName = nodeName
+                reloadVpnInternal(cfgPath, nodeName, perAppMode, perAppList)
+                return START_STICKY
+            }
+            ACTION_CHECK_CONFIG -> {
+                val cfgPath = intent.getStringExtra(EXTRA_CONFIG_PATH)
+                val requestId = intent.getIntExtra(EXTRA_REQUEST_ID, -1)
+                val localStartId = startId
+                executor.execute {
+                    var ok = false
+                    var output = ""
+                    try {
+                        if (cfgPath.isNullOrEmpty()) throw IllegalStateException("Missing config path")
+                        ensureLibboxSetup(applicationContext)
+                        libboxCheckConfig(File(cfgPath).readText())
+                        ok = true
+                    } catch (t: Throwable) {
+                        output = t.message ?: t.toString()
+                    }
+                    try {
+                        if (!cfgPath.isNullOrEmpty()) File(cfgPath).delete()
+                    } catch (_: Throwable) {
+                    }
+                    val result = Intent(ACTION_CHECK_RESULT).apply {
+                        setPackage(packageName)
+                        putExtra(EXTRA_REQUEST_ID, requestId)
+                        putExtra(EXTRA_CHECK_OK, ok)
+                        putExtra(EXTRA_CHECK_OUTPUT, output.take(4000))
+                    }
+                    sendBroadcast(result)
+                    if (commandServer == null && tunFd == null) {
+                        mainHandler.post { stopSelf(localStartId) }
+                    }
+                }
+                return START_NOT_STICKY
+            }
+            ACTION_START, VpnService.SERVICE_INTERFACE, null -> {
+                val cfgPath = intent?.getStringExtra(EXTRA_CONFIG_PATH)
+                    ?: RoutaVpnState.lastConfigFile(this).absolutePath
+                val opts = RoutaVpnState.readVpnOptions(this)
+                val nodeName = intent?.getStringExtra(EXTRA_NODE_NAME)
+                    ?: opts.nodeName
+                val perAppMode = intent?.getStringExtra(EXTRA_PER_APP_MODE)
+                    ?: opts.perAppMode
+                val perAppList = intent?.getStringArrayListExtra(EXTRA_PER_APP_LIST)
+                    ?: opts.perAppList
+                RoutaVpnState.activeNodeName = nodeName
+                startForegroundCompat(buildNotification("Connecting...", nodeName))
+                startVpnInternal(cfgPath, nodeName, perAppMode, perAppList)
+                return START_STICKY
+            }
+            else -> return START_NOT_STICKY
+        }
+    }
+
+    override fun onRevoke() {
+        Log.i(TAG, "VPN permission revoked by system")
+        stopVpnInternal()
+        super.onRevoke()
+    }
+
+    override fun onDestroy() {
+        // Persist final state synchronously before tearing down the executor;
+        // otherwise a stale "connected/disconnecting" snapshot can survive a
+        // process/service kill and make the UI think the tunnel is still up.
+        if (RoutaVpnState.status != "disconnected" && RoutaVpnState.status != "error") {
+            RoutaVpnState.update("disconnected")
+        }
+        try {
+            closeServerAndTun()
+        } catch (_: Throwable) {
+        }
+        executor.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun reloadVpnInternal(configPath: String, nodeName: String, perAppMode: String, perAppList: List<String>) {
+        val existingServer = commandServer
+        if (existingServer == null) {
+            startForegroundCompat(buildNotification("Connecting...", nodeName))
+            startVpnInternal(configPath, nodeName, perAppMode, perAppList)
+            return
+        }
+        executor.execute {
+            try {
+                val file = File(configPath)
+                if (!file.exists()) {
+                    throw IllegalStateException("Config file not found: $configPath")
+                }
+                val configJson = file.readText()
+
+                val (includePkgs, excludePkgs) = resolvePerAppPackages(perAppMode, perAppList)
+
+                existingServer.startOrReloadService(
+                    configJson,
+                    OverrideOptions(
+                        autoRedirect = false,
+                        includePackage = includePkgs,
+                        excludePackage = excludePkgs,
+                    ),
+                )
+                RoutaVpnState.update("connected")
+                mainHandler.post { updateNotification("Connected", nodeName) }
+            } catch (t: Throwable) {
+                Log.w(TAG, "Hot reload failed; falling back to full restart", t)
+                closeServerAndTun()
+                // Fall back to a clean start instead of silently dropping the tunnel.
+                startVpnInternal(configPath, nodeName, perAppMode, perAppList)
+            }
+        }
+    }
+
+    /// Computes libbox include/exclude package overrides. Rejects allow-list
+    /// mode with no selected apps because an empty include list would otherwise
+    /// be interpreted by libbox as "route every app".
+    private fun resolvePerAppPackages(perAppMode: String, perAppList: List<String>): Pair<List<String>, List<String>> {
+        val selfPkg = packageName
+        val cleaned = perAppList.map { it.trim() }.filter { it.isNotEmpty() && it != selfPkg }.distinct()
+        val includePkgs = if (perAppMode == "include") cleaned else emptyList()
+        if (perAppMode == "include" && includePkgs.isEmpty()) {
+            throw IllegalStateException("Per-app proxy allow-list mode has no selected applications")
+        }
+        val excludePkgs = if (perAppMode == "exclude") {
+            (cleaned + selfPkg).distinct()
+        } else if (perAppMode == "include") {
+            emptyList()
+        } else {
+            listOf(selfPkg)
+        }
+        return Pair(includePkgs, excludePkgs)
+    }
+
+    private fun startVpnInternal(configPath: String, nodeName: String, perAppMode: String, perAppList: List<String>) {
+        RoutaVpnState.update("connecting")
+        executor.execute {
+            try {
+                ensureLibboxSetup(applicationContext)
+                val file = File(configPath)
+                if (!file.exists()) {
+                    throw IllegalStateException("Config file not found: $configPath")
+                }
+                val configJson = file.readText()
+
+                val (includePkgs, excludePkgs) = resolvePerAppPackages(perAppMode, perAppList)
+
+                // Tear down any previous instance cleanly.
+                closeServerAndTun()
+
+                val server = newCommandServer(this, this) ?: error("Failed to create CommandServer")
+                commandServer = server
+                server.start()
+                server.startOrReloadService(
+                    configJson,
+                    OverrideOptions(
+                        autoRedirect = false,
+                        includePackage = includePkgs,
+                        excludePackage = excludePkgs,
+                    ),
+                )
+
+                RoutaVpnState.update("connected")
+                mainHandler.post {
+                    updateNotification("Connected", nodeName)
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to start VPN", t)
+                closeServerAndTun()
+                val msg = t.message ?: t.toString()
+                RoutaVpnState.update("error", msg)
+                mainHandler.post {
+                    stopForegroundCompat()
+                    stopSelf()
+                }
+            }
+        }
+    }
+
+    private fun stopVpnInternal(stopSelfAfter: Boolean = true) {
+        if (RoutaVpnState.status == "disconnected" && commandServer == null && tunFd == null) {
+            if (stopSelfAfter) {
+                stopForegroundCompat()
+                stopSelf()
+            }
+            return
+        }
+        RoutaVpnState.update("disconnecting")
+        executor.execute {
+            closeServerAndTun()
+            RoutaVpnState.update("disconnected")
+            if (stopSelfAfter) {
+                mainHandler.post {
+                    stopForegroundCompat()
+                    stopSelf()
+                }
+            }
+        }
+    }
+
+    private fun closeServerAndTun() {
+        unregisterNetworkMonitor()
+        try {
+            commandServer?.closeService()
+        } catch (t: Throwable) {
+            Log.w(TAG, "closeService error", t)
+        }
+        try {
+            commandServer?.close()
+        } catch (t: Throwable) {
+            Log.w(TAG, "commandServer.close error", t)
+        }
+        commandServer = null
+        try {
+            tunFd?.close()
+        } catch (_: Throwable) {
+        }
+        tunFd = null
+    }
+
+    // -------------------------------------------------------------------------
+    // CommandServerHandler
+    // -------------------------------------------------------------------------
+
+    override fun serviceStop() {
+        stopVpnInternal()
+    }
+
+    override fun serviceReload() {
+        val cfgFile = RoutaVpnState.lastConfigFile(this)
+        if (cfgFile.exists()) {
+            val opts = RoutaVpnState.readVpnOptions(this)
+            startVpnInternal(cfgFile.absolutePath, opts.nodeName, opts.perAppMode, opts.perAppList)
+        }
+    }
+
+    override fun getSystemProxyStatus(): SystemProxyStatus = SystemProxyStatus(false, false)
+
+    override fun setSystemProxyEnabled(enabled: Boolean) {}
+
+    override fun triggerNativeCrash() {
+        throw RuntimeException("Triggered native crash test")
+    }
+
+    override fun writeDebugMessage(message: String) {
+        Log.d(TAG, message)
+    }
+
+    override fun connectSSHAgent(): Int = -1
+
+    // -------------------------------------------------------------------------
+    // PlatformInterface
+    // -------------------------------------------------------------------------
+
+    override fun usePlatformAutoDetectInterfaceControl(): Boolean = true
+
+    override fun autoDetectInterfaceControl(fd: Int) {
+        protect(fd)
+    }
+
+    override fun openTun(options: TunOptions): Int {
+        if (prepare(this) != null) {
+            error("VPN permission is missing")
+        }
+
+        val builder = Builder()
+            .setSession("Routa")
+            .setMtu(if (options.mtu > 0) options.mtu else 1500)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            builder.setMetered(false)
+        }
+
+        for (addr in options.inet4Address) {
+            builder.addAddress(addr.address, addr.prefix)
+        }
+        for (addr in options.inet6Address) {
+            builder.addAddress(addr.address, addr.prefix)
+        }
+
+        if (options.autoRoute) {
+            options.dnsServerAddress.forEach { dns ->
+                try {
+                    builder.addDnsServer(dns)
+                } catch (_: Throwable) {
+                }
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (options.inet4RouteAddress.isNotEmpty()) {
+                    options.inet4RouteAddress.forEach { builder.addRoute(it.toIpPrefix()) }
+                } else {
+                    builder.addRoute("0.0.0.0", 0)
+                }
+                if (options.inet6RouteAddress.isNotEmpty()) {
+                    options.inet6RouteAddress.forEach { builder.addRoute(it.toIpPrefix()) }
+                } else if (options.inet6Address.isNotEmpty()) {
+                    builder.addRoute("::", 0)
+                }
+                options.inet4RouteExcludeAddress.forEach { builder.excludeRoute(it.toIpPrefix()) }
+                options.inet6RouteExcludeAddress.forEach { builder.excludeRoute(it.toIpPrefix()) }
+            } else {
+                if (options.inet4RouteRange.isNotEmpty()) {
+                    options.inet4RouteRange.forEach { builder.addRoute(it.address, it.prefix) }
+                } else {
+                    builder.addRoute("0.0.0.0", 0)
+                }
+                if (options.inet6RouteRange.isNotEmpty()) {
+                    options.inet6RouteRange.forEach { builder.addRoute(it.address, it.prefix) }
+                }
+            }
+
+            if (options.includePackage.isNotEmpty()) {
+                options.includePackage.forEach { pkg ->
+                    if (pkg != packageName) {
+                        try {
+                            builder.addAllowedApplication(pkg)
+                        } catch (_: PackageManager.NameNotFoundException) {
+                        }
+                    }
+                }
+            } else {
+                val excludes = (options.excludePackage + packageName).distinct()
+                excludes.forEach { pkg ->
+                    try {
+                        builder.addDisallowedApplication(pkg)
+                    } catch (_: PackageManager.NameNotFoundException) {
+                    }
+                }
+            }
+        }
+
+        val pfd = builder.establish() ?: error("Failed to establish VPN interface")
+        tunFd?.close()
+        tunFd = pfd
+        return pfd.fd
+    }
+
+    override fun findConnectionOwner(
+        ipProtocol: Int,
+        sourceAddress: String,
+        sourcePort: Int,
+        destinationAddress: String,
+        destinationPort: Int,
+    ): ConnectionOwner {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return ConnectionOwner(-1, "", "", emptyList(), emptyList())
+        }
+        val uid = connectivity.getConnectionOwnerUid(
+            ipProtocol,
+            InetSocketAddress(sourceAddress, sourcePort),
+            InetSocketAddress(destinationAddress, destinationPort),
+        )
+        val packages = if (uid != Process.INVALID_UID) {
+            packageManager.getPackagesForUid(uid)?.toList().orEmpty()
+        } else {
+            emptyList()
+        }
+        return ConnectionOwner(
+            userId = uid,
+            userName = packages.firstOrNull() ?: "",
+            processPath = "",
+            processPaths = emptyList(),
+            androidPackageNames = packages,
+        )
+    }
+
+    override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListenerRef?) {
+        unregisterNetworkMonitor()
+        interfaceListener = listener
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                notifyDefaultInterface(network)
+            }
+
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                notifyDefaultInterface(network)
+            }
+
+            override fun onLost(network: Network) {
+                val active = connectivity.activeNetwork
+                if (active != null) {
+                    notifyDefaultInterface(active)
+                } else {
+                    try {
+                        interfaceListener?.updateDefaultInterface("", -1, false, false)
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+        }
+        networkCallback = cb
+        try {
+            connectivity.registerNetworkCallback(request, cb)
+            connectivity.activeNetwork?.let(::notifyDefaultInterface)
+        } catch (t: Throwable) {
+            Log.w(TAG, "registerNetworkCallback failed", t)
+        }
+    }
+
+    private fun notifyDefaultInterface(network: Network) {
+        val listener = interfaceListener ?: return
+        try {
+            val lp = connectivity.getLinkProperties(network) ?: return
+            val caps = connectivity.getNetworkCapabilities(network) ?: return
+            val ifName = lp.interfaceName ?: return
+            val nif = NetworkInterface.getByName(ifName)
+            val ifIndex = nif?.index ?: 0
+            val isExpensive = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+            listener.updateDefaultInterface(ifName, ifIndex, isExpensive, false)
+
+            // Reset stalled sockets when transitioning between real networks (e.g. Wi-Fi <-> Cellular).
+            val handle = network.networkHandle
+            val previous = lastNetworkHandle
+            lastNetworkHandle = handle
+            if (previous != null && previous != handle) {
+                executor.execute {
+                    try {
+                        commandServer?.resetNetwork()
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "notifyDefaultInterface failed", t)
+        }
+    }
+
+    private fun unregisterNetworkMonitor() {
+        lastNetworkHandle = null
+        val cb = networkCallback
+        networkCallback = null
+        if (cb != null) {
+            try {
+                connectivity.unregisterNetworkCallback(cb)
+            } catch (_: Throwable) {
+            }
+        }
+        try {
+            interfaceListener?.close()
+        } catch (_: Throwable) {
+        }
+        interfaceListener = null
+    }
+
+    override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListenerRef?) {
+        unregisterNetworkMonitor()
+    }
+
+    override fun getInterfaces(): List<CoreNetworkInterface> {
+        val result = mutableListOf<CoreNetworkInterface>()
+        val allIfaces = try {
+            NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+        } catch (_: Throwable) {
+            emptyList()
+        }
+        for (network in connectivity.allNetworks) {
+            val lp = connectivity.getLinkProperties(network) ?: continue
+            val caps = connectivity.getNetworkCapabilities(network) ?: continue
+            val name = lp.interfaceName ?: continue
+            val nif = allIfaces.find { it.name == name } ?: continue
+            val type = when {
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> InterfaceTypeWIFI
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> InterfaceTypeCellular
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> InterfaceTypeEthernet
+                else -> InterfaceTypeOther
+            }
+            val mtu = runCatching { nif.mtu }.getOrDefault(0)
+            var flags = 0
+            if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                flags = flags or OsConstants.IFF_UP or OsConstants.IFF_RUNNING
+            }
+            if (nif.isLoopback) flags = flags or OsConstants.IFF_LOOPBACK
+            if (nif.isPointToPoint) flags = flags or OsConstants.IFF_POINTOPOINT
+            if (nif.supportsMulticast()) flags = flags or OsConstants.IFF_MULTICAST
+            result.add(
+                CoreNetworkInterface(
+                    index = nif.index,
+                    mtu = mtu,
+                    name = name,
+                    addresses = nif.interfaceAddresses.map { it.toCidr() },
+                    flags = flags,
+                    type = type,
+                    dnsServer = lp.dnsServers.mapNotNull { it.hostAddress },
+                    dnsSearchDomain = emptyList(),
+                    gateway = emptyList(),
+                    metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+                )
+            )
+        }
+        return result
+    }
+
+    override fun localDNSTransport(): LocalDNSTransport? = null
+
+    override fun systemCertificates(): List<String> {
+        cachedSystemCerts?.let { return it }
+        val certs = mutableListOf<String>()
+        try {
+            val ks = KeyStore.getInstance("AndroidCAStore")
+            ks.load(null, null)
+            val aliases = ks.aliases()
+            while (aliases.hasMoreElements()) {
+                val cert = ks.getCertificate(aliases.nextElement()) ?: continue
+                val b64 = Base64.encodeToString(cert.encoded, Base64.NO_WRAP)
+                certs.add("-----BEGIN CERTIFICATE-----\n$b64\n-----END CERTIFICATE-----")
+            }
+            if (certs.isNotEmpty()) {
+                cachedSystemCerts = certs
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "systemCertificates failed", t)
+        }
+        return certs
+    }
+
+    override fun clearDNSCache() {}
+
+    override fun readWIFIState(): WIFIState = WIFIState("", "")
+
+    override fun underNetworkExtension(): Boolean = false
+
+    override fun underAppStore(): Boolean = false
+
+    override fun includeAllNetworks(): Boolean = false
+
+    override fun registerMyInterface(name: String) {}
+
+    override fun sendNotification(notification: CoreNotification) {
+        updateNotification(notification.title, notification.body)
+    }
+
+    override fun cancelNotification(identifier: String, typeID: Int) {}
+
+    override fun startNeighborMonitor(listener: NeighborUpdateListenerRef?) {
+        try {
+            listener?.close()
+        } catch (_: Throwable) {
+        }
+    }
+
+    override fun closeNeighborMonitor(listener: NeighborUpdateListenerRef?) {
+        try {
+            listener?.close()
+        } catch (_: Throwable) {
+        }
+    }
+
+    override fun usePlatformShell(): Boolean = false
+
+    override fun checkPlatformShell() {
+        error("Platform shell not supported")
+    }
+
+    override fun openShellSession(
+        user: PlatformUser,
+        command: String,
+        environ: List<String>,
+        term: String,
+        rows: Int,
+        cols: Int,
+    ): ShellSession {
+        error("Platform shell not supported")
+    }
+
+    override fun lookupUser(username: String): PlatformUser {
+        error("Platform user lookup not supported")
+    }
+
+    override fun lookupSFTPServer(): String {
+        error("SFTP server not supported")
+    }
+
+    override fun readSystemSSHHostKey(): String {
+        error("SSH host key not supported")
+    }
+
+    override fun tailscaleHostname(): String = "${Build.MANUFACTURER} ${Build.MODEL}"
+
+    override fun usePlatformBridge(): Boolean = false
+
+    override fun createBridge(options: BridgeOptions): BridgeSession {
+        error("Platform bridge not supported")
+    }
+
+    override fun usePlatformAutoRedirect(): Boolean = false
+
+    override fun createAutoRedirect(
+        options: ByteArray,
+        handler: AutoRedirectHandlerRef?,
+    ): AutoRedirectSession? {
+        try {
+            handler?.close()
+        } catch (_: Throwable) {
+        }
+        error("Platform auto redirect not supported")
+    }
+
+    // -------------------------------------------------------------------------
+    // Notification helpers
+    // -------------------------------------------------------------------------
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Routa VPN",
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = "Routa VPN connection status"
+                setShowBadge(false)
+            }
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.createNotificationChannel(channel)
+        }
+    }
+
+    private fun buildNotification(title: String, body: String): Notification {
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val openPending = PendingIntent.getActivity(
+            this,
+            0,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val stopIntent = Intent(this, RoutaVpnService::class.java).apply {
+            action = ACTION_STOP
+        }
+        val stopPending = PendingIntent.getService(
+            this,
+            1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Routa · $title")
+            .setContentText(body.ifEmpty { "VPN service active" })
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openPending)
+            .addAction(0, "Disconnect", stopPending)
+            .build()
+    }
+
+    private fun startForegroundCompat(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun updateNotification(title: String, body: String) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(NOTIFICATION_ID, buildNotification(title, body))
+    }
+
+    private fun stopForegroundCompat() {
+        stopForeground(STOP_FOREGROUND_REMOVE)
+    }
+
+    private fun RoutePrefix.toIpPrefix(): IpPrefix {
+        return IpPrefix(InetAddress.getByName(address), prefix)
+    }
+
+    private fun InterfaceAddress.toCidr(): String {
+        val host = if (address is Inet6Address) {
+            Inet6Address.getByAddress(address.address).hostAddress
+        } else {
+            address.hostAddress
+        }
+        return "$host/$networkPrefixLength"
+    }
+}

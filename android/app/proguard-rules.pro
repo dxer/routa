@@ -1,0 +1,4 @@
+-keep class io.nekohasekai.libbox.** { *; }
+-keep interface io.nekohasekai.libbox.** { *; }
+-keep class go.** { *; }
+-dontwarn io.nekohasekai.libbox.**

@@ -1,0 +1,221 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+class AndroidAppInfo {
+  const AndroidAppInfo({
+    required this.packageName,
+    required this.label,
+    required this.isSystem,
+  });
+
+  final String packageName;
+  final String label;
+  final bool isSystem;
+
+  factory AndroidAppInfo.fromMap(Map<dynamic, dynamic> map) => AndroidAppInfo(
+        packageName: (map['packageName'] ?? '').toString(),
+        label: (map['label'] ?? map['packageName'] ?? '').toString(),
+        isSystem: map['isSystem'] == true,
+      );
+}
+
+class AndroidVpnPaths {
+  const AndroidVpnPaths({required this.filesDir, required this.cacheDir});
+  final String filesDir;
+  final String cacheDir;
+}
+
+class AndroidVpnStatus {
+  const AndroidVpnStatus({
+    required this.status,
+    this.error,
+    this.coreVersion,
+    this.connectedAtEpochMs,
+  });
+
+  final String status; // disconnected | connecting | connected | disconnecting | error
+  final String? error;
+  final String? coreVersion;
+  final int? connectedAtEpochMs;
+
+  factory AndroidVpnStatus.fromMap(Map<dynamic, dynamic> map) => AndroidVpnStatus(
+        status: (map['status'] ?? 'disconnected').toString(),
+        error: map['error']?.toString(),
+        coreVersion: map['coreVersion']?.toString(),
+        connectedAtEpochMs: (map['connectedAt'] as num?)?.toInt(),
+      );
+}
+
+/// Typed bridge to Routa's native Android VpnService and libbox runtime.
+class AndroidVpnChannel {
+  static const MethodChannel _method = MethodChannel('app.routa/vpn');
+  static const EventChannel _events = EventChannel('app.routa/vpn_events');
+  static const EventChannel _deepLinks = EventChannel('app.routa/deep_links');
+
+  static bool get isSupported => Platform.isAndroid;
+
+  static Stream<AndroidVpnStatus> statusEvents() {
+    if (!isSupported) return const Stream.empty();
+    return _events
+        .receiveBroadcastStream()
+        .where((e) => e is Map)
+        .map((e) => AndroidVpnStatus.fromMap(e as Map<dynamic, dynamic>));
+  }
+
+  /// Incoming `routa://` / `clash://` deep links (including the cold-start link).
+  static Stream<String> deepLinkEvents() {
+    if (!isSupported) return const Stream.empty();
+    return _deepLinks
+        .receiveBroadcastStream()
+        .where((e) => e is String)
+        .map((e) => e.toString().trim())
+        .where((e) => e.isNotEmpty);
+  }
+
+  static Future<AndroidVpnPaths?> getPaths() async {
+    if (!isSupported) return null;
+    try {
+      final res = await _method.invokeMethod<Map<dynamic, dynamic>>('getPaths');
+      if (res == null) return null;
+      final filesDir = (res['filesDir'] ?? '').toString();
+      final cacheDir = (res['cacheDir'] ?? '').toString();
+      if (filesDir.isEmpty) return null;
+      return AndroidVpnPaths(filesDir: filesDir, cacheDir: cacheDir);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<bool> prepareVpn() async {
+    if (!isSupported) return false;
+    final res = await _method.invokeMethod<bool>('prepareVpn');
+    return res ?? false;
+  }
+
+  static Future<void> startVpn({
+    required String configJson,
+    required String perAppMode,
+    required List<String> perAppList,
+    String? nodeName,
+  }) async {
+    if (!isSupported) return;
+    await _method.invokeMethod<void>('startVpn', {
+      'configJson': configJson,
+      'perAppMode': perAppMode,
+      'perAppList': perAppList,
+      'nodeName': nodeName ?? '',
+    });
+  }
+
+  static Future<void> stopVpn() async {
+    if (!isSupported) return;
+    await _method.invokeMethod<void>('stopVpn');
+  }
+
+  static Future<void> reloadVpn({
+    required String configJson,
+    required String perAppMode,
+    required List<String> perAppList,
+    String? nodeName,
+  }) async {
+    if (!isSupported) return;
+    await _method.invokeMethod<void>('reloadVpn', {
+      'configJson': configJson,
+      'perAppMode': perAppMode,
+      'perAppList': perAppList,
+      'nodeName': nodeName ?? '',
+    });
+  }
+
+  static Future<void> updateNodeName(String nodeName) async {
+    if (!isSupported) return;
+    try {
+      await _method.invokeMethod<void>('updateNodeName', {'nodeName': nodeName});
+    } catch (_) {}
+  }
+
+  static Future<String?> pickTextFile() async {
+    if (!isSupported) return null;
+    try {
+      return await _method.invokeMethod<String>('pickTextFile');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<String?> saveTextFile({
+    required String suggestedName,
+    required String content,
+  }) async {
+    if (!isSupported) return null;
+    try {
+      return await _method.invokeMethod<String>('saveTextFile', {
+        'suggestedName': suggestedName,
+        'content': content,
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<AndroidVpnStatus> getStatus() async {
+    if (!isSupported) return const AndroidVpnStatus(status: 'disconnected');
+    try {
+      final res = await _method.invokeMethod<Map<dynamic, dynamic>>('getStatus');
+      if (res == null) return const AndroidVpnStatus(status: 'disconnected');
+      return AndroidVpnStatus.fromMap(res);
+    } catch (_) {
+      return const AndroidVpnStatus(status: 'disconnected');
+    }
+  }
+
+  static Future<(bool, String)> checkConfig(String configJson) async {
+    if (!isSupported) return (false, 'Not running on Android');
+    try {
+      final res = await _method.invokeMethod<Map<dynamic, dynamic>>(
+        'checkConfig',
+        {'configJson': configJson},
+      );
+      final ok = res?['ok'] == true;
+      final output = (res?['output'] ?? '').toString();
+      return (ok, output);
+    } catch (e) {
+      return (false, e.toString());
+    }
+  }
+
+  static Future<int?> getTotalAppMemoryBytes() async {
+    if (!isSupported) return null;
+    try {
+      final value = await _method.invokeMethod<num>('getMemoryInfo');
+      return value?.toInt();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<int?> getSdkInt() async {
+    if (!isSupported) return null;
+    try {
+      return await _method.invokeMethod<int>('getSdkInt');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<List<AndroidAppInfo>> getInstalledApps() async {
+    if (!isSupported) return const [];
+    try {
+      final list = await _method.invokeMethod<List<dynamic>>('getInstalledApps');
+      if (list == null) return const [];
+      return list
+          .whereType<Map<dynamic, dynamic>>()
+          .map(AndroidAppInfo.fromMap)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+}

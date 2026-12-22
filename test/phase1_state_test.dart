@@ -1,0 +1,139 @@
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:routa/app/state/app_controller.dart';
+import 'package:routa/core/compiler/singbox_config_compiler.dart';
+import 'package:routa/core/engine/engine_service.dart';
+import 'package:routa/core/models/app_settings.dart';
+import 'package:routa/core/models/routing.dart';
+import 'package:routa/core/routing/rule_set_manager.dart';
+import 'package:routa/core/storage/app_repository.dart';
+
+void main() {
+  test('custom group keeps explicit node alive when its subscription is disabled and can be set as exit', () async {
+    final tempDir = Directory.systemTemp.createTempSync('routa_phase1_test_');
+    addTearDown(() {
+      try {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    final repo = await AppRepository.load(overrideDataDir: tempDir.path);
+    final ruleSets = RuleSetManager(tempDir);
+    final engine = EngineService(repo: repo, ruleSets: ruleSets);
+    final container = ProviderContainer(
+      overrides: [
+        repositoryProvider.overrideWithValue(repo),
+        ruleSetManagerProvider.overrideWithValue(ruleSets),
+        engineProvider.overrideWithValue(engine),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final ctrl = container.read(appControllerProvider.notifier);
+    final ok = await ctrl.importPayload(
+      [
+        'vless://11111111-2222-3333-4444-555555555555@hk.example.com:443?encryption=none&security=tls&sni=hk.example.com&type=ws&path=%2Fws#HK-01',
+        'vless://11111111-2222-3333-4444-555555555555@jp.example.com:443?encryption=none&security=tls&sni=jp.example.com&type=ws&path=%2Fws#JP-01',
+      ].join('\n'),
+      customName: 'Test Sub',
+    );
+    expect(ok, isTrue);
+
+    var state = container.read(appControllerProvider);
+    expect(state.subscriptions, hasLength(1));
+    final sub = state.subscriptions.first;
+    final picked = sub.nodes.last;
+
+    ctrl.addCustomGroup(CustomNodeGroup(
+      id: 'ai',
+      name: 'AI 专线',
+      kind: NodeGroupKind.selector,
+      nodeTags: [picked.tag],
+    ));
+    ctrl.toggleSubscription(sub.id, false);
+
+    state = container.read(appControllerProvider);
+    expect(state.subscriptions.first.enabled, isFalse);
+    expect(state.enabledNodes.map((n) => n.tag), contains(picked.tag));
+
+    final compiled = SingboxConfigCompiler.compile(
+      settings: state.settings,
+      nodes: state.enabledNodes,
+      scenes: state.scenes,
+      customRules: state.customRules,
+      customGroups: state.customGroups,
+      finalTarget: state.settings.finalTarget,
+    );
+    final outbounds = (compiled.config['outbounds'] as List).cast<Map<String, dynamic>>();
+    final groupOutbound = outbounds.firstWhere((o) => o['tag'] == 'group-ai');
+    expect(groupOutbound['outbounds'], contains(picked.tag));
+    final proxy = outbounds.firstWhere((o) => o['tag'] == SingboxConfigCompiler.proxyTag);
+    expect(proxy['outbounds'], contains('group-ai'));
+
+    await ctrl.selectTarget('group-ai');
+    state = container.read(appControllerProvider);
+    expect(state.settings.selectedNodeTag, 'group-ai');
+    expect(state.activeNodeTag, picked.tag);
+
+    await engine.dispose();
+  });
+
+  test('selecting auto or a node persists the exit choice for the next compile', () async {
+    final tempDir = Directory.systemTemp.createTempSync('routa_phase1_exit_test_');
+    addTearDown(() {
+      try {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    final repo = await AppRepository.load(overrideDataDir: tempDir.path);
+    final ruleSets = RuleSetManager(tempDir);
+    final engine = EngineService(repo: repo, ruleSets: ruleSets);
+    final container = ProviderContainer(
+      overrides: [
+        repositoryProvider.overrideWithValue(repo),
+        ruleSetManagerProvider.overrideWithValue(ruleSets),
+        engineProvider.overrideWithValue(engine),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final ctrl = container.read(appControllerProvider.notifier);
+    await ctrl.importPayload(
+      'vless://11111111-2222-3333-4444-555555555555@hk.example.com:443?encryption=none&security=tls&sni=hk.example.com&type=ws&path=%2Fws#HK-01',
+      customName: 'Test Sub',
+    );
+    var state = container.read(appControllerProvider);
+    final tag = state.enabledNodes.first.tag;
+
+    await ctrl.selectTarget(tag);
+    expect(container.read(appControllerProvider).settings.selectedNodeTag, tag);
+    expect(container.read(appControllerProvider).activeNodeTag, tag);
+
+    await ctrl.selectTarget(SingboxConfigCompiler.autoTag);
+    state = container.read(appControllerProvider);
+    expect(state.settings.selectedNodeTag, SingboxConfigCompiler.autoTag);
+    expect(state.settings.accent, 'obsidian');
+    expect(container.read(appControllerProvider).activeNodeTag, isNotNull);
+
+    final compiled = SingboxConfigCompiler.compile(
+      settings: state.settings,
+      nodes: state.enabledNodes,
+      scenes: state.scenes,
+      customRules: state.customRules,
+      customGroups: state.customGroups,
+      finalTarget: state.settings.finalTarget,
+    );
+    final outbounds = (compiled.config['outbounds'] as List).cast<Map<String, dynamic>>();
+    final proxy = outbounds.firstWhere((o) => o['tag'] == SingboxConfigCompiler.proxyTag);
+    expect(proxy['default'], SingboxConfigCompiler.autoTag);
+
+    await engine.dispose();
+  });
+
+  test('default accent is obsidian and can still be changed', () {
+    const settings = AppSettings();
+    expect(settings.accent, 'obsidian');
+    expect(settings.copyWith(accent: 'emerald').accent, 'emerald');
+  });
+}

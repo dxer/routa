@@ -1,0 +1,251 @@
+import 'routing.dart';
+
+class DnsPreset {
+  const DnsPreset(this.id, this.labelZh, this.labelEn, this.host);
+  final String id;
+  final String labelZh;
+  final String labelEn;
+  final String host;
+}
+
+class DnsPresets {
+  static const remote = <DnsPreset>[
+    DnsPreset('cloudflare', 'Cloudflare (1.1.1.1)', 'Cloudflare (1.1.1.1)', '1.1.1.1'),
+    DnsPreset('google', 'Google (8.8.8.8)', 'Google (8.8.8.8)', '8.8.8.8'),
+    DnsPreset('quad9', 'Quad9 (9.9.9.9)', 'Quad9 (9.9.9.9)', '9.9.9.9'),
+    DnsPreset('custom', '自定义 DNS…', 'Custom DNS…', ''),
+  ];
+
+  static const direct = <DnsPreset>[
+    DnsPreset('ali', '阿里 DNS (223.5.5.5)', 'AliDNS (223.5.5.5)', '223.5.5.5'),
+    DnsPreset('dnspod', 'DNSPod (119.29.29.29)', 'DNSPod (119.29.29.29)', '119.29.29.29'),
+    DnsPreset('system', '系统本地 DNS', 'System DNS', 'system'),
+    DnsPreset('custom', '自定义 DNS…', 'Custom DNS…', ''),
+  ];
+
+  static String hostOfRemote(String id) {
+    for (final p in remote) {
+      if (p.id == id) return p.host;
+    }
+    return remote.first.host;
+  }
+
+  static String hostOfDirect(String id) {
+    for (final p in direct) {
+      if (p.id == id) return p.host;
+    }
+    return direct.first.host;
+  }
+}
+
+enum ProxyMode { rule, global, direct }
+
+class AppSettings {
+  const AppSettings({
+    this.themeMode = 'system',
+    this.accent = 'obsidian',
+    this.language = 'zh',
+    this.proxyMode = ProxyMode.rule,
+    this.mixedPort = 7890,
+    this.allowLan = false,
+    this.clashApiPort = 9090,
+    this.fakeIp = true,
+    this.ipv6 = false,
+    this.tunEnabled = false,
+    this.systemProxy = true,
+    this.autoConnect = false,
+    this.minimizeToTray = true,
+    this.launchAtStartup = false,
+    this.remoteDnsId = 'cloudflare',
+    this.directDnsId = 'ali',
+    this.remoteDnsCustom = '',
+    this.directDnsCustom = '',
+    this.delayTestUrl = 'https://www.gstatic.com/generate_204',
+    this.selectedNodeTag,
+    this.finalTarget = const RouteTarget(TargetKind.proxy),
+    this.useRuleSets = true,
+    this.subAutoUpdate = true,
+    this.perAppMode = 'off',
+    this.perAppList = const [],
+    this.tailscaleEnabled = false,
+    this.tailscaleAuthKey = '',
+    this.tailscaleControlUrl = '',
+    this.tailscaleHostname = '',
+    this.tailscaleExitNode = '',
+    this.tailscaleAcceptRoutes = false,
+  });
+
+  final String themeMode; // system | light | dark
+  final String accent;
+  final String language; // zh | en
+  final ProxyMode proxyMode;
+  final int mixedPort;
+  final bool allowLan;
+  final int clashApiPort;
+  final bool fakeIp;
+  final bool ipv6;
+  final bool tunEnabled;
+  final bool systemProxy;
+  final bool autoConnect;
+  final bool minimizeToTray;
+  final bool launchAtStartup;
+  final String remoteDnsId;
+  final String directDnsId;
+  final String remoteDnsCustom;
+  final String directDnsCustom;
+  final String delayTestUrl;
+  final String? selectedNodeTag;
+  final RouteTarget finalTarget;
+  final bool useRuleSets;
+  final bool subAutoUpdate;
+  final String perAppMode; // off | exclude | include
+  final List<String> perAppList;
+  final bool tailscaleEnabled;
+  final String tailscaleAuthKey;
+  final String tailscaleControlUrl;
+  final String tailscaleHostname;
+  final String tailscaleExitNode;
+  final bool tailscaleAcceptRoutes;
+
+  AppSettings copyWith({
+    String? themeMode,
+    String? accent,
+    String? language,
+    ProxyMode? proxyMode,
+    int? mixedPort,
+    bool? allowLan,
+    int? clashApiPort,
+    bool? fakeIp,
+    bool? ipv6,
+    bool? tunEnabled,
+    bool? systemProxy,
+    bool? autoConnect,
+    bool? minimizeToTray,
+    bool? launchAtStartup,
+    String? remoteDnsId,
+    String? directDnsId,
+    String? remoteDnsCustom,
+    String? directDnsCustom,
+    String? delayTestUrl,
+    String? selectedNodeTag,
+    bool clearSelectedNode = false,
+    RouteTarget? finalTarget,
+    bool? useRuleSets,
+    bool? subAutoUpdate,
+    String? perAppMode,
+    List<String>? perAppList,
+    bool? tailscaleEnabled,
+    String? tailscaleAuthKey,
+    String? tailscaleControlUrl,
+    String? tailscaleHostname,
+    String? tailscaleExitNode,
+    bool? tailscaleAcceptRoutes,
+  }) {
+    return AppSettings(
+      themeMode: themeMode ?? this.themeMode,
+      accent: accent ?? this.accent,
+      language: language ?? this.language,
+      proxyMode: proxyMode ?? this.proxyMode,
+      mixedPort: mixedPort ?? this.mixedPort,
+      allowLan: allowLan ?? this.allowLan,
+      clashApiPort: clashApiPort ?? this.clashApiPort,
+      fakeIp: fakeIp ?? this.fakeIp,
+      ipv6: ipv6 ?? this.ipv6,
+      tunEnabled: tunEnabled ?? this.tunEnabled,
+      systemProxy: systemProxy ?? this.systemProxy,
+      autoConnect: autoConnect ?? this.autoConnect,
+      minimizeToTray: minimizeToTray ?? this.minimizeToTray,
+      launchAtStartup: launchAtStartup ?? this.launchAtStartup,
+      remoteDnsId: remoteDnsId ?? this.remoteDnsId,
+      directDnsId: directDnsId ?? this.directDnsId,
+      remoteDnsCustom: remoteDnsCustom ?? this.remoteDnsCustom,
+      directDnsCustom: directDnsCustom ?? this.directDnsCustom,
+      delayTestUrl: delayTestUrl ?? this.delayTestUrl,
+      selectedNodeTag: clearSelectedNode ? null : (selectedNodeTag ?? this.selectedNodeTag),
+      finalTarget: finalTarget ?? this.finalTarget,
+      useRuleSets: useRuleSets ?? this.useRuleSets,
+      subAutoUpdate: subAutoUpdate ?? this.subAutoUpdate,
+      perAppMode: perAppMode ?? this.perAppMode,
+      perAppList: perAppList ?? this.perAppList,
+      tailscaleEnabled: tailscaleEnabled ?? this.tailscaleEnabled,
+      tailscaleAuthKey: tailscaleAuthKey ?? this.tailscaleAuthKey,
+      tailscaleControlUrl: tailscaleControlUrl ?? this.tailscaleControlUrl,
+      tailscaleHostname: tailscaleHostname ?? this.tailscaleHostname,
+      tailscaleExitNode: tailscaleExitNode ?? this.tailscaleExitNode,
+      tailscaleAcceptRoutes: tailscaleAcceptRoutes ?? this.tailscaleAcceptRoutes,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'themeMode': themeMode,
+        'accent': accent,
+        'language': language,
+        'proxyMode': proxyMode.name,
+        'mixedPort': mixedPort,
+        'allowLan': allowLan,
+        'clashApiPort': clashApiPort,
+        'fakeIp': fakeIp,
+        'ipv6': ipv6,
+        'tunEnabled': tunEnabled,
+        'systemProxy': systemProxy,
+        'autoConnect': autoConnect,
+        'minimizeToTray': minimizeToTray,
+        'launchAtStartup': launchAtStartup,
+        'remoteDnsId': remoteDnsId,
+        'directDnsId': directDnsId,
+        'remoteDnsCustom': remoteDnsCustom,
+        'directDnsCustom': directDnsCustom,
+        'delayTestUrl': delayTestUrl,
+        if (selectedNodeTag != null) 'selectedNodeTag': selectedNodeTag,
+        'finalTarget': finalTarget.toJson(),
+        'useRuleSets': useRuleSets,
+        'subAutoUpdate': subAutoUpdate,
+        'perAppMode': perAppMode,
+        'perAppList': perAppList,
+        'tailscaleEnabled': tailscaleEnabled,
+        'tailscaleAuthKey': tailscaleAuthKey,
+        'tailscaleControlUrl': tailscaleControlUrl,
+        'tailscaleHostname': tailscaleHostname,
+        'tailscaleExitNode': tailscaleExitNode,
+        'tailscaleAcceptRoutes': tailscaleAcceptRoutes,
+      };
+
+  factory AppSettings.fromJson(Map<String, dynamic> json) {
+    final modeName = json['proxyMode'] as String? ?? 'rule';
+    return AppSettings(
+      themeMode: json['themeMode'] as String? ?? 'system',
+      accent: json['accent'] as String? ?? 'obsidian',
+      language: json['language'] as String? ?? 'zh',
+      proxyMode: ProxyMode.values.firstWhere((e) => e.name == modeName, orElse: () => ProxyMode.rule),
+      mixedPort: (json['mixedPort'] as num?)?.toInt() ?? 7890,
+      allowLan: json['allowLan'] as bool? ?? false,
+      clashApiPort: (json['clashApiPort'] as num?)?.toInt() ?? 9090,
+      fakeIp: json['fakeIp'] as bool? ?? true,
+      ipv6: json['ipv6'] as bool? ?? false,
+      tunEnabled: json['tunEnabled'] as bool? ?? false,
+      systemProxy: json['systemProxy'] as bool? ?? true,
+      autoConnect: json['autoConnect'] as bool? ?? false,
+      minimizeToTray: json['minimizeToTray'] as bool? ?? true,
+      launchAtStartup: json['launchAtStartup'] as bool? ?? false,
+      remoteDnsId: json['remoteDnsId'] as String? ?? 'cloudflare',
+      directDnsId: json['directDnsId'] as String? ?? 'ali',
+      remoteDnsCustom: json['remoteDnsCustom'] as String? ?? '',
+      directDnsCustom: json['directDnsCustom'] as String? ?? '',
+      delayTestUrl: json['delayTestUrl'] as String? ?? 'https://www.gstatic.com/generate_204',
+      selectedNodeTag: json['selectedNodeTag'] as String?,
+      finalTarget: RouteTarget.fromJson(
+        json['finalTarget'] == null ? null : Map<String, dynamic>.from(json['finalTarget'] as Map),
+      ),
+      useRuleSets: json['useRuleSets'] as bool? ?? true,
+      subAutoUpdate: json['subAutoUpdate'] as bool? ?? true,
+      perAppMode: json['perAppMode'] as String? ?? 'off',
+      perAppList: (json['perAppList'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      tailscaleEnabled: json['tailscaleEnabled'] as bool? ?? false,
+      tailscaleAuthKey: json['tailscaleAuthKey'] as String? ?? '',
+      tailscaleControlUrl: json['tailscaleControlUrl'] as String? ?? '',
+      tailscaleHostname: json['tailscaleHostname'] as String? ?? '',
+      tailscaleExitNode: json['tailscaleExitNode'] as String? ?? '',
+      tailscaleAcceptRoutes: json['tailscaleAcceptRoutes'] as bool? ?? false,
+    );
+  }
+}

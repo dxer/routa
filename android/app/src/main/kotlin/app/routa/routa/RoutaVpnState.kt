@@ -1,0 +1,248 @@
+package app.routa.routa
+
+import android.app.ActivityManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.service.quicksettings.TileService
+import io.flutter.plugin.common.EventChannel
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/// Cross-process VPN start options (per-app routing + notification node name).
+data class VpnOptions(
+    val perAppMode: String = "off",
+    val perAppList: List<String> = emptyList(),
+    val nodeName: String = "",
+)
+
+/// Shared VPN status snapshot.
+///
+/// When [RoutaVpnService] runs in its own `:vpn` process this object is no
+/// longer shared in memory between the UI process and the VPN process, so the
+/// snapshot is persisted to a tiny JSON file and pushed with an explicit
+/// package-scoped broadcast whenever it changes. The UI process syncs from disk
+/// on cold start (and in the broadcast receiver while alive).
+object RoutaVpnState {
+    const val ACTION_STATE_CHANGED = "app.routa.routa.VPN_STATE_CHANGED"
+    private const val STATE_FILE = "vpn_state.json"
+    private const val OPTIONS_FILE = "vpn_options.json"
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    @Volatile
+    private var appContext: Context? = null
+
+    @Volatile
+    var status: String = "disconnected"
+        private set
+
+    @Volatile
+    var lastError: String? = null
+        private set
+
+    @Volatile
+    var coreVersion: String = "hiddify-v5"
+
+    @Volatile
+    var activeNodeName: String = ""
+
+    @Volatile
+    var connectedAtEpochMs: Long? = null
+        private set
+
+    @Volatile
+    var eventSink: EventChannel.EventSink? = null
+
+    fun bindContext(context: Context) {
+        appContext = context.applicationContext
+        syncFromDisk(context)
+    }
+
+    private fun stateFile(context: Context): File {
+        val dir = File(context.filesDir, "routa/runtime")
+        if (!dir.exists()) dir.mkdirs()
+        return File(dir, STATE_FILE)
+    }
+
+    /// Reloads the latest snapshot written by the `:vpn` process.
+    fun syncFromDisk(context: Context? = appContext) {
+        val ctx = context ?: appContext ?: return
+        synchronized(this) {
+            val file = stateFile(ctx)
+            val backup = File(file.parentFile, "$STATE_FILE.bak")
+            if (!file.exists() && backup.exists()) backup.renameTo(file)
+            if (!file.exists()) return
+            try {
+                val json = JSONObject(file.readText())
+                status = json.optString("status", status)
+                lastError = if (json.has("error") && !json.isNull("error")) {
+                    json.optString("error")
+                } else {
+                    null
+                }
+                coreVersion = json.optString("coreVersion", coreVersion)
+                activeNodeName = json.optString("activeNodeName", activeNodeName)
+                connectedAtEpochMs = if (json.has("connectedAt") && !json.isNull("connectedAt")) {
+                    json.optLong("connectedAt")
+                } else {
+                    null
+                }
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /// Clears stale "connected/connecting" state left behind after a force-stop
+    /// or process kill. Only resets when the `:vpn` process is definitively gone.
+    fun normalizeStale(context: Context? = appContext) {
+        val ctx = context ?: appContext ?: return
+        syncFromDisk(ctx)
+        val current = status
+        if (current != "connected" && current != "connecting" && current != "disconnecting") return
+        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return
+        val processes = am.runningAppProcesses ?: return
+        val vpnProcess = "${ctx.packageName}:vpn"
+        val alive = processes.any { it.processName == vpnProcess }
+        if (!alive) {
+            status = "disconnected"
+            lastError = null
+            connectedAtEpochMs = null
+            persist(ctx)
+        }
+    }
+
+    private fun atomicWrite(file: File, text: String) {
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        val backup = File(file.parentFile, "${file.name}.bak")
+        tmp.writeText(text)
+        if (backup.exists()) backup.delete()
+        if (file.exists()) file.renameTo(backup)
+        if (!tmp.renameTo(file)) {
+            if (!file.exists() && backup.exists()) backup.renameTo(file)
+            throw IllegalStateException("Unable to replace ${file.name}")
+        }
+        if (backup.exists()) backup.delete()
+    }
+
+    private fun persist(ctx: Context) {
+        synchronized(this) {
+            try {
+                val file = stateFile(ctx)
+                val json = JSONObject()
+                    .put("status", status)
+                    .put("error", lastError ?: JSONObject.NULL)
+                    .put("coreVersion", coreVersion)
+                    .put("activeNodeName", activeNodeName)
+                    .put("connectedAt", connectedAtEpochMs ?: JSONObject.NULL)
+                atomicWrite(file, json.toString())
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /// Called by [RoutaVpnService] (in the `:vpn` process) on every status change.
+    fun update(newStatus: String, error: String? = null) {
+        if (newStatus == "connected") {
+            if (connectedAtEpochMs == null) {
+                connectedAtEpochMs = System.currentTimeMillis()
+            }
+        } else {
+            connectedAtEpochMs = null
+        }
+        status = newStatus
+        lastError = error
+        val ctx = appContext
+        if (ctx != null) {
+            persist(ctx)
+            val intent = Intent(ACTION_STATE_CHANGED).setPackage(ctx.packageName)
+            ctx.sendBroadcast(intent)
+        }
+        applyLocal()
+    }
+
+    /// Pushes the current snapshot to the Flutter event sink in this process
+    /// (no-op in the `:vpn` process where no engine is attached).
+    fun notifyLocalListeners() {
+        applyLocal()
+    }
+
+    private fun applyLocal() {
+        val payload = snapshot()
+        mainHandler.post {
+            eventSink?.success(payload)
+            try {
+                val ctx = appContext
+                if (ctx != null) {
+                    TileService.requestListeningState(
+                        ctx,
+                        ComponentName(ctx, RoutaTileService::class.java),
+                    )
+                }
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    fun snapshot(): Map<String, Any?> = mapOf(
+        "status" to status,
+        "error" to lastError,
+        "coreVersion" to coreVersion,
+        "connectedAt" to connectedAtEpochMs,
+        "activeNodeName" to activeNodeName,
+    )
+
+    fun lastConfigFile(context: Context): File {
+        val dir = File(context.filesDir, "routa/runtime")
+        if (!dir.exists()) dir.mkdirs()
+        return File(dir, "config.json")
+    }
+
+    private fun optionsFile(context: Context): File {
+        val dir = File(context.filesDir, "routa/runtime")
+        if (!dir.exists()) dir.mkdirs()
+        return File(dir, OPTIONS_FILE)
+    }
+
+    /// Single-writer cross-process options file (replaces multi-process
+    /// SharedPreferences, whose per-process cache is unreliable across `:vpn`).
+    fun saveVpnOptions(context: Context, perAppMode: String, perAppList: List<String>, nodeName: String) {
+        synchronized(this) {
+            try {
+                val file = optionsFile(context)
+                val json = JSONObject()
+                    .put("perAppMode", perAppMode)
+                    .put("perAppList", JSONArray(perAppList))
+                    .put("nodeName", nodeName)
+                atomicWrite(file, json.toString())
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    fun readVpnOptions(context: Context? = appContext): VpnOptions {
+        val ctx = context ?: appContext ?: return VpnOptions()
+        synchronized(this) {
+            val file = optionsFile(ctx)
+            if (!file.exists()) return VpnOptions(nodeName = activeNodeName)
+            return try {
+                val json = JSONObject(file.readText())
+                val list = mutableListOf<String>()
+                val array = json.optJSONArray("perAppList")
+                if (array != null) {
+                    for (i in 0 until array.length()) list.add(array.optString(i))
+                }
+                VpnOptions(
+                    perAppMode = json.optString("perAppMode", "off"),
+                    perAppList = list,
+                    nodeName = json.optString("nodeName", activeNodeName),
+                )
+            } catch (_: Throwable) {
+                VpnOptions(nodeName = activeNodeName)
+            }
+        }
+    }
+}
