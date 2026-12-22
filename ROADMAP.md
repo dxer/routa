@@ -25,7 +25,7 @@
 | Android 分应用代理 | 已具备黑/白名单（`exclude`/`include`）与已安装应用搜索；编译侧已有包名规则匹配器 |
 | Android 通知 | 已升级：中/英本地化、节点名 + 代理模式 + 实时速率（亮屏 2s 刷新、息屏自动停刷）、系统计时器、单色通知图标、断开操作；待真机验证 |
 | Android 更新与发布 | 已支持应用内更新（可配置 GitHub Releases API 或 JSON 清单、下载 APK、SHA-256/包名/签名校验、FileProvider 调起系统安装）；release 构建依赖本地 `key.properties`（缺失时回退 debug 签名） |
-| 配置模型 | 单一 `store.json`（订阅池 + 场景 + 规则 + 设置），无多 Profile |
+| 配置模型 | 多订阅并存（每订阅独立名称/链接/UA/请求头/更新间隔/启停），统一合并为节点池；场景、规则、设置共用单一 `store.json` |
 | 订阅抓取 | 支持每订阅自定义 User-Agent、请求头、自动更新间隔；手动更新与自动更新共用配置；失败保留旧节点并标记错误 |
 | 分流 | 场景卡片三层优先级、自定义规则（7 种匹配器）、`.srs` 规则集、路由透视 |
 | 策略组 | 仅 `selector` / `urltest` |
@@ -67,13 +67,11 @@
 - **现状**：仅设置页手动导出/导入 JSON（`buildBackupJson` 等）。
 - **内容**：WebDAV 同步（配置、Profile、规则集索引）与局域网/二维码互传；自动备份保留最近 N 份；冲突策略（时间戳 / 手动选择）；Android 上支持导出到系统文件选择器（SAF）。
 - **验收**：两台 Android 设备通过同一 WebDAV 可互相恢复；断网时跳过并稍后重试；备份不包含可被越权利用的明文密钥配置。
-- **实现状态**：已落地 `BackupService`（`test/backup_sync_test.dart`）：WebDAV 客户端（PROPFIND 测试连接 / GET / PUT + Basic Auth + 错误码）、局域网一次性 HTTP 分享（随机 token、5 分钟有效、取一次后关闭、二维码/链接）、本地快照保留 N 份（3/5/10）与 12h 节流自动备份、备份内容对比忽略 `exportedAt`、`BackupSyncPage`（设置 → 备份与同步：WebDAV 配置/冲突策略/测试/上传/恢复/智能同步、局域网分享与导入、快照列表恢复/删除）；`buildBackupJson` 自动剔除 Tailscale Auth Key 与 WebDAV 密码，`importBackup` 保留本机凭据并在恢复前自动快照，启动时自动备份。**未包含**：多 Profile（待 P0-5）与大体积 `.srs` 二进制同步（规则集按 URL 重新下载；仅 `customRuleSets` 索引随 store JSON 同步）。`flutter analyze`、全部测试（77 项）与 `flutter build apk --release` 通过；待两台设备真机互传验证。
+- **实现状态**：已落地 `BackupService`（`test/backup_sync_test.dart`）：WebDAV 客户端（PROPFIND 测试连接 / GET / PUT + Basic Auth + 错误码）、局域网一次性 HTTP 分享（随机 token、5 分钟有效、取一次后关闭、二维码/链接）、本地快照保留 N 份（3/5/10）与 12h 节流自动备份、备份内容对比忽略 `exportedAt`、`BackupSyncPage`（设置 → 备份与同步：WebDAV 配置/冲突策略/测试/上传/恢复/智能同步、局域网分享与导入、快照列表恢复/删除）；`buildBackupJson` 自动剔除 Tailscale Auth Key 与 WebDAV 密码，`importBackup` 保留本机凭据并在恢复前自动快照，启动时自动备份。**未包含**：大体积 `.srs` 二进制同步（规则集按 URL 重新下载；仅 `customRuleSets` 索引随 store JSON 同步）。`flutter analyze`、全部测试（77 项）与 `flutter build apk --release` 通过；待两台设备真机互传验证。
 
-### 5. [ ] 多 Profile（配置文件包）管理
-- **对标**：Karing `my_profiles_screen` / `my_profiles_merge_screen` / `my_profiles_reorder_screen`。
-- **现状**：单一 `store.json`，订阅、场景、规则、出口选择全部全局混用。
-- **内容**：每套 Profile 独立保存（订阅池、场景、自定义规则、节点组、可覆盖设置）；支持新建、复制、重命名、排序、切换、合并；现有 `store.json` 自动迁移为默认 Profile。
-- **验收**：切换 Profile 后订阅/场景/规则/当前出口一起切换，内核按新配置重载；旧数据无损迁移。
+### 5. [x] 多订阅池（原「多 Profile」）
+- **结论**：Routa 已支持多订阅并存——每个订阅独立管理名称、链接、User-Agent、请求头、更新间隔与启停，统一汇总到同一个节点池供场景/规则/节点组引用；结合「订阅只提供节点池、分流彻底解耦」的产品定位，不额外做 Karing 式整套配置包切换（如后续确有“整套配置切换/合并/排序”需求再单独评估）。
+- **验收**：多订阅可同时启用、独立抓取配置并合并节点，场景/规则可引用任意订阅节点（现有功能与测试已覆盖）。
 
 ### 6. [ ] TUN 参数与系统兼容
 - **对标**：Karing Android 的 TUN/路由行为设置。
@@ -183,7 +181,7 @@
 4. `[~]` 备份与同步：WebDAV + 局域网（P0-4）
 
 ### 第二批：架构、数据与内核参数
-5. 多 Profile 管理（P0-5）
+5. `[x]` 多订阅池（原多 Profile，已具备）
 6. TUN 参数与系统兼容（P0-6）
 7. 持久化统计与分析（P0-7）
 8. DNS 专业设置（P1-9）
