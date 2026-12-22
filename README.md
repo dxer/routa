@@ -18,7 +18,7 @@ Routa（*Route + Aura*）把“线路管理”和“分流策略”彻底拆开�
 - **系统集成**：Android 端支持原生 `VpnService`（独立 `:vpn` 进程）、分应用代理、快捷设置磁贴、前台通知；Windows 端支持系统代理（带崩溃恢复）、系统托盘和开机自启
 - **体验细节**：简体中文 / English、深浅主题与多强调色（默认曜石单色）、配置备份与恢复
 
-> 更完整的产品规划见 [`FEATURES.md`](FEATURES.md)，UI/UE 重设计说明见 [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md)。两份文档中的勾选状态尚未与代码进度同步，以实际代码与测试为准。
+> 产品功能清单见 [`FEATURES.md`](FEATURES.md)，UI/UE 重设计说明见 [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md)，对标 Karing 的差距分析与迭代计划见 [`ROADMAP.md`](ROADMAP.md)。`FEATURES.md` 与 `REDESIGN_PLAN.md` 中的勾选状态尚未与代码进度同步，以实际代码、测试与 `ROADMAP.md` 为准。
 
 ## 平台状态
 
