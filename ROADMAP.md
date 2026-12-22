@@ -26,6 +26,7 @@
 | Android 通知 | 已升级：中/英本地化、节点名 + 代理模式 + 实时速率（亮屏 2s 刷新、息屏自动停刷）、系统计时器、单色通知图标、断开操作；待真机验证 |
 | Android 更新与发布 | 无 App 内更新；release 构建依赖本地 `key.properties`（缺失时回退 debug 签名） |
 | 配置模型 | 单一 `store.json`（订阅池 + 场景 + 规则 + 设置），无多 Profile |
+| 订阅抓取 | 支持每订阅自定义 User-Agent、请求头、自动更新间隔；手动更新与自动更新共用配置；失败保留旧节点并标记错误 |
 | 分流 | 场景卡片三层优先级、自定义规则（7 种匹配器）、`.srs` 规则集、路由透视 |
 | 策略组 | 仅 `selector` / `urltest` |
 | 监控 | 实时连接、200 条最近历史、环形日志、实时波形；无持久化统计 |
@@ -47,11 +48,12 @@
 - **验收**：Android 8–16 上通知正常驻留与更新；切语言/模式后通知同步；息屏后无定时唤醒；断开后通知与前台服务清理干净。
 - **实现状态**：已落地 `RoutaVpnService` 通知重构（本地化、节点/模式/速率、计时器、单色通知图标 `ic_stat_routa`、OkHttp WebSocket 本地 `/traffic` 流、亮屏 2s 节流、息屏关流停刷、`notifyShowSpeed` / `notifyShowNode` 设置与即时同步）；`flutter analyze`、`flutter test`、`flutter build apk --release` 通过，待在 Android 真机验证通知样式与息屏行为。模式快捷切换按钮暂未加入。
 
-### 2. [ ] 每订阅抓取控制
+### 2. [~] 每订阅抓取控制
 - **对标**：Karing `useragent_settings_screen`。
 - **现状**：自动轮询多个 User-Agent（`SubscriptionFetcher.userAgents`），无单订阅覆盖与界面配置。
 - **内容**：每订阅自定义 User-Agent、请求头、更新间隔、启用/禁用自动更新；更新失败保留旧节点并提示。
 - **验收**：设置后立即生效并持久化；同一订阅在不同 UA 下返回不同内容时可正确切换抓取。
+- **实现状态**：已落地：`Subscription` 新增 `userAgent` / `extraHeaders` / `autoUpdateMinutes` / `lastUpdateError`；抓取器支持自定义 UA（不再回退内置 UA）与请求头；添加订阅与编辑订阅均支持抓取设置；自动更新按每订阅间隔判断，重试失败保留旧节点并在订阅卡片显示错误提示；补 `test/subscription_fetch_control_test.dart`（含本地 HTTP 服务器测试自定义 UA/请求头、失败保留、成功清除错误、持久化）。`flutter analyze` 与全部测试通过，待真机验证界面交互。
 
 ### 3. [ ] App 内自动更新（Android APK）
 - **对标**：Karing `auto_update_manager` + `version_update_screen`。
@@ -174,7 +176,7 @@
 
 ### 第一批：Android 日常闭环
 1. `[~]` Android 通知栏增强（P0-1）
-2. 每订阅抓取控制（P0-2）
+2. `[~]` 每订阅抓取控制（P0-2）
 3. App 内自动更新（P0-3，Android APK）
 4. 备份与同步：WebDAV + 局域网（P0-4）
 

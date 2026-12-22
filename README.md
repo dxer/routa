@@ -10,7 +10,7 @@ Routa（*Route + Aura*）把“线路管理”和“分流策略”彻底拆开�
 
 ## 功能特性
 
-- **全协议订阅解析**：订阅 URL / 剪贴板 / 扫码 / `routa://`、`clash://` 深链导入；解析 Clash YAML、Base64 分享链接列表、原生 `sing-box` JSON、Clash Provider，覆盖 VLESS、VMess、Trojan、Shadowsocks、Hysteria2、TUIC、WireGuard、AnyTLS、SOCKS/HTTP 及 XHTTP/REALITY/Encryption 等扩展参数
+- **全协议订阅解析**：订阅 URL / 剪贴板 / 扫码 / `routa://`、`clash://` 深链导入；解析 Clash YAML、Base64 分享链接列表、原生 `sing-box` JSON、Clash Provider，覆盖 VLESS、VMess、Trojan、Shadowsocks、Hysteria2、TUIC、WireGuard、AnyTLS、SOCKS/HTTP 及 XHTTP/REALITY/Encryption 等扩展参数；支持每订阅自定义 User-Agent、请求头与自动更新间隔，更新失败保留旧节点并标记
 - **统一配置编译器**：把节点池、场景分流、自定义规则、DNS 与 Tailscale 输出为标准 `sing-box` JSON，并在运行时热重载
 - **场景化分流**：按「自定义规则 > 场景规则集 > 兜底策略」三层匹配；内置 AI / 开发 / 流媒体 / 国内直连 / 广告拦截等场景卡片，支持二进制 `.srs` 规则集与自定义远程规则集
 - **分流透视与实时监控**：输入域名或 IP 查询命中的规则、场景与出口；监控页提供活跃连接、最近连接历史、一键分流和环形日志缓冲

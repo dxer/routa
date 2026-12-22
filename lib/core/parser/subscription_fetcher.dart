@@ -41,17 +41,22 @@ class SubscriptionFetcher {
     return builder.takeBytes();
   }
 
-  static Future<FetchedSubscription> fetch(String url, {String? userAgent}) async {
+  static Future<FetchedSubscription> fetch(
+    String url, {
+    String? userAgent,
+    Map<String, String>? headers,
+  }) async {
     final uri = Uri.tryParse(url.trim());
     if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
       throw SubscriptionFetchException('Invalid subscription URL');
     }
-    final candidates = userAgent != null ? [userAgent] : userAgents;
+    final customUa = userAgent?.trim() ?? '';
+    final candidates = customUa.isNotEmpty ? [customUa] : userAgents;
     SubscriptionFetchException? lastError;
 
     for (final ua in candidates) {
       try {
-        final fetched = await _fetchOnce(uri, ua);
+        final fetched = await _fetchOnce(uri, ua, headers);
         if (fetched.payload.trim().isNotEmpty) return fetched;
         lastError = SubscriptionFetchException('Server returned an empty subscription');
       } on SubscriptionFetchException catch (e) {
@@ -60,12 +65,40 @@ class SubscriptionFetcher {
         if (e.message.contains('HTTP 401') || e.message.contains('HTTP 404')) {
           rethrow;
         }
+        // An explicit UA must not silently fall back to other clients.
+        if (customUa.isNotEmpty) rethrow;
       }
     }
     throw lastError ?? SubscriptionFetchException('Failed to fetch subscription');
   }
 
-  static Future<FetchedSubscription> _fetchOnce(Uri uri, String userAgent) async {
+  /// Parses `Key: Value` lines into headers. Returns the 1-based line number of
+  /// the first malformed line via [badLine], or null when everything is valid.
+  static ({Map<String, String> headers, int? badLine}) parseHeaders(String raw) {
+    final headers = <String, String>{};
+    final lines = raw.split(RegExp(r'\r?\n'));
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i].trim();
+      if (line.isEmpty) continue;
+      final sep = line.indexOf(':');
+      if (sep <= 0) return (headers: const {}, badLine: i + 1);
+      final key = line.substring(0, sep).trim();
+      if (key.isEmpty || RegExp(r'\s').hasMatch(key)) {
+        return (headers: const {}, badLine: i + 1);
+      }
+      headers[key] = line.substring(sep + 1).trim();
+    }
+    return (headers: headers, badLine: null);
+  }
+
+  static String formatHeaders(Map<String, String> headers) =>
+      headers.entries.map((e) => '${e.key}: ${e.value}').join('\n');
+
+  static Future<FetchedSubscription> _fetchOnce(
+    Uri uri,
+    String userAgent,
+    Map<String, String>? headers,
+  ) async {
     final client = http.Client();
     try {
       final req = http.Request('GET', uri)
@@ -75,6 +108,16 @@ class SubscriptionFetcher {
           'Accept-Encoding': 'gzip, deflate',
         })
         ..followRedirects = true;
+      if (headers != null && headers.isNotEmpty) {
+        for (final entry in headers.entries) {
+          final key = entry.key.trim();
+          if (key.isEmpty) continue;
+          if (key.toLowerCase() == 'user-agent') {
+            req.headers.removeWhere((k, _) => k.toLowerCase() == 'user-agent');
+          }
+          req.headers[key] = entry.value;
+        }
+      }
       final resp = await client.send(req).timeout(const Duration(seconds: 20));
       if (resp.statusCode < 200 || resp.statusCode >= 300) {
         await resp.stream.drain<void>();

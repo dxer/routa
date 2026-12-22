@@ -1175,12 +1175,18 @@ class AppController extends Notifier<AppState> {
     return ParseResult(nodes, warnings, result.format, result.providerRefs, result.isBase64);
   }
 
-  Future<(FetchedSubscription, ParseResult)> _fetchAndParseSubscription(String url) async {
+  Future<(FetchedSubscription, ParseResult)> _fetchAndParseSubscription(
+    String url, {
+    String? userAgent,
+    Map<String, String>? headers,
+  }) async {
     FetchedSubscription? lastFetched;
     ParseResult? lastResult;
-    for (final ua in SubscriptionFetcher.userAgents) {
+    final customUa = userAgent?.trim() ?? '';
+    final candidates = customUa.isNotEmpty ? [customUa] : SubscriptionFetcher.userAgents;
+    for (final ua in candidates) {
       try {
-        final fetched = await SubscriptionFetcher.fetch(url, userAgent: ua);
+        final fetched = await SubscriptionFetcher.fetch(url, userAgent: ua, headers: headers);
         lastFetched = fetched;
         final result = await _parseWithProviders(fetched.payload, rootUrl: url);
         lastResult = result;
@@ -1189,7 +1195,8 @@ class AppController extends Notifier<AppState> {
         if (e.message.contains('HTTP 401') || e.message.contains('HTTP 404')) {
           rethrow;
         }
-        if (ua == SubscriptionFetcher.userAgents.last && lastFetched == null) {
+        if (customUa.isNotEmpty) rethrow;
+        if (ua == candidates.last && lastFetched == null) {
           rethrow;
         }
       }
@@ -1200,13 +1207,24 @@ class AppController extends Notifier<AppState> {
     throw SubscriptionFetchException('Failed to fetch subscription');
   }
 
-  Future<bool> addSubscriptionFromUrl(String rawUrl, {String? customName}) async {
+  Future<bool> addSubscriptionFromUrl(
+    String rawUrl, {
+    String? customName,
+    String? userAgent,
+    Map<String, String>? headers,
+  }) async {
     final url = rawUrl.trim();
     if (url.isEmpty) return false;
     if (state.importing) return false;
+    final ua = userAgent?.trim() ?? '';
+    final extraHeaders = Map<String, String>.unmodifiable(headers ?? const <String, String>{});
     state = state.copyWith(importing: true);
     try {
-      final (fetched, result) = await _fetchAndParseSubscription(url);
+      final (fetched, result) = await _fetchAndParseSubscription(
+        url,
+        userAgent: ua,
+        headers: extraHeaders,
+      );
       if (result.nodes.isEmpty) {
         final detail = result.warnings.take(2).join('; ');
         _notify(_t('订阅解析失败${detail.isEmpty ? '' : '：$detail'}', 'Failed to parse subscription${detail.isEmpty ? '' : ': $detail'}'), error: true);
@@ -1226,6 +1244,8 @@ class AppController extends Notifier<AppState> {
         nodes: _dedupeNodeNames(result.nodes),
         updatedAt: DateTime.now(),
         traffic: fetched.traffic,
+        userAgent: ua,
+        extraHeaders: extraHeaders,
       );
       _appendSubscription(sub);
       final fmt = result.format.label(_isZh);
@@ -1473,8 +1493,14 @@ class AppController extends Notifier<AppState> {
       return false;
     }
     try {
-      final (fetched, result) = await _fetchAndParseSubscription(sub.url!);
+      final (fetched, result) = await _fetchAndParseSubscription(
+        sub.url!,
+        userAgent: sub.userAgent,
+        headers: sub.extraHeaders,
+      );
       if (result.nodes.isEmpty) {
+        const detail = 'no supported nodes';
+        _markSubscriptionUpdateFailure(id, detail);
         if (!silent) _notify(_t('更新失败：订阅中没有可用节点', 'Update failed: no supported nodes'), error: true);
         return false;
       }
@@ -1507,7 +1533,12 @@ class AppController extends Notifier<AppState> {
       };
       final next = state.subscriptions
           .map((s) => s.id == id
-              ? s.copyWith(nodes: nodes, updatedAt: DateTime.now(), traffic: fetched.traffic ?? s.traffic)
+              ? s.copyWith(
+                  nodes: nodes,
+                  updatedAt: DateTime.now(),
+                  traffic: fetched.traffic ?? s.traffic,
+                  clearUpdateError: true,
+                )
               : s)
           .toList();
       final rewritten = _rewriteNodeReferences(
@@ -1531,13 +1562,38 @@ class AppController extends Notifier<AppState> {
       if (apply) _scheduleRuntimeApply();
       return true;
     } catch (e) {
-      if (!silent) _notify(_t('更新失败：$e', 'Update failed: $e'), error: true);
+      final message = e.toString();
+      _markSubscriptionUpdateFailure(id, message);
+      if (!silent) {
+        _notify(_t('更新失败：$e', 'Update failed: $e'), error: true);
+      } else {
+        _engine.appendLog('warning', 'Auto-update failed for "${sub.name}": $e', 'app');
+      }
       return false;
     }
   }
 
-  /// Edits a subscription's display name and/or remote URL.
-  void editSubscription(String id, {String? name, String? url}) {
+  /// Keeps the existing nodes of a subscription when a refresh fails, but
+  /// records why so the UI can flag it until the next success.
+  void _markSubscriptionUpdateFailure(String id, String message) {
+    if (!state.subscriptions.any((s) => s.id == id)) return;
+    final trimmed = message.length > 200 ? message.substring(0, 200) : message;
+    final next = state.subscriptions
+        .map((s) => s.id == id ? s.copyWith(lastUpdateError: trimmed) : s)
+        .toList();
+    state = state.copyWith(subscriptions: next);
+    _persist();
+  }
+
+  /// Edits a subscription's display name, URL or fetch behaviour.
+  void editSubscription(
+    String id, {
+    String? name,
+    String? url,
+    String? userAgent,
+    Map<String, String>? extraHeaders,
+    int? autoUpdateMinutes,
+  }) {
     final sub = state.subscriptions.where((s) => s.id == id).firstOrNull;
     if (sub == null) return;
     final trimmedName = name?.trim();
@@ -1547,6 +1603,14 @@ class AppController extends Notifier<AppState> {
             ? s.copyWith(
                 name: (trimmedName != null && trimmedName.isNotEmpty) ? trimmedName : s.name,
                 url: (trimmedUrl != null && trimmedUrl.isNotEmpty) ? trimmedUrl : s.url,
+                userAgent: userAgent?.trim(),
+                extraHeaders: extraHeaders == null
+                    ? null
+                    : Map<String, String>.unmodifiable(extraHeaders),
+                autoUpdateMinutes: autoUpdateMinutes == null
+                    ? null
+                    : (autoUpdateMinutes < 0 ? 0 : autoUpdateMinutes),
+                clearUpdateError: true,
               )
             : s)
         .toList();
@@ -1733,9 +1797,12 @@ class AppController extends Notifier<AppState> {
   Future<void> checkAutoUpdateSubscriptions() async {
     if (_autoUpdatingSubs || !state.settings.subAutoUpdate) return;
     final now = DateTime.now();
-    final stale = state.subscriptions
-        .where((s) => s.url != null && s.enabled && now.difference(s.updatedAt) > const Duration(hours: 12))
-        .toList();
+    final stale = state.subscriptions.where((s) {
+      if (s.url == null || !s.enabled) return false;
+      final minutes = s.autoUpdateMinutes;
+      if (minutes <= 0) return false;
+      return now.difference(s.updatedAt) > Duration(minutes: minutes);
+    }).toList();
     if (stale.isEmpty) return;
     _autoUpdatingSubs = true;
     var changed = false;

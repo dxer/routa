@@ -60,7 +60,13 @@ class Subscription {
     this.url,
     this.enabled = true,
     this.traffic,
+    this.userAgent = '',
+    this.extraHeaders = const {},
+    this.autoUpdateMinutes = defaultAutoUpdateMinutes,
+    this.lastUpdateError,
   });
+
+  static const int defaultAutoUpdateMinutes = 720; // 12 hours
 
   final String id;
   final String name;
@@ -71,6 +77,20 @@ class Subscription {
   final bool enabled;
   final SubscriptionTraffic? traffic;
 
+  /// Empty means auto-negotiate by trying built-in client UAs.
+  final String userAgent;
+
+  /// Extra HTTP headers sent when fetching this subscription.
+  final Map<String, String> extraHeaders;
+
+  /// Per-subscription auto refresh interval; 0 disables auto updates.
+  final int autoUpdateMinutes;
+
+  /// Last refresh failure, cleared on the next successful update.
+  final String? lastUpdateError;
+
+  bool get hasCustomFetch => userAgent.trim().isNotEmpty || extraHeaders.isNotEmpty;
+
   Subscription copyWith({
     String? name,
     List<ProxyNode>? nodes,
@@ -78,6 +98,11 @@ class Subscription {
     bool? enabled,
     SubscriptionTraffic? traffic,
     String? url,
+    String? userAgent,
+    Map<String, String>? extraHeaders,
+    int? autoUpdateMinutes,
+    String? lastUpdateError,
+    bool clearUpdateError = false,
   }) {
     return Subscription(
       id: id,
@@ -88,6 +113,10 @@ class Subscription {
       updatedAt: updatedAt ?? this.updatedAt,
       enabled: enabled ?? this.enabled,
       traffic: traffic ?? this.traffic,
+      userAgent: userAgent ?? this.userAgent,
+      extraHeaders: extraHeaders ?? this.extraHeaders,
+      autoUpdateMinutes: autoUpdateMinutes ?? this.autoUpdateMinutes,
+      lastUpdateError: clearUpdateError ? null : (lastUpdateError ?? this.lastUpdateError),
     );
   }
 
@@ -100,10 +129,23 @@ class Subscription {
         'updatedAt': updatedAt.toIso8601String(),
         'enabled': enabled,
         if (traffic != null) 'traffic': traffic!.toJson(),
+        if (userAgent.isNotEmpty) 'userAgent': userAgent,
+        if (extraHeaders.isNotEmpty) 'extraHeaders': extraHeaders,
+        'autoUpdateMinutes': autoUpdateMinutes,
+        if (lastUpdateError != null) 'lastUpdateError': lastUpdateError,
       };
 
   factory Subscription.fromJson(Map<String, dynamic> json) {
     final kindName = json['kind'] as String? ?? 'remote';
+    final rawHeaders = json['extraHeaders'];
+    final headers = <String, String>{};
+    if (rawHeaders is Map) {
+      rawHeaders.forEach((key, value) {
+        final k = key.toString().trim();
+        if (k.isNotEmpty) headers[k] = value.toString();
+      });
+    }
+    final interval = (json['autoUpdateMinutes'] as num?)?.toInt() ?? defaultAutoUpdateMinutes;
     return Subscription(
       id: json['id'] as String? ?? newId('sub'),
       name: json['name'] as String? ?? 'Subscription',
@@ -120,6 +162,10 @@ class Subscription {
       traffic: json['traffic'] == null
           ? null
           : SubscriptionTraffic.fromJson(Map<String, dynamic>.from(json['traffic'] as Map)),
+      userAgent: (json['userAgent'] as String? ?? '').trim(),
+      extraHeaders: headers,
+      autoUpdateMinutes: interval < 0 ? 0 : interval,
+      lastUpdateError: json['lastUpdateError'] as String?,
     );
   }
 }

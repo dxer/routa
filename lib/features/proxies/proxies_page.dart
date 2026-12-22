@@ -16,6 +16,7 @@ import '../../core/engine/engine_service.dart';
 import '../../core/models/proxy_node.dart';
 import '../../core/models/routing.dart';
 import '../../core/models/subscription.dart';
+import '../../core/parser/subscription_fetcher.dart';
 
 enum _NodeSort { order, latency, name }
 
@@ -94,15 +95,39 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
     );
   }
 
+  bool _sameHeaders(Map<String, String> a, Map<String, String> b) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (b[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+
   Future<void> _editSubscription(Subscription sub, AppController controller) async {
-    final result = await showDialog<({String name, String url})>(
+    final result = await showDialog<
+        ({
+          String name,
+          String url,
+          String userAgent,
+          Map<String, String> headers,
+          int autoUpdateMinutes
+        })>(
       context: context,
       builder: (_) => _SubscriptionEditorDialog(subscription: sub),
     );
     if (result == null) return;
     final urlChanged = result.url.trim().isNotEmpty && result.url.trim() != (sub.url ?? '');
-    controller.editSubscription(sub.id, name: result.name, url: result.url);
-    if (urlChanged) {
+    final fetchChanged = result.userAgent.trim() != sub.userAgent.trim() ||
+        !_sameHeaders(result.headers, sub.extraHeaders);
+    controller.editSubscription(
+      sub.id,
+      name: result.name,
+      url: result.url,
+      userAgent: result.userAgent,
+      extraHeaders: result.headers,
+      autoUpdateMinutes: result.autoUpdateMinutes,
+    );
+    if (urlChanged || fetchChanged) {
       await _updateSingle(sub, controller);
     }
   }
@@ -881,6 +906,8 @@ class _SubscriptionSectionCard extends StatelessWidget {
     final quotaText = (traffic != null && traffic.hasQuota)
         ? ' · ${formatBytes(traffic.used)}/${formatBytes(traffic.total)}'
         : '';
+    final updateError = sub.lastUpdateError?.trim() ?? '';
+    final updateFailed = sub.enabled && updateError.isNotEmpty;
 
     return Opacity(
       opacity: sub.enabled ? 1 : 0.62,
@@ -917,22 +944,35 @@ class _SubscriptionSectionCard extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  sub.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: sub.enabled ? p.text : p.textSecondary,
-                                  ),
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        sub.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: sub.enabled ? p.text : p.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                    if (updateFailed) ...[
+                                      const SizedBox(width: 6),
+                                      Tooltip(
+                                        message: isZh ? '上次更新失败：$updateError' : 'Last update failed: $updateError',
+                                        child: Icon(Icons.error_outline_rounded, size: 15, color: p.danger),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   sub.enabled
                                       ? (isZh
-                                          ? '${sub.nodes.length} 节点$quotaText · 更新 $stamp'
-                                          : '${sub.nodes.length} nodes$quotaText · $stamp')
+                                          ? '${sub.nodes.length} 节点$quotaText · 更新 $stamp${updateFailed ? ' · 上次失败' : ''}'
+                                          : '${sub.nodes.length} nodes$quotaText · $stamp${updateFailed ? ' · last failed' : ''}')
                                       : (isZh ? '已关闭 · ${sub.nodes.length} 节点' : 'Disabled · ${sub.nodes.length} nodes'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -1267,6 +1307,9 @@ class _SubscriptionEditorDialog extends StatefulWidget {
 class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _urlCtrl;
+  late final TextEditingController _uaCtrl;
+  late final TextEditingController _headersCtrl;
+  int _autoUpdateMinutes = Subscription.defaultAutoUpdateMinutes;
   String? _error;
 
   @override
@@ -1274,27 +1317,62 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
     super.initState();
     _nameCtrl = TextEditingController(text: widget.subscription.name);
     _urlCtrl = TextEditingController(text: widget.subscription.url ?? '');
+    _uaCtrl = TextEditingController(text: widget.subscription.userAgent);
+    _headersCtrl = TextEditingController(
+      text: SubscriptionFetcher.formatHeaders(widget.subscription.extraHeaders),
+    );
+    _autoUpdateMinutes = widget.subscription.autoUpdateMinutes;
   }
 
   void _submit() {
     final isZh = context.isZh;
     final url = _urlCtrl.text.trim();
     final editableUrl = widget.subscription.kind == SubscriptionKind.remote || widget.subscription.url != null;
+    var headers = widget.subscription.extraHeaders;
     if (editableUrl) {
       final uri = Uri.tryParse(url);
       if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https') || uri.host.isEmpty) {
         setState(() => _error = isZh ? '请输入有效的 http(s) 订阅链接' : 'Enter a valid http(s) subscription URL');
         return;
       }
+      final parsed = SubscriptionFetcher.parseHeaders(_headersCtrl.text);
+      if (parsed.badLine != null) {
+        setState(() {
+          _error = isZh
+              ? '请求头第 ${parsed.badLine} 行格式应为 Key: Value'
+              : 'Header line ${parsed.badLine} must be Key: Value';
+        });
+        return;
+      }
+      headers = parsed.headers;
     }
-    Navigator.of(context).pop((name: _nameCtrl.text, url: url));
+    Navigator.of(context).pop((
+      name: _nameCtrl.text,
+      url: url,
+      userAgent: editableUrl ? _uaCtrl.text.trim() : widget.subscription.userAgent,
+      headers: headers,
+      autoUpdateMinutes: _autoUpdateMinutes,
+    ));
   }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
     _urlCtrl.dispose();
+    _uaCtrl.dispose();
+    _headersCtrl.dispose();
     super.dispose();
+  }
+
+  String _intervalLabel(int minutes, bool isZh) {
+    return switch (minutes) {
+      0 => isZh ? '关闭' : 'Off',
+      360 => isZh ? '每 6 小时' : 'Every 6 h',
+      720 => isZh ? '每 12 小时' : 'Every 12 h',
+      1440 => isZh ? '每 24 小时' : 'Every 24 h',
+      4320 => isZh ? '每 3 天' : 'Every 3 days',
+      _ => isZh ? '每 ${minutes ~/ 60} 小时' : 'Every ${minutes ~/ 60} h',
+    };
   }
 
   @override
@@ -1302,7 +1380,13 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
     final p = context.palette;
     final isZh = context.isZh;
     final editableUrl = widget.subscription.kind == SubscriptionKind.remote || widget.subscription.url != null;
+    final intervalOptions = <int>[0, 360, 720, 1440, 4320];
+    if (!intervalOptions.contains(_autoUpdateMinutes)) {
+      intervalOptions.add(_autoUpdateMinutes);
+      intervalOptions.sort();
+    }
     return AlertDialog(
+      scrollable: true,
       title: Text(isZh ? '编辑订阅' : 'Edit subscription', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
       content: SizedBox(
         width: 340,
@@ -1325,14 +1409,55 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
                 style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
                 decoration: InputDecoration(labelText: isZh ? '订阅链接' : 'Subscription URL'),
               ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _uaCtrl,
+                decoration: InputDecoration(
+                  labelText: 'User-Agent',
+                  hintText: isZh ? '留空则自动尝试常见客户端' : 'Auto-detect when empty',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _headersCtrl,
+                maxLines: 3,
+                minLines: 2,
+                style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
+                decoration: InputDecoration(
+                  labelText: isZh ? '请求头（每行 Key: Value）' : 'Headers (Key: Value per line)',
+                  hintText: 'X-Token: ...\nReferer: https://...',
+                ),
+              ),
             ],
+            const SizedBox(height: 10),
+            InputDecorator(
+              decoration: InputDecoration(labelText: isZh ? '订阅自动更新' : 'Subscription auto-update'),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<int>(
+                  value: _autoUpdateMinutes,
+                  isExpanded: true,
+                  isDense: true,
+                  items: [
+                    for (final minutes in intervalOptions)
+                      DropdownMenuItem(
+                        value: minutes,
+                        child: Text(_intervalLabel(minutes, isZh)),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() => _autoUpdateMinutes = value);
+                  },
+                ),
+              ),
+            ),
             if (_error != null) ...[
               const SizedBox(height: 8),
               Text(_error!, style: TextStyle(fontSize: 12, color: p.danger)),
             ],
             const SizedBox(height: 8),
             Text(
-              isZh ? '修改链接后会自动重新拉取节点' : 'Changing the URL re-fetches nodes automatically',
+              isZh ? '修改链接或抓取设置后会自动重新拉取节点' : 'Changing URL or fetch settings re-fetches nodes automatically',
               style: TextStyle(fontSize: 11.5, color: p.muted),
             ),
           ],

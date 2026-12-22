@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/parser/subscription_fetcher.dart';
 import '../../core/utils/local_dialog.dart';
 import '../l10n.dart';
 import '../state/app_controller.dart';
@@ -30,13 +31,19 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
   final _nameCtrl = TextEditingController();
   final _urlCtrl = TextEditingController();
   final _payloadCtrl = TextEditingController();
+  final _uaCtrl = TextEditingController();
+  final _headersCtrl = TextEditingController();
   bool _busy = false;
+  bool _advanced = false;
+  String? _headersError;
 
   @override
   void dispose() {
     _nameCtrl.dispose();
     _urlCtrl.dispose();
     _payloadCtrl.dispose();
+    _uaCtrl.dispose();
+    _headersCtrl.dispose();
     super.dispose();
   }
 
@@ -46,12 +53,29 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
     setState(() => _busy = true);
     bool ok = false;
     if (_mode == 0) {
+      final isZh = context.isZh;
       final url = _urlCtrl.text.trim();
       if (url.isEmpty) {
         setState(() => _busy = false);
         return;
       }
-      ok = await ctrl.addSubscriptionFromUrl(url, customName: _nameCtrl.text);
+      final parsed = SubscriptionFetcher.parseHeaders(_headersCtrl.text);
+      if (parsed.badLine != null) {
+        setState(() {
+          _busy = false;
+          _headersError = isZh
+              ? '请求头第 ${parsed.badLine} 行格式应为 Key: Value'
+              : 'Header line ${parsed.badLine} must be Key: Value';
+        });
+        return;
+      }
+      setState(() => _headersError = null);
+      ok = await ctrl.addSubscriptionFromUrl(
+        url,
+        customName: _nameCtrl.text,
+        userAgent: _uaCtrl.text.trim(),
+        headers: parsed.headers,
+      );
     } else {
       ok = await ctrl.importPayload(_payloadCtrl.text, customName: _nameCtrl.text);
     }
@@ -115,7 +139,7 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
               ),
             ),
             const SizedBox(height: 10),
-            if (_mode == 0)
+            if (_mode == 0) ...[
               TextField(
                 controller: _urlCtrl,
                 keyboardType: TextInputType.url,
@@ -126,8 +150,40 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
                   hintText: 'https://...',
                   prefixIcon: Icon(Icons.link_rounded, size: 18, color: p.muted),
                 ),
-              )
-            else ...[
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _advanced = !_advanced),
+                  icon: Icon(_advanced ? Icons.expand_less_rounded : Icons.tune_rounded, size: 17),
+                  label: Text(isZh ? '抓取设置（可选）' : 'Fetch settings (optional)'),
+                ),
+              ),
+              if (_advanced) ...[
+                TextField(
+                  controller: _uaCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'User-Agent',
+                    hintText: isZh ? '留空则自动尝试常见客户端' : 'Auto-detect when empty',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _headersCtrl,
+                  maxLines: 3,
+                  minLines: 2,
+                  style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12.5, height: 1.35),
+                  decoration: InputDecoration(
+                    labelText: isZh ? '请求头（每行 Key: Value）' : 'Headers (Key: Value per line)',
+                    hintText: 'X-Token: ...\nReferer: https://...',
+                  ),
+                ),
+                if (_headersError != null) ...[
+                  const SizedBox(height: 6),
+                  Text(_headersError!, style: TextStyle(fontSize: 12, color: p.danger)),
+                ],
+              ],
+            ] else ...[
               TextField(
                 controller: _payloadCtrl,
                 maxLines: 6,
