@@ -140,6 +140,14 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
   }
 
   @override
+  void didHaveMemoryPressure() {
+    final cache = PaintingBinding.instance.imageCache;
+    cache.clear();
+    cache.clearLiveImages();
+    super.didHaveMemoryPressure();
+  }
+
+  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     if (_desktopReady && Platform.isWindows) {

@@ -10,18 +10,27 @@ import '../../../app/widgets/routa_widgets.dart';
 import '../../../core/engine/android_vpn_channel.dart';
 import 'settings_common.dart';
 
+const int _maxCachedAppIcons = 160;
 final Map<String, Uint8List?> _appIconCache = {};
 final Map<String, Future<Uint8List?>> _appIconPending = {};
 
 Future<Uint8List?> _loadAppIcon(String packageName) {
   if (_appIconCache.containsKey(packageName)) {
-    return Future.value(_appIconCache[packageName]);
+    final cached = _appIconCache.remove(packageName);
+    _appIconCache[packageName] = cached; // refresh LRU position
+    return Future.value(cached);
   }
   return _appIconPending.putIfAbsent(packageName, () async {
-    final bytes = await AndroidVpnChannel.getAppIcon(packageName);
-    _appIconCache[packageName] = bytes;
-    _appIconPending.remove(packageName);
-    return bytes;
+    try {
+      final bytes = await AndroidVpnChannel.getAppIcon(packageName);
+      _appIconCache[packageName] = bytes;
+      while (_appIconCache.length > _maxCachedAppIcons) {
+        _appIconCache.remove(_appIconCache.keys.first);
+      }
+      return bytes;
+    } finally {
+      _appIconPending.remove(packageName);
+    }
   });
 }
 
@@ -101,6 +110,11 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
   @override
   void dispose() {
     _searchCtrl.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final cache = PaintingBinding.instance.imageCache;
+      cache.clear();
+      cache.clearLiveImages();
+    });
     super.dispose();
   }
 

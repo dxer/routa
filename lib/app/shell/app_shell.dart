@@ -47,6 +47,7 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   int _index = 0;
+  final Set<int> _visited = {0};
   StreamSubscription<String>? _deepLinkSub;
   StreamSubscription<String>? _actionSub;
   Timer? _updateTimer;
@@ -99,7 +100,10 @@ class _AppShellState extends ConsumerState<AppShell> {
   void _goTo(int index) {
     if (index == _index) return;
     hapticSelect();
-    setState(() => _index = index);
+    setState(() {
+      _visited.add(index);
+      _index = index;
+    });
   }
 
   @override
@@ -168,10 +172,14 @@ class _AppShellState extends ConsumerState<AppShell> {
       appControllerProvider.select((s) => s.appInForeground),
     );
 
+    // Keep tab state alive after first visit, but avoid building the heavy
+    // node list and settings pages on cold start when they aren't visible.
     final pages = <Widget>[
-      DashboardPage(active: _index == 0, onOpenProxies: () => _goTo(1)),
-      const ProxiesPage(),
-      const SettingsPage(),
+      _visited.contains(0)
+          ? DashboardPage(active: _index == 0, onOpenProxies: () => _goTo(1))
+          : const SizedBox.shrink(),
+      _visited.contains(1) ? const ProxiesPage() : const SizedBox.shrink(),
+      _visited.contains(2) ? const SettingsPage() : const SizedBox.shrink(),
     ];
 
     final p = context.palette;

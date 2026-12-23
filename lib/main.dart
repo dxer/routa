@@ -12,6 +12,11 @@ import 'core/storage/app_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Keep decoded image memory bounded; app icons can otherwise fill the
+  // default 100MB/1000-image cache on devices with many installed apps.
+  final imageCache = PaintingBinding.instance.imageCache;
+  imageCache.maximumSize = 200;
+  imageCache.maximumSizeBytes = 24 * 1024 * 1024;
   String? overrideDataDir;
   if (Platform.isAndroid) {
     final paths = await AndroidVpnChannel.getPaths();

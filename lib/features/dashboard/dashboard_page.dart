@@ -32,7 +32,6 @@ class DashboardPage extends ConsumerStatefulWidget {
 
 class _DashboardPageState extends ConsumerState<DashboardPage>
     with WidgetsBindingObserver {
-  Timer? _ticker;
   String? _clipCandidate;
   String? _clipDismissed;
   bool _clipImporting = false;
@@ -43,16 +42,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkClipboard();
-      _syncTicker();
     });
-  }
-
-  @override
-  void didUpdateWidget(covariant DashboardPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.active != widget.active) {
-      _syncTicker();
-    }
   }
 
   @override
@@ -63,7 +53,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _ticker?.cancel();
     super.dispose();
   }
 
@@ -110,23 +99,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     });
   }
 
-  void _syncTicker() {
-    if (!mounted) return;
-    final s = ref.read(appControllerProvider);
-    final shouldTick =
-        widget.active &&
-        s.appInForeground &&
-        s.engineStatus == EngineStatus.connected;
-    if (shouldTick && _ticker == null) {
-      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
-      });
-    } else if (!shouldTick) {
-      _ticker?.cancel();
-      _ticker = null;
-    }
-  }
-
   Future<void> _openActivity() async {
     await Navigator.of(context)
         .push<void>(MaterialPageRoute(builder: (_) => const ActivityPage()));
@@ -139,15 +111,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<EngineStatus>(
-      appControllerProvider.select((s) => s.engineStatus),
-      (previous, next) => _syncTicker(),
-    );
-    ref.listen<bool>(
-      appControllerProvider.select((s) => s.appInForeground),
-      (previous, next) => _syncTicker(),
-    );
-
     final state = ref.watch(appControllerProvider);
     final telemetry = widget.active
         ? ref.watch(telemetryProvider)
@@ -155,18 +118,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     final controller = ref.read(appControllerProvider.notifier);
     final p = context.palette;
     final isZh = context.isZh;
-    final connected = state.engineStatus == EngineStatus.connected;
-    final duration = connected && state.connectedAt != null
-        ? DateTime.now().difference(state.connectedAt!)
-        : null;
-
     final wide = MediaQuery.sizeOf(context).width >= 960;
     final hPad = wide ? 32.0 : 16.0;
 
     final heroCard = _HeroStatusCard(
       state: state,
       controller: controller,
-      duration: duration,
+      pageActive: widget.active,
       compact: !wide,
     );
     final nodeBar = _NodeBarCard(
@@ -399,17 +357,90 @@ class _NoticeBanner extends StatelessWidget {
 // Section 1: Restrained precision status hub (single status source of truth)
 // -----------------------------------------------------------------------------
 
+class _ConnectionDuration extends StatefulWidget {
+  const _ConnectionDuration({
+    required this.connectedAt,
+    required this.running,
+    required this.compact,
+  });
+
+  final DateTime? connectedAt;
+  final bool running;
+  final bool compact;
+
+  @override
+  State<_ConnectionDuration> createState() => _ConnectionDurationState();
+}
+
+class _ConnectionDurationState extends State<_ConnectionDuration> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ConnectionDuration oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.running != widget.running ||
+        oldWidget.connectedAt != widget.connectedAt) {
+      _syncTimer();
+    }
+  }
+
+  void _syncTimer() {
+    final shouldTick = widget.running && widget.connectedAt != null;
+    if (shouldTick && _timer == null) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else if (!shouldTick) {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final connectedAt = widget.connectedAt;
+    final duration = connectedAt == null
+        ? null
+        : DateTime.now().difference(connectedAt);
+    return Text(
+      duration == null ? '--:--' : formatDuration(duration),
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: widget.compact ? 26 : 30,
+        fontWeight: FontWeight.w700,
+        fontFamily: RoutaTheme.monoFont,
+        fontFeatures: RoutaTheme.tabular,
+        color: p.text,
+        letterSpacing: 0.6,
+      ),
+    );
+  }
+}
+
 class _HeroStatusCard extends StatelessWidget {
   const _HeroStatusCard({
     required this.state,
     required this.controller,
-    required this.duration,
+    required this.pageActive,
     required this.compact,
   });
 
   final AppState state;
   final AppController controller;
-  final Duration? duration;
+  final bool pageActive;
   final bool compact;
 
   @override
@@ -560,17 +591,10 @@ class _HeroStatusCard extends StatelessWidget {
           ),
           SizedBox(height: compact ? 14 : 18),
           if (active) ...[
-            Text(
-              duration == null ? '--:--' : formatDuration(duration!),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: compact ? 26 : 30,
-                fontWeight: FontWeight.w700,
-                fontFamily: RoutaTheme.monoFont,
-                fontFeatures: RoutaTheme.tabular,
-                color: p.text,
-                letterSpacing: 0.6,
-              ),
+            _ConnectionDuration(
+              connectedAt: state.connectedAt,
+              running: pageActive && state.appInForeground,
+              compact: compact,
             ),
             const SizedBox(height: 8),
             Center(
