@@ -3,7 +3,8 @@ import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Icons, TextField;
+import 'package:material_ui/material_ui.dart'
+    show Icons, Scrollable, ScrollableState, SingleChildScrollView, Text, TextField;
 import 'package:routa/app/app.dart';
 import 'package:routa/app/state/app_controller.dart';
 import 'package:routa/core/engine/engine_service.dart';
@@ -287,6 +288,56 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text(sub.nodes.last.name), findsNothing);
+
+    await tester.runAsync(() => ctx.engine.dispose());
+  });
+
+  testWidgets('Connected home fits above the nav bar on a short phone', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.padding = const FakeViewPadding(top: 24);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+
+    final ctx = await _bootstrap(tester, 'routa_home_fit_test_');
+    final ctrl = ctx.container.read(appControllerProvider.notifier);
+    ctrl.loadDemoData();
+    await tester.pump();
+    ctrl.debugSetConnected(
+      connectedAt: DateTime.now().subtract(const Duration(minutes: 16, seconds: 50)),
+      latency: 191,
+      corePath: 'routa-core.exe',
+      exitIp: const {
+        'country': '美国',
+        'city': '洛杉矶',
+        'countryCode': 'US',
+        'query': '23.45.67.153',
+      },
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Session duration is labelled so it is not mistaken for a clock time.
+    expect(find.text('时长'), findsOneWidget);
+    expect(find.text('16:50'), findsOneWidget);
+    // Clearer active-connection wording; latency shares the node-card color.
+    expect(find.text('活跃连接'), findsOneWidget);
+    final metrics = tester.widgetList<Text>(find.text('191ms')).toList();
+    expect(metrics.length, 2);
+    expect(metrics[0].style?.color, metrics[1].style?.color);
+    // Exit row uses the flag already embedded in the line, not a second globe.
+    expect(find.byIcon(Icons.public_rounded), findsNothing);
+    expect(find.textContaining('23.**.**.153'), findsOneWidget);
+
+    // The whole home (including the live activity card's bottom edge) fits
+    // without scrolling on this 360x780 viewport with a status-bar inset.
+    final scrollable = find.descendant(
+      of: find.byType(SingleChildScrollView).first,
+      matching: find.byType(Scrollable),
+    );
+    expect(scrollable, findsWidgets);
+    expect(tester.state<ScrollableState>(scrollable).position.maxScrollExtent, 0);
 
     await tester.runAsync(() => ctx.engine.dispose());
   });

@@ -1438,4 +1438,24 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   void setThemeMode(String mode) =>
       updateSettings(state.settings.copyWith(themeMode: mode));
 
+  /// Test-only: marks the engine as connected without spawning a core, so
+  /// widget tests can lock in the connected home layout.
+  @visibleForTesting
+  void debugSetConnected({
+    DateTime? connectedAt,
+    int? latency,
+    Map<String, dynamic>? exitIp,
+    String? corePath,
+  }) {
+    final node = state.enabledNodes.firstOrNull;
+    state = state.copyWith(
+      engineStatus: EngineStatus.connected,
+      connectedAt: connectedAt ?? DateTime.now(),
+      latencies: node == null || latency == null
+          ? null
+          : {...state.latencies, node.tag: latency},
+      exitIp: exitIp,
+      corePath: corePath,
+    );
+  }
 }

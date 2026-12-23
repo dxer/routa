@@ -127,10 +127,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     final wide = MediaQuery.sizeOf(context).width >= 960;
     final hPad = wide ? 36.0 : 18.0;
 
-    final heroZone = _HeroPowerZone(
-      pageActive: widget.active,
-      compact: !wide,
-    );
     final controlCard = _ControlGroupCard(
       onOpenProxies: widget.onOpenProxies,
     );
@@ -184,7 +180,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Expanded(flex: 5, child: heroZone),
+                    Expanded(
+                      flex: 5,
+                      child: _HeroPowerZone(
+                        pageActive: widget.active,
+                        compact: false,
+                      ),
+                    ),
                     const SizedBox(width: 28),
                     Expanded(
                       flex: 6,
@@ -208,31 +210,59 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
       );
     }
 
-    // Mobile: SliverFillRemaining balances the focal power dial in the upper-
-    // middle breathing area while keeping node/mode controls inside the lower
-    // thumb arc, scrolling cleanly on compact screens.
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 16),
-          sliver: SliverFillRemaining(
-            hasScrollBody: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ...banners,
-                Expanded(child: Center(child: heroZone)),
-                const SizedBox(height: 16),
-                if (hasNodes) ...[
-                  controlCard,
-                  const SizedBox(height: 12),
+    // Mobile: the focal power dial breathes in the upper-middle area while
+    // node/mode controls sit inside the lower thumb arc. A min-height column
+    // lets short screens tighten spacing and shrink the dial so the live
+    // activity card (including its bottom padding) stays fully above the
+    // bottom navigation bar; very small screens or banners still scroll.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final viewportHeight = constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : 800.0;
+        final bannerCount = banners.length ~/ 2;
+        final dial = dashboardDialDiameter(
+          viewportHeight,
+          bannerCount: bannerCount,
+        );
+        final dense = viewportHeight - bannerCount * 72.0 < 740;
+        final vTop = dense ? 10.0 : 14.0;
+        final vBottom = dense ? 12.0 : 16.0;
+        final minHeight = (viewportHeight - vTop - vBottom).clamp(
+          0.0,
+          double.infinity,
+        );
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(hPad, vTop, hPad, vBottom),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minHeight),
+            child: IntrinsicHeight(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ...banners,
+                  Expanded(
+                    child: Center(
+                      child: _HeroPowerZone(
+                        pageActive: widget.active,
+                        compact: true,
+                        dialDiameter: dial,
+                        dense: dense,
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: dense ? 12 : 16),
+                  if (hasNodes) ...[
+                    controlCard,
+                    SizedBox(height: dense ? 10 : 12),
+                  ],
+                  trafficPanel,
                 ],
-                trafficPanel,
-              ],
+              ),
             ),
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -418,17 +448,34 @@ class _ConnectionDurationState extends State<_ConnectionDuration> {
     final duration = connectedAt == null
         ? null
         : DateTime.now().difference(connectedAt);
-    return Text(
-      duration == null ? '--:--' : formatDuration(duration),
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        fontSize: 28,
-        fontWeight: FontWeight.w600,
-        fontFamily: RoutaTheme.monoFont,
-        fontFeatures: RoutaTheme.tabular,
-        color: p.text,
-        letterSpacing: 1.2,
-      ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(
+          tr('时长', 'Elapsed'),
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w500,
+            color: p.muted,
+            letterSpacing: 0.2,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          duration == null ? '--:--' : formatDuration(duration),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w600,
+            fontFamily: RoutaTheme.monoFont,
+            fontFeatures: RoutaTheme.tabular,
+            color: p.text,
+            letterSpacing: 1.2,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -612,10 +659,14 @@ class _HeroPowerZone extends ConsumerWidget {
   const _HeroPowerZone({
     required this.pageActive,
     required this.compact,
+    this.dialDiameter,
+    this.dense = false,
   });
 
   final bool pageActive;
   final bool compact;
+  final double? dialDiameter;
+  final bool dense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -679,6 +730,9 @@ class _HeroPowerZone extends ConsumerWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // The exit line already leads with a country flag (or a
+                  // globe fallback), so only show the outline globe while no
+                  // exit info has been resolved yet.
                   if (checkingExitIp)
                     SizedBox(
                       width: 12,
@@ -688,9 +742,10 @@ class _HeroPowerZone extends ConsumerWidget {
                         color: p.muted,
                       ),
                     )
-                  else
+                  else if (exitLine == null)
                     Icon(Icons.public_rounded, size: 13, color: p.muted),
-                  const SizedBox(width: 6),
+                  if (checkingExitIp || exitLine == null)
+                    const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       exitLine ?? tr('检测出口 IP', 'Detect exit IP'),
@@ -746,8 +801,13 @@ class _HeroPowerZone extends ConsumerWidget {
       );
     }
 
+    final dial = dialDiameter ?? (compact ? 168.0 : 186.0);
+    final vPad = dense ? 2.0 : (compact ? 8.0 : 20.0);
+    final topGap = dense ? 14.0 : (compact ? 24.0 : 30.0);
+    final bottomGap = dense ? 10.0 : (compact ? 20.0 : 24.0);
+
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: compact ? 8 : 20),
+      padding: EdgeInsets.symmetric(vertical: vPad),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -775,13 +835,13 @@ class _HeroPowerZone extends ConsumerWidget {
               ),
             ],
           ),
-          SizedBox(height: compact ? 24 : 30),
+          SizedBox(height: topGap),
           _PowerDialButton(
             status: status,
-            diameter: compact ? 168 : 186,
+            diameter: dial,
             onTap: controller.toggleConnection,
           ),
-          SizedBox(height: compact ? 20 : 24),
+          SizedBox(height: bottomGap),
           // Fixed minimum height keeps lower controls steady across transitions.
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 72),
@@ -1217,6 +1277,9 @@ class _TrafficPanel extends ConsumerWidget {
     final up = telemetry.traffic.isEmpty ? 0 : telemetry.traffic.last.up;
     // Neutral cool silver keeps dark mode cohesive across all accent colors.
     final upColor = p.isDark ? const Color(0xFFB0B3B8) : p.textSecondary;
+    final latencyTone = latency == null
+        ? p.muted
+        : latencyColor(context, latency);
 
     return RoutaCard(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
@@ -1289,11 +1352,12 @@ class _TrafficPanel extends ConsumerWidget {
                 child: _InlineMetric(
                   label: tr('延迟', 'Ping'),
                   value: latency == null ? '—' : '${latency}ms',
+                  valueColor: latencyTone,
                 ),
               ),
               Expanded(
                 child: _InlineMetric(
-                  label: tr('连接', 'Conn'),
+                  label: tr('活跃连接', 'Connections'),
                   value: '${telemetry.connections.length}',
                 ),
               ),
@@ -1369,9 +1433,15 @@ class _SpeedStat extends StatelessWidget {
 }
 
 class _InlineMetric extends StatelessWidget {
-  const _InlineMetric({required this.label, required this.value});
+  const _InlineMetric({
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
   final String label;
   final String value;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -1396,12 +1466,21 @@ class _InlineMetric extends StatelessWidget {
             fontWeight: FontWeight.w600,
             fontFamily: RoutaTheme.monoFont,
             fontFeatures: RoutaTheme.tabular,
-            color: p.textSecondary,
+            color: valueColor ?? p.textSecondary,
           ),
         ),
       ],
     );
   }
+}
+
+/// Picks the focal dial diameter for the compact home layout. A 168dp dial
+/// fits screens with roughly 676dp of usable height; shorter viewports trade
+/// dial size for keeping the live activity card fully above the bottom
+/// navigation bar instead of clipping its rounded bottom.
+double dashboardDialDiameter(double viewportHeight, {int bannerCount = 0}) {
+  final available = viewportHeight - bannerCount * 72.0;
+  return (available - 508).clamp(112.0, 168.0).toDouble();
 }
 
 String _maskExitIp(String ip) {
