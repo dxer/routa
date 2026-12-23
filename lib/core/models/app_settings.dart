@@ -40,6 +40,15 @@ class DnsPresets {
 
 enum ProxyMode { rule, global, direct }
 
+const String legacyDefaultDelayTestUrl =
+    'https://www.gstatic.com/generate_204';
+const String defaultDelayTestUrl = 'http://www.gstatic.com/generate_204';
+const List<String> defaultDelayTestUrls = <String>[
+  defaultDelayTestUrl,
+  'https://www.gstatic.com/generate_204',
+  'http://cp.cloudflare.com/generate_204',
+];
+
 class AppSettings {
   const AppSettings({
     this.themeMode = 'system',
@@ -64,7 +73,8 @@ class AppSettings {
     this.directDnsId = 'ali',
     this.remoteDnsCustom = '',
     this.directDnsCustom = '',
-    this.delayTestUrl = 'https://www.gstatic.com/generate_204',
+    this.delayTestUrl = defaultDelayTestUrl,
+    this.delayTestUrls = defaultDelayTestUrls,
     this.selectedNodeTag,
     this.finalTarget = const RouteTarget(TargetKind.proxy),
     this.useRuleSets = true,
@@ -114,6 +124,7 @@ class AppSettings {
   final String remoteDnsCustom;
   final String directDnsCustom;
   final String delayTestUrl;
+  final List<String> delayTestUrls;
   final String? selectedNodeTag;
   final RouteTarget finalTarget;
   final bool useRuleSets;
@@ -163,6 +174,7 @@ class AppSettings {
     String? remoteDnsCustom,
     String? directDnsCustom,
     String? delayTestUrl,
+    List<String>? delayTestUrls,
     String? selectedNodeTag,
     bool clearSelectedNode = false,
     RouteTarget? finalTarget,
@@ -214,6 +226,7 @@ class AppSettings {
       remoteDnsCustom: remoteDnsCustom ?? this.remoteDnsCustom,
       directDnsCustom: directDnsCustom ?? this.directDnsCustom,
       delayTestUrl: delayTestUrl ?? this.delayTestUrl,
+      delayTestUrls: delayTestUrls ?? this.delayTestUrls,
       selectedNodeTag: clearSelectedNode ? null : (selectedNodeTag ?? this.selectedNodeTag),
       finalTarget: finalTarget ?? this.finalTarget,
       useRuleSets: useRuleSets ?? this.useRuleSets,
@@ -265,6 +278,7 @@ class AppSettings {
         'remoteDnsCustom': remoteDnsCustom,
         'directDnsCustom': directDnsCustom,
         'delayTestUrl': delayTestUrl,
+        'delayTestUrls': delayTestUrls,
         if (selectedNodeTag != null) 'selectedNodeTag': selectedNodeTag,
         'finalTarget': finalTarget.toJson(),
         'useRuleSets': useRuleSets,
@@ -293,6 +307,29 @@ class AppSettings {
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     final modeName = json['proxyMode'] as String? ?? 'rule';
+    final delayUrls = <String>[];
+    final rawDelayUrls = json['delayTestUrls'];
+    if (rawDelayUrls is List) {
+      for (final raw in rawDelayUrls) {
+        final value = raw.toString().trim();
+        if (value.isNotEmpty && !delayUrls.contains(value)) {
+          delayUrls.add(value);
+        }
+      }
+    }
+    var activeDelayUrl = (json['delayTestUrl'] as String?)?.trim() ?? '';
+    if (delayUrls.isEmpty) {
+      delayUrls.addAll(defaultDelayTestUrls);
+      if (activeDelayUrl.isEmpty ||
+          activeDelayUrl == legacyDefaultDelayTestUrl) {
+        activeDelayUrl = defaultDelayTestUrl;
+      }
+    } else if (activeDelayUrl.isEmpty) {
+      activeDelayUrl = delayUrls.first;
+    }
+    if (!delayUrls.contains(activeDelayUrl)) {
+      delayUrls.add(activeDelayUrl);
+    }
     return AppSettings(
       themeMode: json['themeMode'] as String? ?? 'system',
       accent: json['accent'] as String? ?? 'obsidian',
@@ -316,7 +353,8 @@ class AppSettings {
       directDnsId: json['directDnsId'] as String? ?? 'ali',
       remoteDnsCustom: json['remoteDnsCustom'] as String? ?? '',
       directDnsCustom: json['directDnsCustom'] as String? ?? '',
-      delayTestUrl: json['delayTestUrl'] as String? ?? 'https://www.gstatic.com/generate_204',
+      delayTestUrl: activeDelayUrl,
+      delayTestUrls: delayUrls,
       selectedNodeTag: json['selectedNodeTag'] as String?,
       finalTarget: RouteTarget.fromJson(
         json['finalTarget'] == null ? null : Map<String, dynamic>.from(json['finalTarget'] as Map),

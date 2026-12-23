@@ -62,6 +62,26 @@ void main() {
       expect(AppSettings.fromJson(off.toJson()).showActivityLogEntry, isFalse);
       expect(AppSettings.fromJson(const {}).showActivityLogEntry, isTrue);
     });
+
+    test('latency test URLs support multiple entries and legacy migration', () {
+      expect(const AppSettings().delayTestUrl, defaultDelayTestUrl);
+      const custom = AppSettings(
+        delayTestUrl: 'https://example.com/204',
+        delayTestUrls: ['http://a.example/204', 'https://example.com/204'],
+      );
+      final restored = AppSettings.fromJson(custom.toJson());
+      expect(restored.delayTestUrl, 'https://example.com/204');
+      expect(restored.delayTestUrls, const [
+        'http://a.example/204',
+        'https://example.com/204',
+      ]);
+
+      final legacy = AppSettings.fromJson(const {
+        'delayTestUrl': legacyDefaultDelayTestUrl,
+      });
+      expect(legacy.delayTestUrl, defaultDelayTestUrl);
+      expect(legacy.delayTestUrls, contains(defaultDelayTestUrl));
+    });
   });
 
   group('Diagnostics and network probes', () {

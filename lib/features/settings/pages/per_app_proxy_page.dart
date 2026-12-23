@@ -165,14 +165,17 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
     final q = _query.trim().toLowerCase();
 
     final installedPackages = _apps.map((app) => app.packageName).toSet();
-    final visible = _apps.where((app) {
-      final isSelected = selected.contains(app.packageName);
-      if (app.isSystem && !_showSystem && !isSelected) return false;
-      if (_onlySelected && !isSelected) return false;
-      if (q.isEmpty) return true;
-      return app.label.toLowerCase().contains(q) ||
-          app.packageName.toLowerCase().contains(q);
-    }).toList();
+    final visible = sortAppsSelectedFirst(
+      _apps.where((app) {
+        final isSelected = selected.contains(app.packageName);
+        if (app.isSystem && !_showSystem && !isSelected) return false;
+        if (_onlySelected && !isSelected) return false;
+        if (q.isEmpty) return true;
+        return app.label.toLowerCase().contains(q) ||
+            app.packageName.toLowerCase().contains(q);
+      }).toList(),
+      selected,
+    );
 
     void setMode(String next) {
       if (next == mode) return;

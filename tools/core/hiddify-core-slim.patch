@@ -1,3 +1,47 @@
+diff --git a/experimental/clashapi/api_meta_group.go b/experimental/clashapi/api_meta_group.go
+index 4e746a3..0f691b8 100644
+--- a/experimental/clashapi/api_meta_group.go
++++ b/experimental/clashapi/api_meta_group.go
+@@ -4,7 +4,6 @@ import (
+ 	"context"
+ 	"net/http"
+ 	"strconv"
+-	"strings"
+ 	"time"
+ 
+ 	"github.com/sagernet/sing-box/adapter"
+@@ -65,9 +64,6 @@ func getGroupDelay(server *Server) func(w http.ResponseWriter, r *http.Request)
+ 
+ 		query := r.URL.Query()
+ 		url := query.Get("url")
+-		if strings.HasPrefix(url, "http://") {
+-			url = ""
+-		}
+ 		timeout, err := strconv.ParseInt(query.Get("timeout"), 10, 32)
+ 		if err != nil {
+ 			render.Status(r, http.StatusBadRequest)
+diff --git a/experimental/clashapi/proxies.go b/experimental/clashapi/proxies.go
+index fd8a6e2..848eb5e 100644
+--- a/experimental/clashapi/proxies.go
++++ b/experimental/clashapi/proxies.go
+@@ -5,7 +5,6 @@ import (
+ 	"net/http"
+ 	"sort"
+ 	"strconv"
+-	"strings"
+ 	"time"
+ 
+ 	"github.com/sagernet/sing-box/adapter"
+@@ -216,9 +215,6 @@ func getProxyDelay(server *Server) func(w http.ResponseWriter, r *http.Request)
+ 	return func(w http.ResponseWriter, r *http.Request) {
+ 		query := r.URL.Query()
+ 		url := query.Get("url")
+-		if strings.HasPrefix(url, "http://") {
+-			url = ""
+-		}
+ 		timeout, err := strconv.ParseInt(query.Get("timeout"), 10, 16)
+ 		if err != nil {
+ 			render.Status(r, http.StatusBadRequest)
 diff --git a/experimental/libbox/ffi.json b/experimental/libbox/ffi.json
 index 58d8813..5f2feaf 100644
 --- a/experimental/libbox/ffi.json

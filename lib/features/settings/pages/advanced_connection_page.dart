@@ -43,17 +43,10 @@ class AdvancedConnectionPage extends ConsumerWidget {
       if (parsed != null) update(settings.copyWith(tunMtu: parsed));
     }
 
-    Future<void> editDelayUrl() async {
-      final value = await showSettingsTextPage(
-        context: context,
-        title: tr('测速地址', 'Latency URL'),
-        label: 'URL',
-        initial: settings.delayTestUrl,
-        hint: 'https://www.gstatic.com/generate_204',
-        keyboardType: TextInputType.url,
-        validate: (v) => validateHttpUrl(v),
+    void openDelayUrls() {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => const DelayTestUrlsPage()),
       );
-      if (value != null) update(settings.copyWith(delayTestUrl: value));
     }
 
     final rows = <Widget>[];
@@ -206,18 +199,238 @@ class AdvancedConnectionPage extends ConsumerWidget {
               ),
               SettingRow(
                 icon: Icons.speed_rounded,
-                title: tr('测速地址', 'Test URL'),
+                title: tr('测速地址', 'Test URLs'),
                 subtitle: settings.delayTestUrl,
                 monoSubtitle: true,
-                onTap: editDelayUrl,
-                trailing: Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: p.textSecondary,
+                onTap: openDelayUrls,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${settings.delayTestUrls.length}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: p.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: p.textSecondary,
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+
+class DelayTestUrlsPage extends ConsumerWidget {
+  const DelayTestUrlsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final settings = ref.watch(appControllerProvider.select((s) => s.settings));
+    final urls = settings.delayTestUrls.contains(settings.delayTestUrl)
+        ? settings.delayTestUrls
+        : <String>[settings.delayTestUrl, ...settings.delayTestUrls];
+    final selected = settings.delayTestUrl;
+
+    void selectUrl(String url) {
+      if (url == selected) return;
+      hapticSelect();
+      updateSettings(ref, settings.copyWith(delayTestUrl: url));
+    }
+
+    Future<void> addUrl() async {
+      final value = await showSettingsTextPage(
+        context: context,
+        title: tr('添加测速地址', 'Add test URL'),
+        label: 'URL',
+        initial: '',
+        hint: defaultDelayTestUrl,
+        keyboardType: TextInputType.url,
+        validate: (v) => validateHttpUrl(v),
+      );
+      if (value == null) return;
+      final url = value.trim();
+      final exists = urls.contains(url);
+      final next = List<String>.of(urls);
+      if (!exists) next.add(url);
+      updateSettings(
+        ref,
+        settings.copyWith(delayTestUrls: next, delayTestUrl: url),
+      );
+      if (context.mounted) {
+        showSettingsSnack(
+          context,
+          exists
+              ? tr('已切换到该测速地址', 'Switched to this test URL')
+              : tr('已添加并启用测速地址', 'Test URL added and selected'),
+        );
+      }
+    }
+
+    void deleteUrl(String url) {
+      if (urls.length <= 1) return;
+      final next = List<String>.of(urls)..remove(url);
+      final nextSelected = selected == url ? next.first : selected;
+      updateSettings(
+        ref,
+        settings.copyWith(delayTestUrls: next, delayTestUrl: nextSelected),
+      );
+      showSettingsSnack(context, tr('已删除测速地址', 'Test URL removed'));
+    }
+
+    return RoutaSubpageScaffold(
+      title: tr('测速地址', 'Latency test URLs'),
+      actions: [
+        IconButton(
+          tooltip: tr('添加地址', 'Add URL'),
+          onPressed: addUrl,
+          icon: Icon(Icons.add_rounded, size: 23, color: p.accent),
+        ),
+      ],
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        children: [
+          SectionHeader(
+            title: tr('测速地址', 'Test URLs'),
+            subtitle: tr(
+              '选择一个用于节点延迟测试',
+              'Choose one for latency tests',
+            ),
+          ),
+          SettingsGroup(
+            children: [
+              for (final url in urls)
+                _DelayUrlRow(
+                  url: url,
+                  selected: url == selected,
+                  canDelete: urls.length > 1,
+                  onSelect: () => selectUrl(url),
+                  onDelete: () => deleteUrl(url),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          RoutaButton(
+            label: tr('添加测速地址', 'Add test URL'),
+            icon: Icons.add_rounded,
+            variant: RoutaButtonVariant.tonal,
+            expand: true,
+            onPressed: addUrl,
+          ),
+          const SizedBox(height: 14),
+          Text(
+            tr(
+              'HTTP 204 地址握手更少、测速更快；HTTPS 更严格但延迟会偏高。默认地址已优先使用 HTTP。',
+              'HTTP 204 URLs need fewer handshakes and test faster; HTTPS is stricter but adds handshake latency. The default prefers HTTP.',
+            ),
+            style: TextStyle(
+              fontSize: 12.5,
+              color: p.muted,
+              height: 1.45,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DelayUrlRow extends StatelessWidget {
+  const _DelayUrlRow({
+    required this.url,
+    required this.selected,
+    required this.canDelete,
+    required this.onSelect,
+    required this.onDelete,
+  });
+
+  final String url;
+  final bool selected;
+  final bool canDelete;
+  final VoidCallback onSelect;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: onSelect,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(6, 8, 8, 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      selected
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      size: 22,
+                      color: selected ? p.accent : p.textSecondary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            url,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: RoutaTheme.monoFont,
+                              fontSize: 12.5,
+                              fontWeight: selected
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: p.text,
+                            ),
+                          ),
+                          if (selected) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              tr('当前使用', 'Currently used'),
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: p.accent,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (canDelete)
+            IconButton(
+              tooltip: tr('删除', 'Delete'),
+              onPressed: onDelete,
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                size: 19,
+                color: p.textSecondary,
+              ),
+            ),
         ],
       ),
     );

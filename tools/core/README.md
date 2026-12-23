@@ -37,6 +37,8 @@ tools/core/build_core.sh
   - Tailscale 省略：`logtail / ssh / drive / taildrop / webclient / doctor / capture / kube / aws / synology / bird / cliconndiag / completion / completion_scripts / qrcodes / systray / clientmetrics / clientupdate / linkspeed / favorites / netlog / syslog`
 - `experimental/libbox/setup.go`
   - OOM killer 启用且 Android/iOS 有内存上限时设置 GC 百分比
+- `experimental/clashapi/proxies.go`、`experimental/clashapi/api_meta_group.go`
+  - 保留 `http://` 测速地址，不再强制改写为默认 HTTPS 地址；HTTP 204 延迟测试更接近真实基础延迟
 
 未编入且当前不需要：`with_gvisor`（sing-tun 默认 Go 栈，`stack` 选项已 deprecated）、`with_dhcp`、`with_grpc`（使用内置 gRPC-lite）、`with_awg`（App 侧尚未生成 `awg` endpoint）、`with_masque / with_sudoku / with_bond / with_call / with_xdrive`、`with_acme / with_v2ray_api`。
 
@@ -58,7 +60,7 @@ git -C third_party/hiddify-sing-box apply "$(pwd)/tools/core/hiddify-core-slim.p
 ```bash
 cd third_party/hiddify-sing-box
 git diff > ../../tools/core/hiddify-core-slim.patch
-git checkout -- experimental/libbox/ffi.json experimental/libbox/setup.go
+git checkout -- experimental/libbox/ffi.json experimental/libbox/setup.go experimental/clashapi/proxies.go experimental/clashapi/api_meta_group.go
 cd ../..
 git add third_party/hiddify-sing-box tools/core/hiddify-core-slim.patch
 ```
@@ -66,7 +68,7 @@ git add third_party/hiddify-sing-box tools/core/hiddify-core-slim.patch
 构建完成后可用以下命令还原子模块工作区（构建脚本会自动还原自己应用的补丁）：
 
 ```bash
-git -C third_party/hiddify-sing-box checkout -- experimental/libbox/ffi.json experimental/libbox/setup.go
+git -C third_party/hiddify-sing-box checkout -- experimental/libbox/ffi.json experimental/libbox/setup.go experimental/clashapi/proxies.go experimental/clashapi/api_meta_group.go
 ```
 
 
@@ -88,7 +90,7 @@ cp build/ffi-slim/libbox.aar ../../android/app/libs/libbox.aar
 ```
 
 - 产物：`build/ffi-slim/libbox.aar`（仅 `arm64-v8a`）
-- SHA-256：`5947332ac56907422ec7aac9287e6a366c56912daa9a0c2108c0122632c3b3c8`
+- SHA-256：`4339933ea8766da4ef51b757f5cc05c4e48dab424347977dfc3a3860db0ce150`
 - `libbox.so` 约 81.3 MB（APK 内压缩后约 28.7 MB）
 
 ## Windows 内核
@@ -108,7 +110,7 @@ cp build/ffi-slim/routa-core.exe ../../windows/core/routa-core.exe
 
 - Windows 不启用 `with_low_memory`（桌面端缓冲使用 32KB/16KB，优先吞吐）
 - 新内核是独立静态 Go 可执行文件（`CGO_ENABLED=0`，无 `with_purego` / cronet），**不再需要 `libcronet.dll`**
-- SHA-256：`02c2992a0fffc545fcf7e07e8abd59ece9de3c39d77329e2c88cdde261b4ad8c`
+- SHA-256：`e175e7431b4d71b85c7e60fe866c01d96b6756723278b1b9ebdb51e87e6d6509`
 - 已实测：`routa-core.exe version`、`check -c`、`run -c`、Clash API `/version` 正常
 
 ## 版本号同步

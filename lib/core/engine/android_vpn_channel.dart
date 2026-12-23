@@ -21,6 +21,22 @@ class AndroidAppInfo {
   );
 }
 
+/// Selected apps come first, then user apps before system apps, then label.
+List<AndroidAppInfo> sortAppsSelectedFirst(
+  List<AndroidAppInfo> apps,
+  Set<String> selected,
+) {
+  final sorted = List<AndroidAppInfo>.of(apps);
+  sorted.sort((a, b) {
+    final aSelected = selected.contains(a.packageName);
+    final bSelected = selected.contains(b.packageName);
+    if (aSelected != bSelected) return aSelected ? -1 : 1;
+    if (a.isSystem != b.isSystem) return a.isSystem ? 1 : -1;
+    return a.label.toLowerCase().compareTo(b.label.toLowerCase());
+  });
+  return sorted;
+}
+
 class AndroidVpnPaths {
   const AndroidVpnPaths({required this.filesDir, required this.cacheDir});
   final String filesDir;

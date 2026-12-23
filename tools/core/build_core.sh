@@ -26,7 +26,7 @@ else
   git -C "$CORE" apply "$PATCH"
   APPLIED_HERE=1
   restore_patch() {
-    git -C "$CORE" checkout -- experimental/libbox/ffi.json experimental/libbox/setup.go
+    git -C "$CORE" checkout -- experimental/libbox/ffi.json experimental/libbox/setup.go experimental/clashapi/proxies.go experimental/clashapi/api_meta_group.go
   }
   trap restore_patch EXIT
 fi

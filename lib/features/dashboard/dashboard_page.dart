@@ -144,18 +144,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     );
 
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 32),
+      padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 32),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1120),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              RoutaPageBar(
-                leading: wide ? null : const RoutaLogo(size: 30),
-                title: wide ? tr('连接', 'Connect') : 'Routa',
-              ),
-              const SizedBox(height: 8),
               if (_clipCandidate != null) ...[
                 _ClipboardBanner(
                   busy: _clipImporting,
@@ -420,12 +415,12 @@ class _ConnectionDurationState extends State<_ConnectionDuration> {
       duration == null ? '--:--' : formatDuration(duration),
       textAlign: TextAlign.center,
       style: TextStyle(
-        fontSize: widget.compact ? 26 : 30,
+        fontSize: widget.compact ? 35 : 39,
         fontWeight: FontWeight.w700,
         fontFamily: RoutaTheme.monoFont,
         fontFeatures: RoutaTheme.tabular,
         color: p.text,
-        letterSpacing: 0.6,
+        letterSpacing: 0.8,
       ),
     );
   }
@@ -471,64 +466,99 @@ class _HeroStatusCard extends StatelessWidget {
     final exitLine = exit == null ? null : _formatExitLine(exit);
 
     return RoutaCard(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
       color: active && !p.isDark
           ? Color.alphaBlend(p.accent.withValues(alpha: 0.07), p.surface)
           : p.surface,
+      border: Border.all(
+        color: active
+            ? p.borderStrong.withValues(alpha: p.isDark ? 0.5 : 0.8)
+            : p.border,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  statusText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: statusColor,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(
+                        alpha: p.isDark ? 0.16 : 0.11,
+                      ),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: statusColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            statusText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: statusColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-              if (active && state.enabledNodes.length > 1)
+              if (active && state.enabledNodes.length > 1) ...[
+                const SizedBox(width: 8),
                 TextButton.icon(
                   onPressed: state.switching ? null : controller.smartSwitch,
                   icon: state.switching
                       ? SizedBox(
-                          width: 16,
-                          height: 16,
+                          width: 14,
+                          height: 14,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
                             color: p.accent,
                           ),
                         )
-                      : Icon(Icons.swap_horiz_rounded, size: 18),
+                      : Icon(Icons.swap_horiz_rounded, size: 16),
                   label: Text(tr('换更稳线路', 'Switch')),
                   style: TextButton.styleFrom(
                     foregroundColor: p.accent,
-                    minimumSize: const Size(0, 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    backgroundColor: p.accentSoft,
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
+              ],
             ],
           ),
-          SizedBox(height: compact ? 16 : 20),
+          SizedBox(height: compact ? 16 : 18),
           Semantics(
             button: true,
             label: active ? tr('断开连接', 'Disconnect') : tr('连接', 'Connect'),
             child: SizedBox(
-              height: 64,
+              height: 62,
               child: FilledButton.icon(
                 onPressed: busy
                     ? null
@@ -577,8 +607,10 @@ class _HeroStatusCard extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   backgroundColor: p.accent,
                   foregroundColor: p.accentContrast,
-                  minimumSize: const Size.fromHeight(64),
+                  minimumSize: const Size.fromHeight(62),
                   shape: const StadiumBorder(),
+                  side: BorderSide.none,
+                  elevation: 0,
                   textStyle: const TextStyle(
                     fontSize: 16.5,
                     fontWeight: FontWeight.w700,
@@ -594,52 +626,62 @@ class _HeroStatusCard extends StatelessWidget {
               running: pageActive && state.appInForeground,
               compact: compact,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Center(
-              child: InkWell(
+              child: Material(
+                color: p.surfaceAlt,
                 borderRadius: BorderRadius.circular(999),
-                onTap: state.checkingExitIp
-                    ? null
-                    : () => controller.detectExitIp(),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (state.checkingExitIp)
-                        SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 1.8,
-                            color: p.muted,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: state.checkingExitIp
+                      ? null
+                      : () => controller.detectExitIp(),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (state.checkingExitIp)
+                          SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.8,
+                              color: p.muted,
+                            ),
+                          )
+                        else
+                          Icon(
+                            Icons.public_rounded,
+                            size: 14,
+                            color: p.textSecondary,
                           ),
-                        )
-                      else
+                        const SizedBox(width: 6),
                         Flexible(
                           child: Text(
                             exitLine ?? tr('获取出口信息', 'Detect exit IP'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 12.5,
                               color: p.textSecondary,
                               fontFeatures: RoutaTheme.tabular,
                             ),
                           ),
                         ),
-                      if (!state.checkingExitIp) ...[
-                        const SizedBox(width: 4),
-                        Icon(
-                          Icons.refresh_rounded,
-                          size: 15,
-                          color: p.textSecondary,
-                        ),
+                        if (!state.checkingExitIp) ...[
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.refresh_rounded,
+                            size: 14,
+                            color: p.muted,
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
