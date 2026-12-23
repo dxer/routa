@@ -1,0 +1,52 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:routa/core/models/builtin_app_rules.dart';
+
+void main() {
+  group('Built-in per-app proxy rules', () {
+    test('common preset has unique package ids and core apps', () {
+      expect(builtInAppRules, isNotEmpty);
+      final rule = builtInAppRules.first;
+      expect(rule.packages.toSet().length, rule.packages.length);
+      expect(rule.packages, contains('org.telegram.messenger'));
+      expect(rule.packages, contains('com.openai.chatgpt'));
+      expect(rule.packages, contains('com.google.android.youtube'));
+      expect(rule.packages, contains('com.android.chrome'));
+    });
+
+    test('merge only imports installed packages without dropping selections', () {
+      final rule = builtInAppRules.first;
+      final installed = {
+        'org.telegram.messenger',
+        'com.openai.chatgpt',
+        'com.example.not.in.preset',
+      };
+      const current = ['com.example.user.choice'];
+      final next = mergeBuiltInAppSelection(
+        selected: current,
+        installedPackages: installed,
+        rule: rule,
+      );
+      expect(next.first, 'com.example.user.choice');
+      expect(next, containsAll(<String>['com.openai.chatgpt', 'org.telegram.messenger']));
+      expect(next, isNot(contains('com.example.not.in.preset')));
+      expect(next.toSet().length, next.length);
+      expect(current, ['com.example.user.choice']);
+
+      final again = mergeBuiltInAppSelection(
+        selected: next,
+        installedPackages: installed,
+        rule: rule,
+      );
+      expect(again, next);
+      expect(
+        countPendingBuiltInApps(
+          selected: next,
+          installedPackages: installed,
+          rule: rule,
+        ),
+        0,
+      );
+      expect(countInstalledBuiltInApps(installedPackages: installed, rule: rule), 2);
+    });
+  });
+}
