@@ -1036,3 +1036,11 @@ String formatDuration(Duration d) {
   }
   return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
 }
+
+/// Fixed-width HH:MM:SS clock used by the dashboard's focal session timer.
+String formatDurationHms(Duration d) {
+  final h = d.inHours;
+  final m = d.inMinutes.remainder(60);
+  final s = d.inSeconds.remainder(60);
+  return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+}

@@ -13,6 +13,7 @@ import '../../app/widgets/quick_node_sheet.dart';
 import '../../app/widgets/routa_widgets.dart';
 import '../../core/engine/engine_service.dart';
 import '../../core/models/app_settings.dart';
+import '../../core/models/proxy_node.dart';
 import '../activity/activity_page.dart';
 
 class DashboardPage extends ConsumerStatefulWidget {
@@ -126,10 +127,18 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     final isZh = context.isZh;
     final wide = MediaQuery.sizeOf(context).width >= 960;
     final hPad = wide ? 36.0 : 18.0;
-
-    final controlCard = _ControlGroupCard(
-      onOpenProxies: widget.onOpenProxies,
+    final hasLatencyHint = ref.watch(
+      appControllerProvider.select(
+        (s) => shouldShowOptimizeHint(
+          connected: s.engineStatus == EngineStatus.connected,
+          nodeCount: s.enabledNodes.length,
+          latency: s.activeNode == null ? null : s.latencies[s.activeNode!.tag],
+        ),
+      ),
     );
+
+    final nodeCard = _NodeCard(onOpenProxies: widget.onOpenProxies);
+    final modeCard = const _ModeCard();
     final trafficPanel = _TrafficPanel(
       active: widget.active,
       onOpenActivity: _openActivity,
@@ -194,7 +203,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           if (hasNodes) ...[
-                            controlCard,
+                            nodeCard,
+                            const SizedBox(height: 10),
+                            modeCard,
                             const SizedBox(height: 12),
                           ],
                           trafficPanel,
@@ -224,6 +235,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
         final dial = dashboardDialDiameter(
           viewportHeight,
           bannerCount: bannerCount,
+          extraHintRow: hasLatencyHint,
         );
         final dense = viewportHeight - bannerCount * 72.0 < 740;
         final vTop = dense ? 10.0 : 14.0;
@@ -251,9 +263,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                       ),
                     ),
                   ),
-                  SizedBox(height: dense ? 12 : 16),
+                  SizedBox(height: dense ? 10 : 14),
                   if (hasNodes) ...[
-                    controlCard,
+                    nodeCard,
+                    SizedBox(height: dense ? 8 : 10),
+                    modeCard,
                     SizedBox(height: dense ? 10 : 12),
                   ],
                   trafficPanel,
@@ -393,10 +407,7 @@ class _NoticeBanner extends StatelessWidget {
 // -----------------------------------------------------------------------------
 
 class _ConnectionDuration extends StatefulWidget {
-  const _ConnectionDuration({
-    required this.connectedAt,
-    required this.running,
-  });
+  const _ConnectionDuration({required this.connectedAt, required this.running});
 
   final DateTime? connectedAt;
   final bool running;
@@ -448,31 +459,33 @@ class _ConnectionDurationState extends State<_ConnectionDuration> {
     final duration = connectedAt == null
         ? null
         : DateTime.now().difference(connectedAt);
-    return Row(
+    return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
       children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            duration == null ? '--:--:--' : formatDurationHms(duration),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 36,
+              height: 1.05,
+              fontWeight: FontWeight.w600,
+              fontFamily: RoutaTheme.monoFont,
+              fontFeatures: RoutaTheme.tabular,
+              color: p.text,
+              letterSpacing: 0.8,
+            ),
+          ),
+        ),
+        const SizedBox(height: 3),
         Text(
-          tr('时长', 'Elapsed'),
+          tr('已连接时长', 'Connected for'),
           style: TextStyle(
-            fontSize: 11.5,
+            fontSize: 12,
             fontWeight: FontWeight.w500,
             color: p.muted,
             letterSpacing: 0.2,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          duration == null ? '--:--' : formatDuration(duration),
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.w600,
-            fontFamily: RoutaTheme.monoFont,
-            fontFeatures: RoutaTheme.tabular,
-            color: p.text,
-            letterSpacing: 1.2,
           ),
         ),
       ],
@@ -507,30 +520,26 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
     final busy = connecting || disconnecting;
     final canTap = !disconnecting;
     final outerSize = widget.diameter;
-    final innerSize = outerSize * 0.72;
+    final midSize = outerSize * 0.84;
+    final innerSize = outerSize * 0.70;
 
-    // Gentle emerald outer ring gives an unmistakable connected cue even on
-    // the default monochrome Obsidian theme.
-    final ringAccent = active ? p.success : p.warning;
-    final discColor = active ? p.accent : p.surface;
-    final iconColor = active ? p.accentContrast : p.text;
+    // Connected uses the semantic success green around a neutral metallic
+    // disc; busy uses warning; idle stays quiet with a theme-accent glyph.
     final haloColor = active
-        ? ringAccent.withValues(alpha: p.isDark ? 0.14 : 0.10)
+        ? p.success.withValues(alpha: p.isDark ? 0.08 : 0.05)
+        : (busy ? p.warning.withValues(alpha: 0.06) : Colors.transparent);
+    final ringBorder = active
+        ? p.success.withValues(alpha: p.isDark ? 0.85 : 0.72)
         : (busy
-              ? p.warning.withValues(alpha: p.isDark ? 0.12 : 0.08)
-              : Colors.transparent);
-    final outerBorder = active
-        ? ringAccent.withValues(alpha: p.isDark ? 0.42 : 0.32)
-        : (busy ? p.warning.withValues(alpha: 0.32) : p.border);
-    final innerBorder = active
-        ? Colors.white.withValues(alpha: p.isDark ? 0.22 : 0.18)
-        : (p.isDark ? p.borderStrong.withValues(alpha: 0.85) : p.borderStrong);
+              ? p.warning.withValues(alpha: 0.55)
+              : p.borderStrong.withValues(alpha: p.isDark ? 0.9 : 0.8));
+    final iconColor = disconnecting
+        ? p.muted
+        : (connecting ? p.warning : (active ? p.success : p.accent));
 
     final semanticsLabel = active
         ? tr('断开连接', 'Disconnect')
-        : (connecting
-              ? tr('取消连接', 'Cancel connection')
-              : tr('连接', 'Connect'));
+        : (connecting ? tr('取消连接', 'Cancel connection') : tr('连接', 'Connect'));
 
     return Semantics(
       button: true,
@@ -550,7 +559,7 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
               }
             : null,
         child: AnimatedScale(
-          scale: _pressed ? 0.94 : 1.0,
+          scale: _pressed ? 0.96 : 1.0,
           duration: const Duration(milliseconds: 140),
           curve: Curves.easeOutCubic,
           child: SizedBox(
@@ -559,7 +568,8 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                // Quiet concentric ambient ring (one-shot transition, zero idle CPU).
+                // Outer ambient ring: static glow while connected, one-shot
+                // 300ms crossfade on state changes. Zero idle animation.
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeOutCubic,
@@ -568,15 +578,14 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: haloColor,
-                    border: Border.all(color: outerBorder, width: 1.25),
+                    border: Border.all(color: ringBorder, width: 1.5),
                     boxShadow: active
                         ? [
                             BoxShadow(
-                              color: ringAccent.withValues(
-                                alpha: p.isDark ? 0.24 : 0.16,
+                              color: p.success.withValues(
+                                alpha: p.isDark ? 0.28 : 0.16,
                               ),
-                              blurRadius: 34,
-                              spreadRadius: 2,
+                              blurRadius: outerSize * 0.16,
                             ),
                           ]
                         : null,
@@ -584,14 +593,48 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
                 ),
                 if (busy)
                   SizedBox(
-                    width: outerSize - 2,
-                    height: outerSize - 2,
+                    width: outerSize - 10,
+                    height: outerSize - 10,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2.4,
+                      strokeWidth: 2.2,
                       color: p.warning,
                       backgroundColor: Colors.transparent,
                     ),
                   ),
+                // Recessed middle ring gives the dial its instrument bezel.
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  width: midSize,
+                  height: midSize,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: p.isDark
+                          ? const [Color(0xFF242628), Color(0xFF141516)]
+                          : const [Color(0xFFF7F9FC), Color(0xFFDCE1E9)],
+                    ),
+                    border: Border.all(
+                      color: p.isDark
+                          ? Colors.white.withValues(alpha: 0.05)
+                          : p.border,
+                      width: 1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: p.isDark ? 0.42 : 0.08,
+                        ),
+                        blurRadius: 14,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                ),
+                // Inner disc stays neutral in every state; the ring and icon
+                // carry the status color.
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 260),
                   curve: Curves.easeOutCubic,
@@ -599,32 +642,28 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
                   height: innerSize,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: discColor,
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: active
-                          ? [
-                              Color.lerp(discColor, Colors.white, 0.10)!,
-                              Color.lerp(discColor, Colors.black, 0.08)!,
-                            ]
-                          : [
-                              p.isDark
-                                  ? const Color(0xFF232325)
-                                  : Colors.white,
-                              p.isDark
-                                  ? const Color(0xFF151517)
-                                  : const Color(0xFFF1F3F7),
-                            ],
+                      colors: p.isDark
+                          ? const [Color(0xFF313437), Color(0xFF1B1D1F)]
+                          : const [Colors.white, Color(0xFFE7EBF1)],
                     ),
-                    border: Border.all(color: innerBorder, width: 1),
+                    border: Border.all(
+                      color: active
+                          ? p.success.withValues(alpha: p.isDark ? 0.38 : 0.26)
+                          : (p.isDark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : p.border),
+                      width: 1,
+                    ),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(
                           alpha: p.isDark ? 0.50 : 0.10,
                         ),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
+                        blurRadius: 18,
+                        offset: const Offset(0, 7),
                       ),
                     ],
                   ),
@@ -639,9 +678,7 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
                           connecting ? 'cancel' : (active ? 'on' : 'off'),
                         ),
                         size: innerSize * (connecting ? 0.34 : 0.38),
-                        color: disconnecting
-                            ? p.muted
-                            : (connecting ? p.warning : iconColor),
+                        color: iconColor,
                       ),
                     ),
                   ),
@@ -709,8 +746,6 @@ class _HeroPowerZone extends ConsumerWidget {
       EngineStatus.error => p.danger,
       EngineStatus.disconnected => p.muted,
     };
-    final exitLine = exit == null ? null : _formatExitLine(exit);
-
     final Widget infoSlot;
     if (active) {
       infoSlot = Column(
@@ -721,46 +756,11 @@ class _HeroPowerZone extends ConsumerWidget {
             connectedAt: connectedAt,
             running: pageActive && appInForeground,
           ),
-          const SizedBox(height: 6),
-          InkWell(
-            borderRadius: BorderRadius.circular(999),
-            onTap: checkingExitIp ? null : () => controller.detectExitIp(),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // The exit line already leads with a country flag (or a
-                  // globe fallback), so only show the outline globe while no
-                  // exit info has been resolved yet.
-                  if (checkingExitIp)
-                    SizedBox(
-                      width: 12,
-                      height: 12,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 1.6,
-                        color: p.muted,
-                      ),
-                    )
-                  else if (exitLine == null)
-                    Icon(Icons.public_rounded, size: 13, color: p.muted),
-                  if (checkingExitIp || exitLine == null)
-                    const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      exitLine ?? tr('检测出口 IP', 'Detect exit IP'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: p.textSecondary,
-                        fontFeatures: RoutaTheme.tabular,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          const SizedBox(height: 4),
+          _ExitIpRow(
+            exit: exit,
+            checking: checkingExitIp,
+            onDetect: controller.detectExitIp,
           ),
         ],
       );
@@ -801,10 +801,10 @@ class _HeroPowerZone extends ConsumerWidget {
       );
     }
 
-    final dial = dialDiameter ?? (compact ? 168.0 : 186.0);
-    final vPad = dense ? 2.0 : (compact ? 8.0 : 20.0);
-    final topGap = dense ? 14.0 : (compact ? 24.0 : 30.0);
-    final bottomGap = dense ? 10.0 : (compact ? 20.0 : 24.0);
+    final dial = dialDiameter ?? (compact ? 168.0 : 188.0);
+    final vPad = dense ? 0.0 : (compact ? 6.0 : 16.0);
+    final topGap = dense ? 10.0 : (compact ? 16.0 : 24.0);
+    final bottomGap = dense ? 8.0 : (compact ? 12.0 : 16.0);
 
     return Padding(
       padding: EdgeInsets.symmetric(vertical: vPad),
@@ -844,7 +844,7 @@ class _HeroPowerZone extends ConsumerWidget {
           SizedBox(height: bottomGap),
           // Fixed minimum height keeps lower controls steady across transitions.
           ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 72),
+            constraints: BoxConstraints(minHeight: compact ? 88 : 96),
             child: Center(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
@@ -870,12 +870,196 @@ class _HeroPowerZone extends ConsumerWidget {
   }
 }
 
+class _ExitIpRow extends StatefulWidget {
+  const _ExitIpRow({
+    required this.exit,
+    required this.checking,
+    required this.onDetect,
+  });
+
+  final Map<String, dynamic>? exit;
+  final bool checking;
+  final VoidCallback onDetect;
+
+  @override
+  State<_ExitIpRow> createState() => _ExitIpRowState();
+}
+
+class _ExitIpRowState extends State<_ExitIpRow> {
+  bool _reveal = false;
+
+  @override
+  void didUpdateWidget(covariant _ExitIpRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_fullExitIp(oldWidget.exit) != _fullExitIp(widget.exit)) {
+      _reveal = false;
+    }
+  }
+
+  Future<void> _copyIp() async {
+    final ip = _fullExitIp(widget.exit);
+    if (ip.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: ip));
+    if (!mounted) return;
+    hapticSelect();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text(tr('已复制出口 IP', 'Exit IP copied')),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final exit = widget.exit;
+    final hasExit = exit != null;
+    final ip = _fullExitIp(exit);
+    final line = hasExit
+        ? _formatExitLine(exit, reveal: _reveal)
+        : tr('检测出口 IP', 'Detect exit IP');
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Flexible(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: widget.checking ? null : widget.onDetect,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.checking)
+                    SizedBox(
+                      width: 12,
+                      height: 12,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.6,
+                        color: p.muted,
+                      ),
+                    )
+                  else if (!hasExit)
+                    Icon(Icons.public_rounded, size: 13, color: p.muted),
+                  if (widget.checking || !hasExit) const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      line,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: p.textSecondary,
+                        fontFeatures: RoutaTheme.tabular,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (hasExit && ip.isNotEmpty) ...[
+          _MiniIconButton(
+            icon: _reveal
+                ? Icons.visibility_off_rounded
+                : Icons.visibility_rounded,
+            tooltip: _reveal
+                ? tr('隐藏完整 IP', 'Hide IP')
+                : tr('显示完整 IP', 'Show IP'),
+            onTap: () {
+              hapticSelect();
+              setState(() => _reveal = !_reveal);
+            },
+          ),
+          _MiniIconButton(
+            icon: Icons.copy_rounded,
+            tooltip: tr('复制 IP', 'Copy IP'),
+            onTap: _copyIp,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _MiniIconButton extends StatelessWidget {
+  const _MiniIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Icon(icon, size: 16, color: p.textSecondary),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // -----------------------------------------------------------------------------
-// Section 2: Unified control card (active node + 3-way proxy mode)
+// Section 2: Active node card + standalone 3-way proxy mode bar
 // -----------------------------------------------------------------------------
 
-class _ControlGroupCard extends ConsumerWidget {
-  const _ControlGroupCard({required this.onOpenProxies});
+const int kHighLatencyWarningMs = 180;
+
+/// Shows the node-card optimization hint only when switching could actually
+/// help: connected, more than one candidate, and a measured latency above the
+/// warning threshold.
+bool shouldShowOptimizeHint({
+  required bool connected,
+  required int nodeCount,
+  required int? latency,
+}) {
+  return connected &&
+      nodeCount > 1 &&
+      latency != null &&
+      latency >= kHighLatencyWarningMs;
+}
+
+const Map<String, String> _regionFlags = {
+  'hk': '🇭🇰',
+  'jp': '🇯🇵',
+  'us': '🇺🇸',
+  'sg': '🇸🇬',
+  'tw': '🇹🇼',
+  'kr': '🇰🇷',
+  'gb': '🇬🇧',
+  'de': '🇩🇪',
+  'fr': '🇫🇷',
+  'ca': '🇨🇦',
+  'au': '🇦🇺',
+  'nl': '🇳🇱',
+  'ru': '🇷🇺',
+  'tr': '🇹🇷',
+  'in': '🇮🇳',
+};
+
+class _NodeCard extends ConsumerWidget {
+  const _NodeCard({required this.onOpenProxies});
 
   final VoidCallback onOpenProxies;
 
@@ -895,9 +1079,6 @@ class _ControlGroupCard extends ConsumerWidget {
     final switching = ref.watch(
       appControllerProvider.select((s) => s.switching),
     );
-    final mode = ref.watch(
-      appControllerProvider.select((s) => s.settings.proxyMode),
-    );
     final latency = ref.watch(
       appControllerProvider.select(
         (s) => node == null ? null : s.latencies[node.tag],
@@ -909,6 +1090,11 @@ class _ControlGroupCard extends ConsumerWidget {
       ),
     );
     final lColor = latencyColor(context, latency);
+    final showHint = shouldShowOptimizeHint(
+      connected: connected,
+      nodeCount: nodeCount,
+      latency: latency,
+    );
 
     return RoutaCard(
       padding: EdgeInsets.zero,
@@ -920,55 +1106,54 @@ class _ControlGroupCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
-            onTap: () => showQuickNodeSheet(context, onManageAll: onOpenProxies),
+            onTap: () =>
+                showQuickNodeSheet(context, onManageAll: onOpenProxies),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 8, 16),
+              padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
               child: Row(
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: p.surfaceAlt,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.hub_rounded,
-                      size: 20,
-                      color: connected ? p.accent : p.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
+                  _NodeAvatar(node: node, connected: connected),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          node?.name ??
-                              (nodeCount == 0
-                                  ? tr('未添加订阅', 'No subscription')
-                                  : tr('自动优选', 'Auto select')),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w600,
-                            color: p.text,
-                          ),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                node?.name ??
+                                    (nodeCount == 0
+                                        ? tr('未添加订阅', 'No subscription')
+                                        : tr('自动优选', 'Auto select')),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.text,
+                                ),
+                              ),
+                            ),
+                            if (node != null) ...[
+                              const SizedBox(width: 8),
+                              _ProtocolBadge(label: node.displayBadge()),
+                            ],
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          node != null
-                              ? '${tr('当前节点', 'Current')} · ${node.type.toUpperCase()}'
-                              : tr('点击选择线路', 'Tap to choose a node'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: p.textSecondary,
+                        if (node == null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            tr('点击选择线路', 'Tap to choose a node'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: p.textSecondary,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -989,6 +1174,11 @@ class _ControlGroupCard extends ConsumerWidget {
                     IconButton(
                       tooltip: tr('测速', 'Ping'),
                       visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 38,
+                        minHeight: 38,
+                      ),
                       onPressed: () => controller.testNodeDelay(node.tag),
                       icon: Icon(
                         Icons.refresh_rounded,
@@ -999,7 +1189,7 @@ class _ControlGroupCard extends ConsumerWidget {
                   else
                     const SizedBox(width: 6),
                   Padding(
-                    padding: const EdgeInsets.only(right: 4),
+                    padding: const EdgeInsets.only(right: 2),
                     child: Icon(
                       Icons.chevron_right_rounded,
                       size: 20,
@@ -1010,77 +1200,184 @@ class _ControlGroupCard extends ConsumerWidget {
               ),
             ),
           ),
-          Divider(
-            height: 1,
-            indent: 16,
-            endIndent: 16,
-            color: p.border.withValues(alpha: p.isDark ? 0.85 : 0.75),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _ModePillBar(
-                    mode: mode,
-                    onChanged: controller.setProxyMode,
-                  ),
-                ),
-                if (connected && nodeCount > 1) ...[
-                  const SizedBox(width: 8),
-                  Tooltip(
-                    message: tr('测速并优选线路', 'Test and optimize the line'),
-                    child: Material(
-                      color: p.surfaceAlt,
-                      borderRadius: BorderRadius.circular(999),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: switching ? null : controller.smartSwitch,
-                        child: SizedBox(
-                          height: 40,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (switching)
-                                  SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: p.accent,
-                                    ),
-                                  )
-                                else
-                                  Icon(
-                                    Icons.swap_horiz_rounded,
-                                    size: 16,
-                                    color: p.textSecondary,
-                                  ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  tr('优选', 'Optimize'),
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: p.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+          if (showHint) ...[
+            Divider(
+              height: 1,
+              indent: 14,
+              endIndent: 14,
+              color: p.border.withValues(alpha: p.isDark ? 0.85 : 0.75),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      tr('当前延迟偏高 · 建议切换', 'High latency · consider switching'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: p.warning,
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  _OptimizeButton(
+                    busy: switching,
+                    onTap: controller.smartSwitch,
+                  ),
                 ],
-              ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
+  }
+}
+
+class _NodeAvatar extends StatelessWidget {
+  const _NodeAvatar({required this.node, required this.connected});
+
+  final ProxyNode? node;
+  final bool connected;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final flag = node == null ? '' : (_regionFlags[node!.region.code] ?? '');
+    return Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: p.surfaceAlt,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: flag.isNotEmpty
+          ? Text(flag, style: const TextStyle(fontSize: 20))
+          : Icon(
+              Icons.hub_rounded,
+              size: 20,
+              color: connected ? p.accent : p.textSecondary,
+            ),
+    );
+  }
+}
+
+class _ProtocolBadge extends StatelessWidget {
+  const _ProtocolBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: p.surfaceAlt,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: p.border.withValues(alpha: 0.9)),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 54),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.3,
+            color: p.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OptimizeButton extends StatelessWidget {
+  const _OptimizeButton({required this.busy, required this.onTap});
+
+  final bool busy;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final label = busy ? tr('优选中…', 'Optimizing…') : tr('优选', 'Optimize');
+    return Tooltip(
+      message: tr('测速并优选线路', 'Test and optimize the line'),
+      child: Semantics(
+        button: true,
+        enabled: !busy,
+        label: label,
+        child: Material(
+          color: p.warning.withValues(alpha: p.isDark ? 0.12 : 0.08),
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: p.warning.withValues(alpha: p.isDark ? 0.38 : 0.30),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: busy ? null : onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 32),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (busy)
+                      SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.8,
+                          color: p.warning,
+                        ),
+                      )
+                    else
+                      Icon(
+                        Icons.swap_horiz_rounded,
+                        size: 15,
+                        color: p.warning,
+                      ),
+                    const SizedBox(width: 4),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: p.warning,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeCard extends ConsumerWidget {
+  const _ModeCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.read(appControllerProvider.notifier);
+    final mode = ref.watch(
+      appControllerProvider.select((s) => s.settings.proxyMode),
+    );
+    return _ModePillBar(mode: mode, onChanged: controller.setProxyMode);
   }
 }
 
@@ -1098,11 +1395,14 @@ class _ModePillBar extends StatelessWidget {
       (ProxyMode.direct, tr('直连', 'Direct')),
     ];
     return Container(
-      height: 40,
-      padding: const EdgeInsets.all(3),
+      height: 46,
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: p.surfaceAlt,
+        color: p.surface,
         borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: p.border.withValues(alpha: p.isDark ? 0.9 : 0.75),
+        ),
       ),
       child: Row(
         children: [
@@ -1138,39 +1438,49 @@ class _ModeSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(999),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected
-                ? (p.isDark ? p.surfaceRaised : p.surface)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-            boxShadow: selected && !p.isDark
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.06),
-                      blurRadius: 6,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? p.text : p.textSecondary,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(999),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? p.accentSoft : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: selected
+                    ? p.accent.withValues(alpha: p.isDark ? 0.42 : 0.30)
+                    : Colors.transparent,
+                width: 1,
+              ),
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: p.accent.withValues(
+                          alpha: p.isDark ? 0.16 : 0.10,
+                        ),
+                        blurRadius: 10,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected ? p.accent : p.textSecondary,
+              ),
             ),
           ),
         ),
@@ -1184,10 +1494,7 @@ class _ModeSegment extends StatelessWidget {
 // -----------------------------------------------------------------------------
 
 class _TrafficPanel extends ConsumerWidget {
-  const _TrafficPanel({
-    required this.active,
-    required this.onOpenActivity,
-  });
+  const _TrafficPanel({required this.active, required this.onOpenActivity});
   final bool active;
   final VoidCallback onOpenActivity;
 
@@ -1265,14 +1572,6 @@ class _TrafficPanel extends ConsumerWidget {
       );
     }
 
-    final activeNodeTag = ref.watch(
-      appControllerProvider.select((s) => s.activeNode?.tag),
-    );
-    final latency = ref.watch(
-      appControllerProvider.select(
-        (s) => activeNodeTag == null ? null : s.latencies[activeNodeTag],
-      ),
-    );
     final telemetry = active
         ? ref.watch(telemetryProvider)
         : ref.read(telemetryProvider);
@@ -1280,9 +1579,6 @@ class _TrafficPanel extends ConsumerWidget {
     final up = telemetry.traffic.isEmpty ? 0 : telemetry.traffic.last.up;
     // Neutral cool silver keeps dark mode cohesive across all accent colors.
     final upColor = p.isDark ? const Color(0xFFB0B3B8) : p.textSecondary;
-    final latencyTone = latency == null
-        ? p.muted
-        : latencyColor(context, latency);
 
     return RoutaCard(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
@@ -1305,18 +1601,22 @@ class _TrafficPanel extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (showActivityEntry) ...[
-                Text(
-                  tr('活动与日志', 'Activity & logs'),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    color: p.textSecondary,
+              const SizedBox(width: 12),
+              ExcludeSemantics(
+                child: SizedBox(
+                  width: 64,
+                  height: 22,
+                  child: CustomPaint(
+                    painter: _TrafficSparklinePainter(
+                      values: [
+                        for (final point in telemetry.traffic)
+                          (point.down + point.up).toDouble(),
+                      ],
+                      color: p.success,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 2),
-                Icon(Icons.chevron_right_rounded, size: 18, color: p.muted),
-              ],
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -1352,24 +1652,19 @@ class _TrafficPanel extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: _InlineMetric(
-                  label: tr('延迟', 'Ping'),
-                  value: latency == null ? '—' : '${latency}ms',
-                  valueColor: latencyTone,
-                ),
-              ),
-              Expanded(
-                child: _InlineMetric(
-                  label: tr('活跃连接', 'Connections'),
-                  value: '${telemetry.connections.length}',
-                ),
-              ),
-              Expanded(
-                flex: 2,
+                flex: 3,
                 child: _InlineMetric(
                   label: tr('本次流量', 'Session'),
                   value:
                       '↓${formatBytes(telemetry.sessionDown)} ↑${formatBytes(telemetry.sessionUp)}',
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: _InlineMetric(
+                  label: tr('活跃连接', 'Connections'),
+                  value: '${telemetry.connections.length}',
                 ),
               ),
             ],
@@ -1377,6 +1672,72 @@ class _TrafficPanel extends ConsumerWidget {
         ],
       ),
     );
+  }
+}
+
+class _TrafficSparklinePainter extends CustomPainter {
+  const _TrafficSparklinePainter({required this.values, required this.color});
+
+  final List<double> values;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+    final midY = size.height / 2;
+    if (values.length < 2) {
+      final line = Paint()
+        ..color = color.withValues(alpha: 0.28)
+        ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(Offset(0, midY), Offset(size.width, midY), line);
+      return;
+    }
+    final recent = values.length > 30
+        ? values.sublist(values.length - 30)
+        : values;
+    var maxValue = 0.0;
+    for (final v in recent) {
+      if (v > maxValue) maxValue = v;
+    }
+    if (maxValue <= 0) maxValue = 1;
+    const pad = 2.0;
+    final usableW = size.width - pad * 2;
+    final usableH = size.height - pad * 2;
+    final path = Path();
+    for (var i = 0; i < recent.length; i++) {
+      final x = pad + usableW * (i / (recent.length - 1));
+      final norm = (recent[i] / maxValue).clamp(0.0, 1.0);
+      final y = pad + usableH * (1 - norm);
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    final fill = Path.from(path)
+      ..lineTo(size.width - pad, size.height)
+      ..lineTo(pad, size.height)
+      ..close();
+    final fillPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [color.withValues(alpha: 0.16), color.withValues(alpha: 0.0)],
+      ).createShader(Offset.zero & size);
+    canvas.drawPath(fill, fillPaint);
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(path, stroke);
+  }
+
+  @override
+  bool shouldRepaint(covariant _TrafficSparklinePainter oldDelegate) {
+    return oldDelegate.values != values || oldDelegate.color != color;
   }
 }
 
@@ -1436,15 +1797,10 @@ class _SpeedStat extends StatelessWidget {
 }
 
 class _InlineMetric extends StatelessWidget {
-  const _InlineMetric({
-    required this.label,
-    required this.value,
-    this.valueColor,
-  });
+  const _InlineMetric({required this.label, required this.value});
 
   final String label;
   final String value;
-  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -1469,7 +1825,7 @@ class _InlineMetric extends StatelessWidget {
             fontWeight: FontWeight.w600,
             fontFamily: RoutaTheme.monoFont,
             fontFeatures: RoutaTheme.tabular,
-            color: valueColor ?? p.textSecondary,
+            color: p.textSecondary,
           ),
         ),
       ],
@@ -1477,14 +1833,22 @@ class _InlineMetric extends StatelessWidget {
   }
 }
 
-/// Picks the focal dial diameter for the compact home layout. A 168dp dial
-/// fits screens with roughly 676dp of usable height; shorter viewports trade
-/// dial size for keeping the live activity card fully above the bottom
-/// navigation bar instead of clipping its rounded bottom.
-double dashboardDialDiameter(double viewportHeight, {int bannerCount = 0}) {
-  final available = viewportHeight - bannerCount * 72.0;
-  return (available - 508).clamp(112.0, 168.0).toDouble();
+/// Picks the focal dial diameter for the compact home layout. The budget
+/// includes the live activity card and, when present, the node-card
+/// optimization hint row; shorter viewports shrink the dial first before the
+/// home falls back to scrolling.
+double dashboardDialDiameter(
+  double viewportHeight, {
+  int bannerCount = 0,
+  bool extraHintRow = false,
+}) {
+  final available =
+      viewportHeight - bannerCount * 72.0 - (extraHintRow ? 46.0 : 0.0);
+  return (available - 510).clamp(112.0, 176.0).toDouble();
 }
+
+String _fullExitIp(Map<String, dynamic>? exit) =>
+    exit?['query']?.toString().trim() ?? '';
 
 String _maskExitIp(String ip) {
   final v4 = ip.trim().split('.');
@@ -1504,12 +1868,13 @@ String _flagEmoji(String? code) {
   return String.fromCharCodes(cc.codeUnits.map((c) => 0x1F1E6 + (c - 65)));
 }
 
-String _formatExitLine(Map<String, dynamic> exit) {
+String _formatExitLine(Map<String, dynamic> exit, {bool reveal = false}) {
   final flag = _flagEmoji(exit['countryCode']?.toString());
   final country = exit['country']?.toString() ?? '';
   final city = exit['city']?.toString() ?? '';
   final place = [country, city].where((e) => e.isNotEmpty).join(' · ');
-  final ip = _maskExitIp(exit['query']?.toString() ?? '');
+  final rawIp = exit['query']?.toString() ?? '';
+  final ip = reveal ? rawIp : _maskExitIp(rawIp);
   final out = <String>[place.isEmpty ? flag : '$flag $place'];
   if (ip.isNotEmpty) out.add(ip);
   return out.join(' · ');

@@ -1,10 +1,10 @@
 import 'dart:io';
-import 'dart:ui';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
-    show Icons, Scrollable, ScrollableState, SingleChildScrollView, Text, TextField;
+    show Icons, Scrollable, ScrollableState, SingleChildScrollView, TextField;
 import 'package:routa/app/app.dart';
 import 'package:routa/app/state/app_controller.dart';
 import 'package:routa/core/engine/engine_service.dart';
@@ -12,7 +12,8 @@ import 'package:routa/core/models/routing.dart';
 import 'package:routa/core/routing/rule_set_manager.dart';
 import 'package:routa/core/storage/app_repository.dart';
 
-Future<({EngineService engine, ProviderContainer container, Directory dir})> _bootstrap(WidgetTester tester, String prefix) async {
+Future<({EngineService engine, ProviderContainer container, Directory dir})>
+_bootstrap(WidgetTester tester, String prefix) async {
   final repo = await tester.runAsync(() => AppRepository.load());
   final tempDir = Directory.systemTemp.createTempSync(prefix);
   addTearDown(() {
@@ -37,107 +38,126 @@ Future<({EngineService engine, ProviderContainer container, Directory dir})> _bo
 }
 
 void main() {
-  testWidgets('Routa shell renders 3 main tabs and activity is a secondary page', (WidgetTester tester) async {
-    final ctx = await _bootstrap(tester, 'routa_widget_test_');
+  testWidgets(
+    'Routa shell renders 3 main tabs and activity is a secondary page',
+    (WidgetTester tester) async {
+      final ctx = await _bootstrap(tester, 'routa_widget_test_');
 
-    expect(find.text('连接'), findsAtLeastNWidgets(1));
-    expect(find.text('线路'), findsAtLeastNWidgets(1));
-    expect(find.text('设置'), findsAtLeastNWidgets(1));
-    expect(find.text('分流'), findsNothing);
+      expect(find.text('连接'), findsAtLeastNWidgets(1));
+      expect(find.text('线路'), findsAtLeastNWidgets(1));
+      expect(find.text('设置'), findsAtLeastNWidgets(1));
+      expect(find.text('分流'), findsNothing);
 
-    // Activity is reached from the live activity card on Connect.
-    final activityLabel = find.text('活动与日志').first;
-    await tester.ensureVisible(activityLabel);
-    await tester.pump();
-    await tester.tap(activityLabel);
-    await tester.pumpAndSettle();
-    expect(find.text('活动与日志'), findsAtLeastNWidgets(1));
-    expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
-    await tester.pumpAndSettle();
+      // Activity is reached from the live activity card on Connect.
+      final activityLabel = find.text('活动与日志').first;
+      await tester.ensureVisible(activityLabel);
+      await tester.pump();
+      await tester.tap(activityLabel);
+      await tester.pumpAndSettle();
+      expect(find.text('活动与日志'), findsAtLeastNWidgets(1));
+      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
 
-    // Hiding the Activity shortcut removes it from the Live activity card.
-    ctx.container.read(appControllerProvider.notifier).updateSettings(
-          ctx.container.read(appControllerProvider).settings.copyWith(
-                showActivityLogEntry: false,
-              ),
-        );
-    await tester.pump();
-    expect(find.text('活动与日志'), findsNothing);
-    ctx.container.read(appControllerProvider.notifier).updateSettings(
-          ctx.container.read(appControllerProvider).settings.copyWith(
-                showActivityLogEntry: true,
-              ),
-        );
-    await tester.pump();
+      // Hiding the Activity shortcut removes it from the Live activity card.
+      ctx.container
+          .read(appControllerProvider.notifier)
+          .updateSettings(
+            ctx.container
+                .read(appControllerProvider)
+                .settings
+                .copyWith(showActivityLogEntry: false),
+          );
+      await tester.pump();
+      expect(find.text('活动与日志'), findsNothing);
+      ctx.container
+          .read(appControllerProvider.notifier)
+          .updateSettings(
+            ctx.container
+                .read(appControllerProvider)
+                .settings
+                .copyWith(showActivityLogEntry: true),
+          );
+      await tester.pump();
 
-    await tester.tap(find.text('线路').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.tap(find.text('设置').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('连接与网络'), findsOneWidget);
-    expect(find.text('分流与规则'), findsAtLeastNWidgets(1));
-
-    await tester.runAsync(() => ctx.engine.dispose());
-  });
-
-  testWidgets('Populated 3 tabs and activity page have no layout overflow on narrow phone (360x780)', (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(360, 780);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final ctx = await _bootstrap(tester, 'routa_overflow_test_');
-    ctx.container.read(appControllerProvider.notifier).loadDemoData();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(seconds: 4));
-    await tester.pumpAndSettle();
-
-    for (final tab in ['连接', '线路', '设置']) {
-      await tester.tap(find.text(tab).last);
+      await tester.tap(find.text('线路').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
-    }
-    await tester.tap(find.text('连接').last);
-    await tester.pump();
-    final activityLabel = find.text('活动与日志').first;
-    await tester.ensureVisible(activityLabel);
-    await tester.pump();
-    await tester.tap(activityLabel);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
-    await tester.pumpAndSettle();
 
-    // English + dark theme on the same narrow viewport.
-    ctx.container.read(appControllerProvider.notifier).setLanguage('en');
-    ctx.container.read(appControllerProvider.notifier).updateSettings(
-          ctx.container.read(appControllerProvider).settings.copyWith(themeMode: 'dark'),
-        );
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 4));
-    for (final tab in ['Connect', 'Proxies', 'Settings']) {
-      await tester.tap(find.text(tab).last);
+      await tester.tap(find.text('设置').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
-    }
-    await tester.tap(find.text('Connect').last);
-    await tester.pump();
-    final activityLabelEn = find.text('Activity & logs').first;
-    await tester.ensureVisible(activityLabelEn);
-    await tester.pump();
-    await tester.tap(activityLabelEn);
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+      expect(find.text('连接与网络'), findsOneWidget);
+      expect(find.text('分流与规则'), findsAtLeastNWidgets(1));
 
-    await tester.runAsync(() => ctx.engine.dispose());
-  });
+      await tester.runAsync(() => ctx.engine.dispose());
+    },
+  );
 
-  testWidgets('Settings hub opens secondary pages without overflow', (WidgetTester tester) async {
+  testWidgets(
+    'Populated 3 tabs and activity page have no layout overflow on narrow phone (360x780)',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final ctx = await _bootstrap(tester, 'routa_overflow_test_');
+      ctx.container.read(appControllerProvider.notifier).loadDemoData();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+
+      for (final tab in ['连接', '线路', '设置']) {
+        await tester.tap(find.text(tab).last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      await tester.tap(find.text('连接').last);
+      await tester.pump();
+      final activityLabel = find.text('活动与日志').first;
+      await tester.ensureVisible(activityLabel);
+      await tester.pump();
+      await tester.tap(activityLabel);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+
+      // English + dark theme on the same narrow viewport.
+      ctx.container.read(appControllerProvider.notifier).setLanguage('en');
+      ctx.container
+          .read(appControllerProvider.notifier)
+          .updateSettings(
+            ctx.container
+                .read(appControllerProvider)
+                .settings
+                .copyWith(themeMode: 'dark'),
+          );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      for (final tab in ['Connect', 'Proxies', 'Settings']) {
+        await tester.tap(find.text(tab).last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      await tester.tap(find.text('Connect').last);
+      await tester.pump();
+      final activityLabelEn = find.text('Activity & logs').first;
+      await tester.ensureVisible(activityLabelEn);
+      await tester.pump();
+      await tester.tap(activityLabelEn);
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+
+      await tester.runAsync(() => ctx.engine.dispose());
+    },
+  );
+
+  testWidgets('Settings hub opens secondary pages without overflow', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -185,7 +205,9 @@ void main() {
     await tester.runAsync(() => ctx.engine.dispose());
   });
 
-  testWidgets('Wide screens use a two-pane settings layout with privacy page', (WidgetTester tester) async {
+  testWidgets('Wide screens use a two-pane settings layout with privacy page', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -220,79 +242,87 @@ void main() {
     await tester.runAsync(() => ctx.engine.dispose());
   });
 
-  testWidgets('Add subscription opens as a full editor page on a narrow phone', (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(360, 780);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'Add subscription opens as a full editor page on a narrow phone',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    final ctx = await _bootstrap(tester, 'routa_editor_page_test_');
-    await tester.tap(find.text('线路').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('添加'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('添加订阅'));
-    await tester.pumpAndSettle();
-    expect(find.text('添加订阅'), findsAtLeastNWidgets(1));
-    expect(find.byType(TextField), findsAtLeastNWidgets(1));
-    await tester.tap(find.byTooltip('关闭').first);
-    await tester.pumpAndSettle();
-    expect(find.text('添加订阅'), findsNothing);
+      final ctx = await _bootstrap(tester, 'routa_editor_page_test_');
+      await tester.tap(find.text('线路').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('添加'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('添加订阅'));
+      await tester.pumpAndSettle();
+      expect(find.text('添加订阅'), findsAtLeastNWidgets(1));
+      expect(find.byType(TextField), findsAtLeastNWidgets(1));
+      await tester.tap(find.byTooltip('关闭').first);
+      await tester.pumpAndSettle();
+      expect(find.text('添加订阅'), findsNothing);
 
-    await tester.runAsync(() => ctx.engine.dispose());
-  });
+      await tester.runAsync(() => ctx.engine.dispose());
+    },
+  );
 
-  testWidgets('Proxies page shows custom group badge and locks disabled subscriptions', (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(360, 780);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'Proxies page shows custom group badge and locks disabled subscriptions',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    final ctx = await _bootstrap(tester, 'routa_proxies_test_');
-    final ctrl = ctx.container.read(appControllerProvider.notifier);
-    ctrl.loadDemoData();
-    await tester.pump();
-    final sub = ctx.container.read(appControllerProvider).subscriptions.first;
-    ctrl.addCustomGroup(
-      CustomNodeGroup(
-        id: 'ai',
-        name: 'AI 专线',
-        kind: NodeGroupKind.selector,
-        nodeTags: [sub.nodes.first.tag],
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 4));
+      final ctx = await _bootstrap(tester, 'routa_proxies_test_');
+      final ctrl = ctx.container.read(appControllerProvider.notifier);
+      ctrl.loadDemoData();
+      await tester.pump();
+      final sub = ctx.container.read(appControllerProvider).subscriptions.first;
+      ctrl.addCustomGroup(
+        CustomNodeGroup(
+          id: 'ai',
+          name: 'AI 专线',
+          kind: NodeGroupKind.selector,
+          nodeTags: [sub.nodes.first.tag],
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
 
-    await tester.tap(find.text('线路').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.text('线路').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('AI 专线'), findsOneWidget);
-    expect(find.text('节点组'), findsOneWidget);
-    expect(find.text(sub.name), findsOneWidget);
-    expect(find.text(sub.nodes.last.name), findsNothing);
+      expect(find.text('AI 专线'), findsOneWidget);
+      expect(find.text('节点组'), findsOneWidget);
+      expect(find.text(sub.name), findsOneWidget);
+      expect(find.text(sub.nodes.last.name), findsNothing);
 
-    await tester.tap(find.text(sub.name));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text(sub.nodes.last.name), findsOneWidget);
+      await tester.tap(find.text(sub.name));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text(sub.nodes.last.name), findsOneWidget);
 
-    await tester.tap(find.byTooltip('更多').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('停用订阅'));
-    await tester.pumpAndSettle();
-    expect(find.text(sub.nodes.last.name), findsNothing);
+      await tester.tap(find.byTooltip('更多').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('停用订阅'));
+      await tester.pumpAndSettle();
+      expect(find.text(sub.nodes.last.name), findsNothing);
 
-    await tester.tap(find.text(sub.name));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text(sub.nodes.last.name), findsNothing);
+      await tester.tap(find.text(sub.name));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text(sub.nodes.last.name), findsNothing);
 
-    await tester.runAsync(() => ctx.engine.dispose());
-  });
+      await tester.runAsync(() => ctx.engine.dispose());
+    },
+  );
 
-  testWidgets('Connected home fits above the nav bar on a short phone', (WidgetTester tester) async {
+  testWidgets('Connected home fits above the nav bar on a short phone', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1.0;
     tester.view.padding = const FakeViewPadding(top: 24);
@@ -305,7 +335,9 @@ void main() {
     ctrl.loadDemoData();
     await tester.pump();
     ctrl.debugSetConnected(
-      connectedAt: DateTime.now().subtract(const Duration(minutes: 16, seconds: 50)),
+      connectedAt: DateTime.now().subtract(
+        const Duration(minutes: 16, seconds: 50),
+      ),
       latency: 191,
       corePath: 'routa-core.exe',
       exitIp: const {
@@ -319,16 +351,31 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     // Session duration is labelled so it is not mistaken for a clock time.
-    expect(find.text('时长'), findsOneWidget);
-    expect(find.text('16:50'), findsOneWidget);
-    // Clearer active-connection wording; latency shares the node-card color.
+    expect(find.text('已连接时长'), findsOneWidget);
+    expect(find.text('00:16:50'), findsOneWidget);
+    // Clearer active-connection wording; latency lives only on the node card.
     expect(find.text('活跃连接'), findsOneWidget);
+    expect(find.text('延迟'), findsNothing);
     expect(find.text('优选'), findsOneWidget);
-    final metrics = tester.widgetList<Text>(find.text('191ms')).toList();
-    expect(metrics.length, 2);
-    expect(metrics[0].style?.color, metrics[1].style?.color);
+    expect(find.text('191ms'), findsOneWidget);
+    expect(find.byIcon(Icons.visibility_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.copy_rounded), findsOneWidget);
+    // Mode names stay unchanged after the redesign.
+    expect(find.text('自动'), findsOneWidget);
+    expect(find.text('全局'), findsOneWidget);
+    expect(find.text('直连'), findsOneWidget);
     // Exit row uses the flag already embedded in the line, not a second globe.
     expect(find.byIcon(Icons.public_rounded), findsNothing);
+    expect(find.textContaining('23.**.**.153'), findsOneWidget);
+    expect(find.textContaining('23.45.67.153'), findsNothing);
+
+    // Eye toggles between masked and full exit IP.
+    await tester.tap(find.byIcon(Icons.visibility_rounded));
+    await tester.pump();
+    expect(find.textContaining('23.45.67.153'), findsOneWidget);
+    expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.visibility_off_rounded));
+    await tester.pump();
     expect(find.textContaining('23.**.**.153'), findsOneWidget);
 
     // The whole home (including the live activity card's bottom edge) fits
@@ -338,7 +385,33 @@ void main() {
       matching: find.byType(Scrollable),
     );
     expect(scrollable, findsWidgets);
-    expect(tester.state<ScrollableState>(scrollable).position.maxScrollExtent, 0);
+    expect(
+      tester.state<ScrollableState>(scrollable).position.maxScrollExtent,
+      0,
+    );
+
+    // Copy always copies the full IP, even while the row is masked.
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.tap(find.byIcon(Icons.copy_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(copied, '23.45.67.153');
+    expect(find.text('已复制出口 IP'), findsOneWidget);
 
     await tester.runAsync(() => ctx.engine.dispose());
   });
