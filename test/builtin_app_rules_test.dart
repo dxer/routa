@@ -12,6 +12,12 @@ void main() {
       expect(rule.packages, contains('com.openai.chatgpt'));
       expect(rule.packages, contains('com.google.android.youtube'));
       expect(rule.packages, contains('com.android.chrome'));
+      final services = builtInAppRules.firstWhere(
+        (item) => item.id == 'google_services',
+      );
+      expect(services.packages, contains('com.google.android.gms'));
+      expect(services.packages, contains('com.android.vending'));
+      expect(rule.packages, isNot(contains('com.google.android.gms')));
     });
 
     test('merge only imports installed packages without dropping selections', () {

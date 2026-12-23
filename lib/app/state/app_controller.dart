@@ -89,6 +89,8 @@ class TelemetryState {
     this.logs = const [],
     this.coreMemoryBytes,
     this.processRssBytes,
+    this.uiMemoryBytes,
+    this.vpnMemoryBytes,
   });
 
   final List<TrafficPoint> traffic;
@@ -99,6 +101,8 @@ class TelemetryState {
   final List<LogEntry> logs;
   final int? coreMemoryBytes;
   final int? processRssBytes;
+  final int? uiMemoryBytes;
+  final int? vpnMemoryBytes;
 
   TelemetryState copyWith({
     List<TrafficPoint>? traffic,
@@ -109,6 +113,8 @@ class TelemetryState {
     List<LogEntry>? logs,
     int? coreMemoryBytes,
     int? processRssBytes,
+    int? uiMemoryBytes,
+    int? vpnMemoryBytes,
     bool clearMemory = false,
   }) {
     return TelemetryState(
@@ -124,6 +130,12 @@ class TelemetryState {
       processRssBytes: clearMemory
           ? null
           : (processRssBytes ?? this.processRssBytes),
+      uiMemoryBytes: clearMemory
+          ? null
+          : (uiMemoryBytes ?? this.uiMemoryBytes),
+      vpnMemoryBytes: clearMemory
+          ? null
+          : (vpnMemoryBytes ?? this.vpnMemoryBytes),
     );
   }
 }
@@ -227,11 +239,13 @@ class TelemetryNotifier extends Notifier<TelemetryState> {
     state = state.copyWith(connectionHistory: const []);
   }
 
-  void setMemory({int? core, int? rss}) {
-    if (core == null && rss == null) return;
+  void setMemory({int? core, int? rss, int? ui, int? vpn}) {
+    if (core == null && rss == null && ui == null && vpn == null) return;
     state = state.copyWith(
       coreMemoryBytes: core ?? state.coreMemoryBytes,
       processRssBytes: rss ?? state.processRssBytes,
+      uiMemoryBytes: ui ?? state.uiMemoryBytes,
+      vpnMemoryBytes: vpn ?? state.vpnMemoryBytes,
     );
   }
 
@@ -610,9 +624,6 @@ class AppController extends Notifier<AppState> {
     _prefetchTimer = Timer(const Duration(milliseconds: 1500), () {
       _prefetchMissingRuleSets();
     });
-    _autoUpdateTimer = Timer.periodic(const Duration(hours: 6), (_) {
-      if (state.appInForeground) unawaited(checkAutoUpdateSubscriptions());
-    });
     _startupSubCheckTimer = Timer(
       const Duration(seconds: 3),
       () => checkAutoUpdateSubscriptions(),
@@ -755,12 +766,17 @@ class AppController extends Notifier<AppState> {
         const Duration(seconds: 8),
         (_) => _refreshMemory(),
       );
+      _autoUpdateTimer ??= Timer.periodic(const Duration(hours: 6), (_) {
+        if (state.appInForeground) unawaited(checkAutoUpdateSubscriptions());
+      });
       unawaited(checkAutoUpdateSubscriptions());
     } else {
       _proxyTimer?.cancel();
       _proxyTimer = null;
       _memoryTimer?.cancel();
       _memoryTimer = null;
+      _autoUpdateTimer?.cancel();
+      _autoUpdateTimer = null;
     }
   }
 
@@ -1238,8 +1254,13 @@ class AppController extends Notifier<AppState> {
   Future<void> _refreshMemory() async {
     if (state.engineStatus != EngineStatus.connected) return;
     final core = await _engine.coreMemoryBytes();
-    final rss = await _engine.processRssBytes();
-    _telemetry.setMemory(core: core, rss: rss);
+    final memory = await _engine.processMemoryBreakdown();
+    _telemetry.setMemory(
+      core: core,
+      rss: memory.total,
+      ui: memory.ui,
+      vpn: memory.vpn,
+    );
   }
 
   // ---------------------------------------------------------------------------

@@ -194,6 +194,42 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun readOwnProcessMemory(): Pair<Long, Map<String, Long>> {
+        val am = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        val pkg = packageName
+        val myUid = Process.myUid()
+        // runningAppProcesses can return other apps' processes; only sum this
+        // app's UI and :vpn processes (same UID and package prefix).
+        val own = am.runningAppProcesses.orEmpty()
+            .asSequence()
+            .filter {
+                it.uid == myUid &&
+                    (it.processName == pkg || it.processName.startsWith("$pkg:"))
+            }
+            .distinctBy { it.pid }
+            .toList()
+        val names = mutableListOf<String>()
+        val pids = mutableListOf<Int>()
+        for (process in own) {
+            names.add(process.processName)
+            pids.add(process.pid)
+        }
+        if (pids.isEmpty()) {
+            names.add(pkg)
+            pids.add(Process.myPid())
+        }
+        val infos = am.getProcessMemoryInfo(pids.toIntArray())
+        val byProcess = mutableMapOf<String, Long>()
+        var total = 0L
+        for (i in infos.indices) {
+            val bytes = infos[i].totalPss.toLong() * 1024L
+            total += bytes
+            val name = names.getOrNull(i) ?: continue
+            byProcess[name] = (byProcess[name] ?: 0L) + bytes
+        }
+        return total to byProcess
+    }
+
     private fun handleMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "getPaths" -> {
@@ -277,29 +313,27 @@ class MainActivity : FlutterActivity() {
             "getMemoryInfo" -> {
                 thread(name = "routa-memory-info") {
                     val total = try {
-                        val am = getSystemService(ACTIVITY_SERVICE) as ActivityManager
-                        // runningAppProcesses can return other apps' processes;
-                        // only sum this app's UI and :vpn processes (same UID).
-                        val pkg = packageName
-                        val myUid = Process.myUid()
-                        val ownPids = am.runningAppProcesses.orEmpty()
-                            .asSequence()
-                            .filter {
-                                it.uid == myUid &&
-                                    (it.processName == pkg || it.processName.startsWith("$pkg:"))
-                            }
-                            .map { it.pid }
-                            .distinct()
-                            .toList()
-                            .ifEmpty { listOf(Process.myPid()) }
-                        val infos = am.getProcessMemoryInfo(ownPids.toIntArray())
-                        var sum = 0L
-                        for (info in infos) sum += info.totalPss.toLong() * 1024L
-                        sum
+                        readOwnProcessMemory().first
                     } catch (_: Throwable) {
                         null
                     }
                     runOnUiThread { result.success(total) }
+                }
+            }
+            "getMemoryBreakdown" -> {
+                thread(name = "routa-memory-breakdown") {
+                    val breakdown = try {
+                        val (total, processes) = readOwnProcessMemory()
+                        val pkg = packageName
+                        mapOf(
+                            "total" to total,
+                            "ui" to processes[pkg],
+                            "vpn" to processes["$pkg:vpn"],
+                        )
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    runOnUiThread { result.success(breakdown) }
                 }
             }
             "getStatus" -> {

@@ -37,6 +37,21 @@ List<AndroidAppInfo> sortAppsSelectedFirst(
   return sorted;
 }
 
+class AndroidMemoryInfo {
+  const AndroidMemoryInfo({this.total, this.ui, this.vpn});
+
+  final int? total;
+  final int? ui;
+  final int? vpn;
+
+  factory AndroidMemoryInfo.fromMap(Map<dynamic, dynamic> map) =>
+      AndroidMemoryInfo(
+        total: (map['total'] as num?)?.toInt(),
+        ui: (map['ui'] as num?)?.toInt(),
+        vpn: (map['vpn'] as num?)?.toInt(),
+      );
+}
+
 class AndroidVpnPaths {
   const AndroidVpnPaths({required this.filesDir, required this.cacheDir});
   final String filesDir;
@@ -288,6 +303,19 @@ class AndroidVpnChannel {
       return (ok, output);
     } catch (e) {
       return (false, e.toString());
+    }
+  }
+
+  static Future<AndroidMemoryInfo?> getMemoryBreakdown() async {
+    if (!isSupported) return null;
+    try {
+      final res = await _method.invokeMethod<Map<dynamic, dynamic>>(
+        'getMemoryBreakdown',
+      );
+      if (res == null) return null;
+      return AndroidMemoryInfo.fromMap(res);
+    } catch (_) {
+      return null;
     }
   }
 

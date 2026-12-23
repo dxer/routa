@@ -820,6 +820,18 @@ class EngineService {
     return null;
   }
 
+  /// Returns total, UI and :vpn PSS bytes on Android.
+  Future<({int? total, int? ui, int? vpn})> processMemoryBreakdown() async {
+    if (Platform.isAndroid) {
+      final info = await AndroidVpnChannel.getMemoryBreakdown();
+      if (info != null) {
+        return (total: info.total, ui: info.ui, vpn: info.vpn);
+      }
+    }
+    final total = await processRssBytes();
+    return (total: total, ui: null, vpn: null);
+  }
+
   /// Returns total memory (PSS) across this app's own processes — UI
   /// process plus the separate `:vpn` process — on Android. Falls back to this
   /// process's RSS if the native bridge is unavailable.

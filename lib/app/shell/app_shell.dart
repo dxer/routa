@@ -60,10 +60,17 @@ class _AppShellState extends ConsumerState<AppShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(ref.read(updateControllerProvider.notifier).initialize());
+      _syncUpdateTimer(ref.read(appControllerProvider).appInForeground);
     });
+  }
+
+  void _syncUpdateTimer(bool foreground) {
+    if (!mounted) return;
+    _updateTimer?.cancel();
+    _updateTimer = null;
+    if (!foreground) return;
     _updateTimer = Timer.periodic(const Duration(hours: 6), (_) {
-      if (!mounted) return;
-      if (!ref.read(appControllerProvider).appInForeground) return;
+      if (!mounted || !ref.read(appControllerProvider).appInForeground) return;
       unawaited(ref.read(updateControllerProvider.notifier).maybeAutoCheck());
     });
   }
@@ -108,6 +115,10 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<bool>(
+      appControllerProvider.select((s) => s.appInForeground),
+      (previous, next) => _syncUpdateTimer(next),
+    );
     ref.listen<String?>(
       updateControllerProvider.select((s) => s.promptVersion),
       (previous, next) {

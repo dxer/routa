@@ -35,9 +35,6 @@ const List<BuiltInAppRule> builtInAppRules = <BuiltInAppRule>[
       'com.google.android.apps.tachyon',
       'com.google.android.apps.bard',
       'com.google.android.apps.translate',
-      'com.google.android.gms',
-      'com.google.android.gsf',
-      'com.android.vending',
       // AI tools.
       'com.openai.chatgpt',
       'com.anthropic.claude',
@@ -79,6 +76,16 @@ const List<BuiltInAppRule> builtInAppRules = <BuiltInAppRule>[
       'com.microsoft.office.outlook',
       'org.mozilla.firefox',
       'com.brave.browser',
+    ],
+  ),
+  BuiltInAppRule(
+    id: 'google_services',
+    titleZh: 'Google 服务',
+    titleEn: 'Google services',
+    packages: <String>[
+      'com.google.android.gms',
+      'com.google.android.gsf',
+      'com.android.vending',
     ],
   ),
 ];

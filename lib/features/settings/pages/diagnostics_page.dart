@@ -10,6 +10,7 @@ import '../../../app/theme/routa_theme.dart';
 import '../../../app/widgets/network_check_dialog.dart';
 import '../../../app/widgets/routa_widgets.dart';
 import '../../../core/utils/local_dialog.dart';
+import '../../activity/activity_page.dart';
 import 'settings_common.dart';
 
 class DiagnosticsPage extends ConsumerStatefulWidget {
@@ -35,6 +36,17 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
         builder: (_) => _ValidationResultPage(outcome: outcome),
       ),
     );
+  }
+
+  Future<void> _openActivity() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const ActivityPage()),
+    );
+    if (!mounted) return;
+    final controller = ref.read(appControllerProvider.notifier);
+    if (ref.read(appControllerProvider).logLevel != 'warn') {
+      controller.setLogLevel('warn');
+    }
   }
 
   void _viewConfig() {
@@ -127,12 +139,40 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                     : tr('应用进程内存', 'App process memory'),
                 trailing: _MemoryValue(bytes: telemetry.processRssBytes),
               ),
+              if (Platform.isAndroid) ...[
+                SettingRow(
+                  icon: Icons.smartphone_rounded,
+                  title: tr('UI 进程', 'UI process'),
+                  subtitle: tr('Flutter 界面进程 PSS', 'Flutter UI process PSS'),
+                  trailing: _MemoryValue(bytes: telemetry.uiMemoryBytes),
+                ),
+                SettingRow(
+                  icon: Icons.vpn_lock_rounded,
+                  title: tr(':vpn 进程', ':vpn process'),
+                  subtitle: tr('内核服务进程 PSS', 'Core service process PSS'),
+                  trailing: _MemoryValue(bytes: telemetry.vpnMemoryBytes),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 20),
           SectionHeader(title: tr('诊断工具', 'Diagnostic tools')),
           SettingsGroup(
             children: [
+              SettingRow(
+                icon: Icons.receipt_long_outlined,
+                title: tr('活动与日志', 'Activity & logs'),
+                subtitle: tr(
+                  '查看活跃连接、连接历史与运行日志',
+                  'Active connections, history and live logs',
+                ),
+                onTap: _openActivity,
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: p.textSecondary,
+                ),
+              ),
               SettingRow(
                 icon: Icons.fact_check_outlined,
                 title: tr('校验配置', 'Validate config'),
