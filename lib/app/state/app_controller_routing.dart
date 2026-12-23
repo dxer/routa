@@ -26,6 +26,10 @@ mixin _AppControllerRouting on _AppControllerBase {
   @override
   Future<void> _prefetchMissingRuleSets() async {
     if (!state.settings.useRuleSets) return;
+    // On a cold start without an active proxy, rule-set CDNs are often
+    // unreachable. Wait for a connection and download through the tunnel
+    // instead of burning timeouts on direct requests.
+    if (state.engineStatus != EngineStatus.connected) return;
     final missing = _neededRuleSetIds()
         .where((id) => !_ruleSets.isAvailable(id))
         .toSet();
@@ -34,22 +38,20 @@ mixin _AppControllerRouting on _AppControllerBase {
   }
 
   @override
-  Future<void> _ensureCoreRuleSetsOnConnect() async {
+  Future<void> _ensureRuleSetsOnConnect() async {
     if (_coreRuleSetsCheckedOnConnect) return;
-    if (!state.settings.useRuleSets ||
-        state.settings.proxyMode != ProxyMode.rule) {
-      return;
-    }
-    final needed = _neededRuleSetIds();
-    final missing = const [
-      'geosite-cn',
-      'geoip-cn',
-    ].where((id) => needed.contains(id) && !_ruleSets.isAvailable(id)).toSet();
-    if (missing.isEmpty) {
-      _coreRuleSetsCheckedOnConnect = true;
-      return;
-    }
+    if (!state.settings.useRuleSets) return;
     _coreRuleSetsCheckedOnConnect = true;
+    final allNeeded = _neededRuleSetIds();
+    final needed = state.settings.proxyMode == ProxyMode.rule
+        ? allNeeded
+        : allNeeded.intersection(const {'geosite-cn', 'geoip-cn'});
+    final missing = needed
+        .where((id) => !_ruleSets.isAvailable(id))
+        .toSet();
+    if (missing.isEmpty) return;
+    // Now that the local mixed port is active, retry every missing rule-set
+    // needed by enabled scenes (not only the CN pair) through the proxy.
     await updateRuleSets(only: missing, notify: false);
   }
 

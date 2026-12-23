@@ -32,6 +32,8 @@ class RuleSetEntry {
   List<String> get urls => [
         'https://raw.githubusercontent.com/SagerNet/$repo/rule-set/$fileName',
         'https://cdn.jsdelivr.net/gh/SagerNet/$repo@rule-set/$fileName',
+        'https://fastly.jsdelivr.net/gh/SagerNet/$repo@rule-set/$fileName',
+        'https://gcore.jsdelivr.net/gh/SagerNet/$repo@rule-set/$fileName',
         'https://ghfast.top/https://raw.githubusercontent.com/SagerNet/$repo/rule-set/$fileName',
       ];
 }

@@ -568,7 +568,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   Future<void> checkAutoUpdateSubscriptions();
   Future<Map<String, dynamic>?> detectExitIp({bool silent = false});
   Future<void> updateRuleSets({Set<String>? only, bool notify = true});
-  Future<void> _ensureCoreRuleSetsOnConnect();
+  Future<void> _ensureRuleSetsOnConnect();
   AppSettings _sanitizeSelectedNode(
     AppSettings settings,
     List<Subscription> subs, [
@@ -760,7 +760,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     if (info.status == EngineStatus.connected) {
       _refreshProxies();
       unawaited(_syncSessionTraffic());
-      unawaited(_ensureCoreRuleSetsOnConnect());
+      unawaited(_ensureRuleSetsOnConnect());
       if (state.exitIp == null) _scheduleExitIpRefresh();
     } else if (info.status == EngineStatus.disconnected ||
         info.status == EngineStatus.error) {
