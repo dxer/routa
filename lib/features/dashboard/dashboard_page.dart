@@ -523,23 +523,24 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
     final midSize = outerSize * 0.84;
     final innerSize = outerSize * 0.70;
 
-    // Connected uses the semantic success green around a neutral metallic
-    // disc; busy uses warning; idle stays quiet with a theme-accent glyph.
+    // Single accent for every interactive state (Google Material 3 style):
+    // the dial matches the nav indicator and segmented controls. Connected
+    // gets a brighter ring + halo; busy uses the same hue; idle stays quiet.
     final haloColor = active
-        ? p.success.withValues(alpha: p.isDark ? 0.08 : 0.05)
-        : (busy ? p.warning.withValues(alpha: 0.06) : Colors.transparent);
+        ? p.accent.withValues(alpha: p.isDark ? 0.10 : 0.07)
+        : (busy ? p.accent.withValues(alpha: 0.05) : Colors.transparent);
     final ringBorder = active
-        ? p.success.withValues(alpha: p.isDark ? 0.85 : 0.72)
+        ? p.accent.withValues(alpha: p.isDark ? 0.90 : 0.80)
         : (busy
-              ? p.warning.withValues(alpha: 0.55)
+              ? p.accent.withValues(alpha: 0.55)
               : p.borderStrong.withValues(alpha: p.isDark ? 0.9 : 0.8));
-    final iconColor = disconnecting
-        ? p.muted
-        : (connecting ? p.warning : (active ? p.success : p.accent));
+    final iconColor = disconnecting ? p.muted : p.accent;
 
     final semanticsLabel = active
         ? context.l10n.disconnect_58cb3b
-        : (connecting ? context.l10n.cancel_connection_87feaa : context.l10n.connect_5752f8);
+        : (connecting
+              ? context.l10n.cancel_connection_87feaa
+              : context.l10n.connect_5752f8);
 
     return Semantics(
       button: true,
@@ -582,8 +583,8 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
                     boxShadow: active
                         ? [
                             BoxShadow(
-                              color: p.success.withValues(
-                                alpha: p.isDark ? 0.28 : 0.16,
+                              color: p.accent.withValues(
+                                alpha: p.isDark ? 0.30 : 0.18,
                               ),
                               blurRadius: outerSize * 0.16,
                             ),
@@ -597,7 +598,7 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
                     height: outerSize - 10,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.2,
-                      color: p.warning,
+                      color: p.accent,
                       backgroundColor: Colors.transparent,
                     ),
                   ),
@@ -613,12 +614,12 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: p.isDark
-                          ? const [Color(0xFF242628), Color(0xFF141516)]
-                          : const [Color(0xFFF7F9FC), Color(0xFFDCE1E9)],
+                          ? [p.surfaceAlt, p.surface]
+                          : [p.surface, p.surfaceAlt],
                     ),
                     border: Border.all(
                       color: p.isDark
-                          ? Colors.white.withValues(alpha: 0.05)
+                          ? p.border.withValues(alpha: 0.9)
                           : p.border,
                       width: 1,
                     ),
@@ -646,14 +647,14 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: p.isDark
-                          ? const [Color(0xFF313437), Color(0xFF1B1D1F)]
-                          : const [Colors.white, Color(0xFFE7EBF1)],
+                          ? [p.surfaceRaised, p.surfaceAlt]
+                          : [p.surface, p.surfaceAlt],
                     ),
                     border: Border.all(
                       color: active
-                          ? p.success.withValues(alpha: p.isDark ? 0.38 : 0.26)
+                          ? p.accent.withValues(alpha: p.isDark ? 0.45 : 0.30)
                           : (p.isDark
-                                ? Colors.white.withValues(alpha: 0.08)
+                                ? p.borderStrong.withValues(alpha: 0.6)
                                 : p.border),
                       width: 1,
                     ),
@@ -741,8 +742,9 @@ class _HeroPowerZone extends ConsumerWidget {
       EngineStatus.disconnected => context.l10n.disconnected_2bdc29,
     };
     final statusColor = switch (status) {
-      EngineStatus.connected => p.success,
-      EngineStatus.connecting || EngineStatus.disconnecting => p.warning,
+      EngineStatus.connected => p.accent,
+      EngineStatus.connecting => p.accent,
+      EngineStatus.disconnecting => p.textSecondary,
       EngineStatus.error => p.danger,
       EngineStatus.disconnected => p.muted,
     };
@@ -1311,7 +1313,9 @@ class _OptimizeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final label = busy ? context.l10n.optimizing_e60459 : context.l10n.optimize_ac1c36;
+    final label = busy
+        ? context.l10n.optimizing_e60459
+        : context.l10n.optimize_ac1c36;
     return Tooltip(
       message: context.l10n.test_and_optimize_the_line_9d9014,
       child: Semantics(
@@ -1579,9 +1583,6 @@ class _TrafficPanel extends ConsumerWidget {
         : ref.read(telemetryProvider);
     final down = telemetry.traffic.isEmpty ? 0 : telemetry.traffic.last.down;
     final up = telemetry.traffic.isEmpty ? 0 : telemetry.traffic.last.up;
-    // Neutral cool silver keeps dark mode cohesive across all accent colors.
-    final upColor = p.isDark ? const Color(0xFFB0B3B8) : p.textSecondary;
-
     return RoutaCard(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       border: p.isDark
@@ -1615,7 +1616,7 @@ class _TrafficPanel extends ConsumerWidget {
                           for (final point in telemetry.traffic)
                             (point.down + point.up).toDouble(),
                         ],
-                        color: p.success,
+                        color: p.accent,
                       ),
                     ),
                   ),
@@ -1645,7 +1646,7 @@ class _TrafficPanel extends ConsumerWidget {
                   icon: Icons.arrow_upward_rounded,
                   label: context.l10n.upload_983a55,
                   value: '${formatBytes(up)}/s',
-                  color: upColor,
+                  color: p.accent,
                 ),
               ),
             ],

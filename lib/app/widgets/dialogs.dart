@@ -165,7 +165,7 @@ TargetVisual targetVisual(
   final p = context.palette;
   switch (target.kind) {
     case TargetKind.direct:
-      return TargetVisual(Icons.link_off_rounded, p.success);
+      return TargetVisual(Icons.link_off_rounded, p.textSecondary);
     case TargetKind.proxy:
       return TargetVisual(Icons.shield_outlined, p.accent);
     case TargetKind.auto:
@@ -173,11 +173,11 @@ TargetVisual targetVisual(
     case TargetKind.reject:
       return TargetVisual(Icons.block_rounded, p.danger);
     case TargetKind.region:
-      return TargetVisual(Icons.public_rounded, const Color(0xFF3B82F6));
+      return TargetVisual(Icons.public_rounded, p.accent);
     case TargetKind.group:
       return TargetVisual(Icons.workspaces_rounded, p.accent);
     case TargetKind.node:
-      return TargetVisual(Icons.dns_rounded, p.warning);
+      return TargetVisual(Icons.dns_rounded, p.accent);
   }
 }
 

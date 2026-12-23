@@ -58,13 +58,10 @@ Color sceneTintFor(BuildContext context, SceneCard scene) {
   final p = context.palette;
   switch (scene.id) {
     case 'ai':
-      return p.accent;
     case 'dev':
-      return const Color(0xFF4285F4);
     case 'streaming':
-      return const Color(0xFFEA8600);
     case 'cn-lan':
-      return p.success;
+      return p.accent;
     case 'ads':
       return p.warning;
   }

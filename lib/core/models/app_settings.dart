@@ -76,7 +76,7 @@ const List<String> defaultDelayTestUrls = <String>[
 class AppSettings {
   const AppSettings({
     this.themeMode = 'system',
-    this.accent = 'obsidian',
+    this.accent = 'cobalt',
     this.dynamicColor = true,
     this.language = 'zh',
     this.showActivityLogEntry = true,
@@ -370,7 +370,7 @@ class AppSettings {
     }
     return AppSettings(
       themeMode: json['themeMode'] as String? ?? 'system',
-      accent: json['accent'] as String? ?? 'obsidian',
+      accent: _migrateAccent(json['accent'] as String?),
       dynamicColor: json['dynamicColor'] as bool? ?? true,
       language: json['language'] as String? ?? 'zh',
       showActivityLogEntry: json['showActivityLogEntry'] as bool? ?? true,
@@ -436,4 +436,11 @@ class AppSettings {
       lastSyncEpochMs: (json['lastSyncEpochMs'] as num?)?.toInt() ?? 0,
     );
   }
+}
+
+/// Normalizes legacy/removed accent keys. `obsidian` was the old default and
+/// rendered as an accidental blue-gray, so it migrates to Google Blue.
+String _migrateAccent(String? raw) {
+  if (raw == null || raw.isEmpty || raw == 'obsidian') return 'cobalt';
+  return raw;
 }

@@ -2729,7 +2729,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accent_emerald => 'Emerald';
 
   @override
-  String get accent_cobalt => 'Cobalt';
+  String get accent_cobalt => 'Google Blue';
 
   @override
   String get accent_amber => 'Amber';

@@ -2617,7 +2617,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accent_emerald => '翡翠';
 
   @override
-  String get accent_cobalt => '钴蓝';
+  String get accent_cobalt => 'Google 蓝';
 
   @override
   String get accent_amber => '琥珀';

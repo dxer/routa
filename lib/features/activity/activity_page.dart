@@ -534,7 +534,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         Expanded(
           child: RoutaCard(
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-            color: p.isDark ? const Color(0xFF0B0E12) : p.surfaceAlt,
+            color: p.isDark ? p.bg : p.surfaceAlt,
             child: logs.isEmpty
                 ? Center(
                     child: EmptyState(

@@ -113,7 +113,7 @@ void main() {
     await ctrl.selectTarget(SingboxConfigCompiler.autoTag);
     state = container.read(appControllerProvider);
     expect(state.settings.selectedNodeTag, SingboxConfigCompiler.autoTag);
-    expect(state.settings.accent, 'obsidian');
+    expect(state.settings.accent, 'cobalt');
     expect(container.read(appControllerProvider).activeNodeTag, isNotNull);
 
     final compiled = SingboxConfigCompiler.compile(
@@ -131,9 +131,11 @@ void main() {
     await engine.dispose();
   });
 
-  test('default accent is obsidian and can still be changed', () {
+  test('default accent is Google Blue and can still be changed', () {
     const settings = AppSettings();
-    expect(settings.accent, 'obsidian');
+    expect(settings.accent, 'cobalt');
     expect(settings.copyWith(accent: 'emerald').accent, 'emerald');
+    // Legacy 'obsidian' settings migrate to the Google Blue accent.
+    expect(AppSettings.fromJson({'accent': 'obsidian'}).accent, 'cobalt');
   });
 }

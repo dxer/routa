@@ -467,7 +467,7 @@ class _BottomBar extends StatelessWidget {
     final p = context.palette;
     final isZh = context.isZh;
     return ColoredBox(
-      color: p.isDark ? const Color(0xFF121212) : const Color(0xFFEDF0F5),
+      color: p.surface,
       child: SafeArea(
         top: false,
         child: NavigationBar(

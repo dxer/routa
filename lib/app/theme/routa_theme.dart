@@ -49,15 +49,18 @@ class RoutaPalette extends ThemeExtension<RoutaPalette> {
 
   bool get isDark => brightness == Brightness.dark;
 
-  static const obsidian = Color(0xFF1B1F24);
-  static const emerald = Color(0xFF0E9F6E);
-  static const cobalt = Color(0xFF3367D6);
-  static const amber = Color(0xFFD97706);
+  /// Google Blue is the default brand accent, matching Google's Material 3
+  /// apps (light `#0B57D0`, dark `#A8C7FA`).
+  static const googleBlue = Color(0xFF0B57D0);
+  static const cobalt = googleBlue;
+  static const emerald = Color(0xFF146C2E);
+  static const amber = Color(0xFF8F5000);
+  // Legacy neutral accent, kept for source compatibility with older settings.
+  static const obsidian = Color(0xFF5F6368);
 
   static const accentOptions = <AccentChoice>[
-    AccentChoice('obsidian', '曜石', 'Obsidian', obsidian),
+    AccentChoice('cobalt', 'Google 蓝', 'Google Blue', googleBlue),
     AccentChoice('emerald', '翡翠', 'Emerald', emerald),
-    AccentChoice('cobalt', '钴蓝', 'Cobalt', cobalt),
     AccentChoice('amber', '琥珀', 'Amber', amber),
   ];
 
@@ -65,7 +68,8 @@ class RoutaPalette extends ThemeExtension<RoutaPalette> {
     for (final o in accentOptions) {
       if (o.key == key) return o.color;
     }
-    return obsidian;
+    // 'obsidian' was the old default; migrate it to Google Blue.
+    return googleBlue;
   }
 
   static Color _tint(Color base, Color accent, double amount) =>
@@ -76,64 +80,69 @@ class RoutaPalette extends ThemeExtension<RoutaPalette> {
       ? Colors.white
       : const Color(0xFF101418);
 
+  /// Light palette follows Google's Material 3 tokens: white surfaces on a
+  /// cool-gray canvas, `#1F1F1F` text, and the brand accent only on controls.
   static RoutaPalette light(Color accent) {
-    final tunedAccent = Color.lerp(accent, Colors.black, 0.04)!;
+    final tunedAccent = accent;
     final surface = _tint(const Color(0xFFFFFFFF), accent, 0.012);
-    final surfaceAlt = _tint(const Color(0xFFEDF0F6), accent, 0.05);
+    final surfaceAlt = _tint(const Color(0xFFF0F4F9), accent, 0.05);
     final accentSoft = Color.alphaBlend(
-      tunedAccent.withValues(alpha: 0.13),
+      tunedAccent.withValues(alpha: 0.12),
       surface,
     );
     return RoutaPalette(
       brightness: Brightness.light,
-      bg: _tint(const Color(0xFFF4F6FA), accent, 0.035),
+      bg: _tint(const Color(0xFFF0F4F9), accent, 0.035),
       surface: surface,
       surfaceAlt: surfaceAlt,
       surfaceRaised: surface,
-      border: _tint(const Color(0xFFE2E6EF), accent, 0.08),
-      borderStrong: _tint(const Color(0xFFC8CEDB), accent, 0.12),
-      text: _tint(const Color(0xFF1A1C20), accent, 0.02),
-      textSecondary: _tint(const Color(0xFF5A606B), accent, 0.03),
-      muted: _tint(const Color(0xFF7A808C), accent, 0.03),
+      border: _tint(const Color(0xFFDDE3EA), accent, 0.08),
+      borderStrong: _tint(const Color(0xFFC4C7C5), accent, 0.10),
+      text: _tint(const Color(0xFF1F1F1F), accent, 0.015),
+      textSecondary: _tint(const Color(0xFF444746), accent, 0.025),
+      muted: _tint(const Color(0xFF747775), accent, 0.025),
       accent: tunedAccent,
       accentSoft: accentSoft,
       accentContrast: _onAccent(tunedAccent),
-      success: const Color(0xFF1E8E5A),
-      warning: const Color(0xFFC77700),
+      success: const Color(0xFF1E8E3E),
+      warning: const Color(0xFFE37400),
       danger: const Color(0xFFD93025),
-      shadow: const Color(0x141A1C20),
-      track: _tint(const Color(0xFFE4E8F0), accent, 0.06),
+      shadow: const Color(0x1420242A),
+      track: _tint(const Color(0xFFE1E5EA), accent, 0.06),
     );
   }
 
+  /// Dark palette follows Google's neutral dark theme: `#131314` canvas,
+  /// `#1E1F20` cards, `#282A2C` inputs, `#E3E3E3` text and a tone-80 accent
+  /// (Google Blue becomes `#A8C7FA`). Accent stays on controls only.
   static RoutaPalette dark(Color accent) {
-    final brightAccent = Color.lerp(accent, Colors.white, 0.38)!;
-    // Match Google's neutral dark theme: near-black background, neutral dark
-    // gray cards and white primary text. Accent stays on controls only.
-    const surface = Color(0xFF1A1A1A);
+    final brightAccent = accent == cobalt
+        ? const Color(0xFFA8C7FA)
+        : HSLColor.fromColor(accent).withLightness(0.78).toColor();
+    const surface = Color(0xFF1E1F20);
     final accentSoft = Color.alphaBlend(
       brightAccent.withValues(alpha: 0.18),
       surface,
     );
     return RoutaPalette(
       brightness: Brightness.dark,
-      bg: const Color(0xFF0A0A0A),
+      bg: const Color(0xFF131314),
       surface: surface,
-      surfaceAlt: const Color(0xFF242424),
-      surfaceRaised: const Color(0xFF2C2C2C),
-      border: const Color(0xFF2A2A2A),
-      borderStrong: const Color(0xFF3D3D3D),
-      text: Colors.white,
-      textSecondary: const Color(0xFFA8A8A8),
-      muted: const Color(0xFF868686),
+      surfaceAlt: const Color(0xFF282A2C),
+      surfaceRaised: const Color(0xFF333537),
+      border: const Color(0xFF3C4043),
+      borderStrong: const Color(0xFF5F6368),
+      text: const Color(0xFFE3E3E3),
+      textSecondary: const Color(0xFFC4C7C5),
+      muted: const Color(0xFF9AA0A6),
       accent: brightAccent,
       accentSoft: accentSoft,
       accentContrast: _onAccent(brightAccent),
-      success: const Color(0xFF7ADBA4),
-      warning: const Color(0xFFF7B955),
-      danger: const Color(0xFFFF8A80),
+      success: const Color(0xFF81C995),
+      warning: const Color(0xFFFDD663),
+      danger: const Color(0xFFF28B82),
       shadow: const Color(0x66000000),
-      track: const Color(0xFF2C2C2C),
+      track: const Color(0xFF3C4043),
     );
   }
 
@@ -429,9 +438,7 @@ class RoutaTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: p.isDark
-            ? const Color(0xFF121212)
-            : const Color(0xFFEDF0F5),
+        backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         height: 76,

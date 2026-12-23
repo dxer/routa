@@ -4807,7 +4807,7 @@ abstract class AppLocalizations {
   /// No description provided for @accent_cobalt.
   ///
   /// In zh, this message translates to:
-  /// **'钴蓝'**
+  /// **'Google 蓝'**
   String get accent_cobalt;
 
   /// No description provided for @accent_amber.

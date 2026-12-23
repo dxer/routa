@@ -43,16 +43,18 @@ void main() {
       expect(obsidian.bg, isNot(cobalt.bg));
       expect(obsidian.surfaceAlt, isNot(cobalt.surfaceAlt));
       expect(obsidian.border, isNot(cobalt.border));
-      final darkA = RoutaPalette.dark(RoutaPalette.obsidian);
+      final darkA = RoutaPalette.dark(RoutaPalette.cobalt);
       final darkB = RoutaPalette.dark(RoutaPalette.emerald);
       expect(darkA.bg, darkB.bg);
       expect(darkA.surface, darkB.surface);
       expect(darkA.surfaceAlt, darkB.surfaceAlt);
-      expect(darkA.bg, const Color(0xFF0A0A0A));
-      expect(darkA.surface, const Color(0xFF1A1A1A));
-      expect(darkA.text, const Color(0xFFFFFFFF));
-      expect(darkB.text, const Color(0xFFFFFFFF));
+      expect(darkA.bg, const Color(0xFF131314));
+      expect(darkA.surface, const Color(0xFF1E1F20));
+      expect(darkA.text, const Color(0xFFE3E3E3));
+      expect(darkB.text, const Color(0xFFE3E3E3));
       expect(darkA.textSecondary, isNot(darkA.text));
+      // Google Blue in dark mode lands on Google's tone-80 #A8C7FA.
+      expect(darkA.accent, const Color(0xFFA8C7FA));
     });
 
     test('dynamicColor defaults on and persists through JSON', () {
