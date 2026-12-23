@@ -66,66 +66,70 @@ class RoutaPalette extends ThemeExtension<RoutaPalette> {
     return obsidian;
   }
 
+  static Color _tint(Color base, Color accent, double amount) =>
+      Color.alphaBlend(accent.withValues(alpha: amount), base);
+
+  static Color _onAccent(Color accent) =>
+      ThemeData.estimateBrightnessForColor(accent) == Brightness.dark
+      ? Colors.white
+      : const Color(0xFF101418);
+
   static RoutaPalette light(Color accent) {
-    final isObsidian = accent == obsidian;
-    final tunedAccent = isObsidian
-        ? const Color(0xFF1F2937)
-        : Color.lerp(accent, Colors.black, 0.08)!;
+    final tunedAccent = Color.lerp(accent, Colors.black, 0.04)!;
+    final surface = _tint(const Color(0xFFFFFFFF), accent, 0.012);
+    final surfaceAlt = _tint(const Color(0xFFEDF0F6), accent, 0.05);
+    final accentSoft = Color.alphaBlend(
+      tunedAccent.withValues(alpha: 0.13),
+      surface,
+    );
     return RoutaPalette(
       brightness: Brightness.light,
-      bg: const Color(0xFFF3F5F9),
-      surface: const Color(0xFFFFFFFF),
-      surfaceAlt: const Color(0xFFEDF0F6),
-      surfaceRaised: const Color(0xFFFFFFFF),
-      border: const Color(0xFFE2E6EF),
-      borderStrong: const Color(0xFFC8CEDB),
-      text: const Color(0xFF1A1C20),
-      textSecondary: const Color(0xFF5A606B),
-      muted: const Color(0xFF7A808C),
+      bg: _tint(const Color(0xFFF4F6FA), accent, 0.035),
+      surface: surface,
+      surfaceAlt: surfaceAlt,
+      surfaceRaised: surface,
+      border: _tint(const Color(0xFFE2E6EF), accent, 0.08),
+      borderStrong: _tint(const Color(0xFFC8CEDB), accent, 0.12),
+      text: _tint(const Color(0xFF1A1C20), accent, 0.02),
+      textSecondary: _tint(const Color(0xFF5A606B), accent, 0.03),
+      muted: _tint(const Color(0xFF7A808C), accent, 0.03),
       accent: tunedAccent,
-      accentSoft: Color.alphaBlend(
-        tunedAccent.withValues(alpha: isObsidian ? 0.09 : 0.13),
-        Colors.white,
-      ),
-      accentContrast: Colors.white,
+      accentSoft: accentSoft,
+      accentContrast: _onAccent(tunedAccent),
       success: const Color(0xFF1E8E5A),
       warning: const Color(0xFFC77700),
       danger: const Color(0xFFD93025),
       shadow: const Color(0x141A1C20),
-      track: const Color(0xFFE4E8F0),
+      track: _tint(const Color(0xFFE4E8F0), accent, 0.06),
     );
   }
 
   static RoutaPalette dark(Color accent) {
-    final isObsidian = accent == obsidian;
-    final brightAccent = isObsidian
-        ? const Color(0xFFDCE3EE)
-        : Color.lerp(accent, Colors.white, 0.38)!;
-    const surface = Color(0xFF191C21);
+    final brightAccent = Color.lerp(accent, Colors.white, 0.38)!;
+    final surface = _tint(const Color(0xFF191C21), accent, 0.06);
+    final accentSoft = Color.alphaBlend(
+      brightAccent.withValues(alpha: 0.18),
+      surface,
+    );
     return RoutaPalette(
       brightness: Brightness.dark,
-      bg: const Color(0xFF0E1014),
+      bg: _tint(const Color(0xFF0E1014), accent, 0.05),
       surface: surface,
-      surfaceAlt: const Color(0xFF23272E),
-      surfaceRaised: const Color(0xFF2B3038),
-      border: const Color(0xFF262A32),
-      borderStrong: const Color(0xFF3A404B),
-      text: const Color(0xFFE4E7EE),
-      textSecondary: const Color(0xFFB4BAC6),
-      muted: const Color(0xFF8D94A1),
+      surfaceAlt: _tint(const Color(0xFF23272E), accent, 0.09),
+      surfaceRaised: _tint(const Color(0xFF2B3038), accent, 0.11),
+      border: _tint(const Color(0xFF262A32), accent, 0.12),
+      borderStrong: _tint(const Color(0xFF3A404B), accent, 0.16),
+      text: _tint(const Color(0xFFE4E7EE), accent, 0.03),
+      textSecondary: _tint(const Color(0xFFB4BAC6), accent, 0.04),
+      muted: _tint(const Color(0xFF8D94A1), accent, 0.04),
       accent: brightAccent,
-      accentSoft: Color.alphaBlend(
-        brightAccent.withValues(alpha: isObsidian ? 0.14 : 0.18),
-        surface,
-      ),
-      accentContrast: isObsidian
-          ? const Color(0xFF101418)
-          : const Color(0xFF101418),
+      accentSoft: accentSoft,
+      accentContrast: _onAccent(brightAccent),
       success: const Color(0xFF7ADBA4),
       warning: const Color(0xFFF7B955),
       danger: const Color(0xFFFF8A80),
       shadow: const Color(0x66000000),
-      track: const Color(0xFF2E333C),
+      track: _tint(const Color(0xFF2E333C), accent, 0.10),
     );
   }
 
@@ -303,6 +307,15 @@ class RoutaTheme {
       scaffoldBackgroundColor: p.bg,
       canvasColor: p.bg,
       splashFactory: InkSparkle.splashFactory,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+        },
+      ),
       visualDensity: VisualDensity.standard,
       extensions: [p],
       textTheme: baseText.copyWith(

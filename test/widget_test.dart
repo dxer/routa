@@ -166,6 +166,37 @@ void main() {
     await tester.runAsync(() => ctx.engine.dispose());
   });
 
+  testWidgets('Wide screens use a two-pane settings layout with privacy page', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ctx = await _bootstrap(tester, 'routa_settings_wide_test_');
+    await tester.tap(find.text('设置').last);
+    await tester.pumpAndSettle();
+    expect(find.text('连接与网络'), findsAtLeastNWidgets(1));
+    expect(find.text('DNS'), findsAtLeastNWidgets(1));
+
+    await tester.tap(find.text('高级').first);
+    await tester.pumpAndSettle();
+    expect(find.text('分流与规则'), findsAtLeastNWidgets(1));
+    expect(find.text('诊断与内核'), findsAtLeastNWidgets(1));
+
+    await tester.tap(find.text('数据与更新').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('更新与关于').first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('隐私说明'));
+    await tester.pump();
+    await tester.tap(find.text('隐私说明'));
+    await tester.pumpAndSettle();
+    expect(find.text('无账号 · 无遥测 · 无广告'), findsAtLeastNWidgets(1));
+    expect(find.byIcon(Icons.arrow_back_rounded), findsAtLeastNWidgets(1));
+
+    await tester.runAsync(() => ctx.engine.dispose());
+  });
+
   testWidgets('Add subscription opens as a full editor page on a narrow phone', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1.0;

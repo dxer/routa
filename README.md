@@ -16,8 +16,8 @@ Routa（*Route + Aura*）把“线路管理”和“分流策略”彻底拆开�
 - **分流透视与实时监控**：输入域名或 IP 查询命中的规则、场景与出口；首页展示实时活动卡片，点击进入「活动与日志」二级页，提供活跃连接、最近连接历史、一键分流和环形日志缓冲；支持域名正则匹配与端口范围，提供轻量网络自检、DNS 预设测速自动选择与脱敏诊断日志导出
 - **节点与策略组**：Selector / URLTest / Fallback 策略组（URLTest 自动优选、Fallback 自动故障转移）、自定义节点组、并发延迟测速、一键换更稳线路；通知栏可一键循环切换规则 / 全局 / 直连模式
 - **系统集成**：Android 端支持原生 `VpnService`（独立 `:vpn` 进程）、分应用代理、TUN 高级设置（MTU / strict_route）、快捷设置磁贴、中英双语前台通知（节点 / 模式 / 实时速率，亮屏 2s 刷新、息屏自动停刷）；Windows 端支持系统代理（带崩溃恢复）、系统托盘和开机自启
-- **Google 式设置与二级页面**：设置页只保留入口与当前状态摘要；分应用代理（真实应用图标、搜索与系统应用筛选）、DNS、高级连接、Tailscale、通知、外观与语言、自动化、更新与关于、备份与同步、分流与规则（高级）、诊断与内核均为二级页面；订阅/节点/场景/规则等编辑器与网络自检、配置预览、校验结果均改为整页，仅保留确认框与快速选节点弹层
-- **体验细节**：简体中文 / English、深浅主题、Android 12+ 跟随壁纸动态取色与品牌强调色回退；配置备份与恢复、本地自动快照（保留 N 份）、WebDAV 同步（时间戳/手动冲突策略）与局域网二维码互传（备份自动剔除 Tailscale Auth Key 与 WebDAV 密码）
+- **Google 式设置与二级页面**：设置页只保留入口与当前状态摘要，宽屏自动切换左分类 + 右内容双栏；分应用代理（真实应用图标、搜索与系统应用筛选）、DNS、高级连接、Tailscale、通知、外观与语言、自动化、更新与关于（含隐私说明）、备份与同步、分流与规则（高级）、诊断与内核均为二级页面；订阅/节点/场景/规则等编辑器、网络自检、配置预览、校验结果、局域网互传与连接操作均改为整页，仅保留确认框与快速选节点弹层
+- **体验细节**：简体中文 / English、深浅主题、Android 12+ 跟随壁纸动态取色（中性色随主色融合，品牌强调色回退）、预测返回与页面过渡动效；配置备份与恢复、本地自动快照（保留 N 份）、WebDAV 同步（时间戳/手动冲突策略）与局域网二维码互传（备份自动剔除 Tailscale Auth Key 与 WebDAV 密码）
 
 > 产品功能清单见 [`FEATURES.md`](FEATURES.md)，UI/UE 重设计说明见 [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md)，对标 Karing 的差距分析与迭代计划见 [`ROADMAP.md`](ROADMAP.md)。`FEATURES.md` 与 `REDESIGN_PLAN.md` 中的勾选状态尚未与代码进度同步，以实际代码、测试与 `ROADMAP.md` 为准。
 
@@ -98,7 +98,7 @@ flutter build apk --release --dart-define=ROUTA_UPDATE_URL=https://api.github.co
 
 #### Android 发布签名（可选）
 
-`android/app/build.gradle.kts` 会在缺少签名配置时回退到 debug 签名。正式发布时把 keystore 放到 `android/app/`，并创建 `android/key.properties`：
+`android/app/build.gradle.kts` 会在缺少签名配置时回退到 debug 签名。正式发布时把 keystore 放到 `android/app/`，并创建 `android/key.properties`（GitHub Actions 会自动从 secrets 生成，详见 [`RELEASE.md`](RELEASE.md)）：
 
 ```properties
 storePassword=<store password>
@@ -162,7 +162,7 @@ test/                     # 单元与 Widget 测试（解析器、编译器、�
 - `flutter analyze` 与 `flutter test` 应保持零问题、全部通过；修改解析器、编译器、路由逻辑时请补充对应测试。
 - GitHub Actions 配置见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)，包含三个 job：
   1. **Analyze & Test**（ubuntu-latest）
-  2. **Build Android APK**（ubuntu-latest + JDK 17；无签名密钥时使用 debug 签名，仅作编译验证，并上传 APK artifact）
+  2. **Build Android APK**（ubuntu-latest + JDK 17；配置 `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` secrets 后产出正式签名包，否则回退 debug 签名仅作编译验证；artifact 命名为 `routa-<version>-arm64.apk`，流程见 [`RELEASE.md`](RELEASE.md)）
   3. **Build Windows**（windows-latest；验证 Flutter 侧编译并上传 Release 目录 artifact，不含未入库的内核二进制）
 
 ## 真机验证
@@ -171,5 +171,6 @@ test/                     # 单元与 Widget 测试（解析器、编译器、�
 
 ## 第三方与许可
 
+- Routa 应用代码遵循 **GPL-3.0**；完整许可证见根目录 [`LICENSE`](LICENSE)。
 - 内核运行时来自 `hiddify-sing-box`（`libbox`），遵循 GPLv3 及附加命名限制，详见 [`windows/core/CORE-LICENSE.txt`](windows/core/CORE-LICENSE.txt)。
-- 本仓库目前尚未添加根目录 `LICENSE` 文件；对外分发前请按内核许可证要求补齐。
+- 隐私说明见 [`PRIVACY.md`](PRIVACY.md)（应用内「更新与关于 → 隐私说明」也可查看）；发布流程见 [`RELEASE.md`](RELEASE.md)。

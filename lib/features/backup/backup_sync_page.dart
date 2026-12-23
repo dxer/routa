@@ -171,37 +171,27 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
   }
 
   Future<void> _editWebDavUrl(AppSettings settings) async {
-    final value = await showTextPromptDialog(
-      context,
+    final value = await showSettingsTextPage(
+      context: context,
       title: tr('WebDAV 地址', 'WebDAV URL'),
       label: tr('远端备份文件的完整地址', 'Full URL of the remote backup file'),
       initial: settings.webDavUrl,
       hint: 'https://dav.example.com/remote.php/dav/files/me/routa/routa-backup.json',
-      confirmLabel: tr('保存', 'Save'),
+      keyboardType: TextInputType.url,
+      validate: (v) => validateHttpUrl(v, allowEmpty: true),
     );
-    if (value == null) return;
-    final trimmed = value.trim();
-    if (trimmed.isNotEmpty) {
-      final uri = Uri.tryParse(trimmed);
-      if (uri == null ||
-          !(uri.scheme == 'http' || uri.scheme == 'https') ||
-          uri.host.isEmpty) {
-        _toast(tr('请输入有效的 http(s) 地址', 'Enter a valid http(s) URL'));
-        return;
-      }
-    }
-    _update(settings.copyWith(webDavUrl: trimmed));
+    if (value == null || !mounted) return;
+    _update(settings.copyWith(webDavUrl: value.trim()));
   }
 
   Future<void> _editWebDavUsername(AppSettings settings) async {
-    final value = await showTextPromptDialog(
-      context,
+    final value = await showSettingsTextPage(
+      context: context,
       title: tr('WebDAV 用户名', 'WebDAV username'),
       label: tr('用户名（可留空）', 'Username (optional)'),
       initial: settings.webDavUsername,
-      confirmLabel: tr('保存', 'Save'),
     );
-    if (value == null) return;
+    if (value == null || !mounted) return;
     _update(settings.copyWith(webDavUsername: value.trim()));
   }
 
@@ -531,12 +521,10 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       }
       setState(() => _busy = null);
       final active = session;
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        constraints: const BoxConstraints(maxWidth: 560),
-        builder: (_) => _LanShareSheet(session: active),
+      await showEditorPage<void>(
+        context,
+        (_) => _LanShareSheet(session: active),
+        maxWidth: 620,
       );
     } catch (e) {
       if (mounted) _toast(localizeBackupError(e, isZh));
@@ -549,12 +537,10 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
   Future<void> _importViaLan() async {
     if (_busy != null) return;
     final isZh = context.isZh;
-    final url = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: 560),
-      builder: (_) => const _LanImportSheet(),
+    final url = await showEditorPage<String>(
+      context,
+      (_) => const _LanImportSheet(),
+      maxWidth: 620,
     );
     if (url == null || url.trim().isEmpty || !mounted) return;
     setState(() => _busy = 'lan-import');
@@ -614,88 +600,83 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(title: tr('WebDAV 同步', 'WebDAV sync')),
+        SettingsGroup(
+          children: [
+            SettingRow(
+              icon: Icons.cloud_outlined,
+              title: tr('远端文件地址', 'Remote file URL'),
+              subtitle: settings.webDavUrl.trim().isEmpty
+                  ? tr('未配置', 'Not configured')
+                  : settings.webDavUrl.trim(),
+              monoSubtitle: true,
+              onTap: () => _editWebDavUrl(settings),
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: p.textSecondary,
+              ),
+            ),
+            SettingRow(
+              icon: Icons.person_outline_rounded,
+              title: tr('用户名', 'Username'),
+              subtitle: settings.webDavUsername.trim().isEmpty
+                  ? tr('未设置', 'Not set')
+                  : settings.webDavUsername.trim(),
+              onTap: () => _editWebDavUsername(settings),
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: p.textSecondary,
+              ),
+            ),
+            SettingRow(
+              icon: Icons.lock_outline_rounded,
+              title: tr('密码', 'Password'),
+              subtitle: settings.webDavPassword.isEmpty
+                  ? tr('未设置', 'Not set')
+                  : '••••••••',
+              onTap: () => _editWebDavPassword(settings),
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: p.textSecondary,
+              ),
+            ),
+            SettingRow(
+              icon: Icons.sync_alt_rounded,
+              title: tr('冲突策略', 'Conflict policy'),
+              subtitle: tr(
+                '本地与云端不一致时如何处理',
+                'What to do when local and remote differ',
+              ),
+              bottom: SettingsSegmented<String>(
+                expand: true,
+                value: settings.syncConflictPolicy == 'manual'
+                    ? 'manual'
+                    : 'timestamp',
+                options: [
+                  ('timestamp', tr('时间戳优先', 'Newest wins')),
+                  ('manual', tr('每次询问', 'Ask me')),
+                ],
+                onChanged: (v) =>
+                    _update(settings.copyWith(syncConflictPolicy: v)),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
         RoutaCard(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _MetaRow(
-                icon: Icons.cloud_outlined,
-                label: tr('远端文件地址', 'Remote file URL'),
-                value: settings.webDavUrl.trim().isEmpty
-                    ? (tr('未配置', 'Not configured'))
-                    : settings.webDavUrl.trim(),
-                mono: true,
-                onTap: () => _editWebDavUrl(settings),
-              ),
-              _MetaRow(
-                icon: Icons.person_outline_rounded,
-                label: tr('用户名', 'Username'),
-                value: settings.webDavUsername.trim().isEmpty
-                    ? (tr('未设置', 'Not set'))
-                    : settings.webDavUsername.trim(),
-                onTap: () => _editWebDavUsername(settings),
-              ),
-              _MetaRow(
-                icon: Icons.lock_outline_rounded,
-                label: tr('密码', 'Password'),
-                value: settings.webDavPassword.isEmpty
-                    ? (tr('未设置', 'Not set'))
-                    : '••••••••',
-                onTap: () => _editWebDavPassword(settings),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      tr('冲突策略', 'Conflict policy'),
-                      style: TextStyle(fontSize: 12.5, color: p.textSecondary),
-                    ),
-                  ),
-                  SegmentedButton<String>(
-                    segments: [
-                      ButtonSegment(
-                        value: 'timestamp',
-                        label: Text(tr('时间戳优先', 'Newest wins')),
-                      ),
-                      ButtonSegment(
-                        value: 'manual',
-                        label: Text(tr('手动选择', 'Ask me')),
-                      ),
-                    ],
-                    selected: {
-                      settings.syncConflictPolicy == 'manual'
-                          ? 'manual'
-                          : 'timestamp',
-                    },
-                    showSelectedIcon: false,
-                    style: const ButtonStyle(
-                      padding: WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      ),
-                      textStyle: WidgetStatePropertyAll(
-                        TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    onSelectionChanged: (selection) {
-                      if (selection.isEmpty) return;
-                      _update(
-                        settings.copyWith(syncConflictPolicy: selection.first),
-                      );
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: 10,
+                runSpacing: 10,
                 children: [
                   RoutaButton(
                     label: tr('测试连接', 'Test'),
                     variant: RoutaButtonVariant.tonal,
-                    compact: true,
                     busy: _busy == 'test',
                     onPressed: busy ? null : _testWebDav,
                   ),
@@ -703,7 +684,6 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                     label: tr('上传到云端', 'Upload'),
                     icon: Icons.cloud_upload_outlined,
                     variant: RoutaButtonVariant.tonal,
-                    compact: true,
                     busy: _busy == 'upload',
                     onPressed: busy ? null : _uploadWebDav,
                   ),
@@ -711,33 +691,35 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                     label: tr('从云端恢复', 'Restore'),
                     icon: Icons.cloud_download_outlined,
                     variant: RoutaButtonVariant.tonal,
-                    compact: true,
                     busy: _busy == 'restore',
                     onPressed: busy ? null : _restoreWebDav,
                   ),
                   RoutaButton(
                     label: tr('智能同步', 'Smart sync'),
                     icon: Icons.sync_rounded,
-                    compact: true,
                     busy: _busy == 'sync',
                     onPressed: busy ? null : _smartSyncWebDav,
                   ),
                 ],
               ),
               if (lastSync != null) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 14),
                 Text(
                   trArgs('上次同步：{0}', 'Last synced: {0}', [_fmtTime(lastSync)]),
-                  style: TextStyle(fontSize: 11.5, color: p.muted),
+                  style: TextStyle(fontSize: 12.5, color: p.textSecondary),
                 ),
               ],
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
               Text(
                 tr(
                   '备份会自动剔除 Tailscale Auth Key 与 WebDAV 密码，只保留在本机。',
                   'Backups strip the Tailscale auth key and WebDAV password; they stay on this device.',
                 ),
-                style: TextStyle(fontSize: 11.5, color: p.muted),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: p.textSecondary,
+                  height: 1.4,
+                ),
               ),
             ],
           ),
@@ -748,33 +730,53 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     final lan = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 18),
+        const SizedBox(height: 20),
         SectionHeader(title: tr('局域网 · 二维码互传', 'LAN · QR transfer')),
         RoutaCard(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                tr(
-                  '两台设备连接同一 Wi-Fi，一台生成二维码/链接，另一台扫码或粘贴链接即可恢复。分享链接 5 分钟内有效且只能使用一次。',
-                  'Connect both devices to the same Wi-Fi: one device shows a QR/link, the other scans or pastes it to restore. Links expire in 5 minutes and work once.',
-                ),
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.4,
-                  color: p.textSecondary,
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: p.accentSoft,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.qr_code_2_rounded,
+                      size: 21,
+                      color: p.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      tr(
+                        '两台设备连接同一 Wi-Fi，一台生成二维码/链接，另一台扫码或粘贴链接即可恢复。分享链接 5 分钟内有效且只能使用一次。',
+                        'Connect both devices to the same Wi-Fi: one device shows a QR/link, the other scans or pastes it to restore. Links expire in 5 minutes and work once.',
+                      ),
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.45,
+                        color: p.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: 10,
+                runSpacing: 10,
                 children: [
                   RoutaButton(
                     label: tr('分享当前配置', 'Share this device'),
                     icon: Icons.qr_code_2_rounded,
-                    compact: true,
                     busy: _busy == 'share',
                     onPressed: busy ? null : _shareViaLan,
                   ),
@@ -782,7 +784,6 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                     label: tr('从另一台设备导入', 'Import from device'),
                     icon: Icons.qr_code_scanner_rounded,
                     variant: RoutaButtonVariant.tonal,
-                    compact: true,
                     busy: _busy == 'lan-import',
                     onPressed: busy ? null : _importViaLan,
                   ),
@@ -797,10 +798,10 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     final snapshots = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 18),
+        const SizedBox(height: 20),
         SectionHeader(title: tr('本地自动备份', 'Local snapshots')),
         RoutaCard(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -809,68 +810,45 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                   Expanded(
                     child: Text(
                       tr('保留份数', 'Keep'),
-                      style: TextStyle(fontSize: 12.5, color: p.textSecondary),
-                    ),
-                  ),
-                  SegmentedButton<int>(
-                    segments: const [
-                      ButtonSegment(value: 3, label: Text('3')),
-                      ButtonSegment(value: 5, label: Text('5')),
-                      ButtonSegment(value: 10, label: Text('10')),
-                    ],
-                    selected: {
-                      [3, 5, 10].contains(settings.backupRetentionCount)
-                          ? settings.backupRetentionCount
-                          : 5,
-                    },
-                    showSelectedIcon: false,
-                    style: const ButtonStyle(
-                      padding: WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      ),
-                      textStyle: WidgetStatePropertyAll(
-                        TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    onSelectionChanged: (selection) {
-                      if (selection.isEmpty) return;
-                      _update(
-                        settings.copyWith(
-                          backupRetentionCount: selection.first,
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      tr(
-                        '启动时自动创建快照（12 小时间隔），恢复配置前也会自动保存一份。',
-                        'Snapshots are created at launch (12 h throttle) and before any restore.',
-                      ),
                       style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.35,
-                        color: p.muted,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w500,
+                        color: p.text,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  RoutaButton(
-                    label: tr('立即备份', 'Snapshot now'),
-                    icon: Icons.save_outlined,
-                    variant: RoutaButtonVariant.tonal,
-                    compact: true,
-                    busy: _busy == 'snapshot',
-                    onPressed: busy ? null : _createSnapshot,
+                  SettingsSegmented<int>(
+                    value: [3, 5, 10].contains(settings.backupRetentionCount)
+                        ? settings.backupRetentionCount
+                        : 5,
+                    options: const [(3, '3'), (5, '5'), (10, '10')],
+                    onChanged: (v) =>
+                        _update(settings.copyWith(backupRetentionCount: v)),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
+              Text(
+                tr(
+                  '启动时自动创建快照（12 小时间隔），恢复配置前也会自动保存一份。',
+                  'Snapshots are created at launch (12 h throttle) and before any restore.',
+                ),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.4,
+                  color: p.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 14),
+              RoutaButton(
+                label: tr('立即备份', 'Snapshot now'),
+                icon: Icons.save_outlined,
+                variant: RoutaButtonVariant.tonal,
+                expand: true,
+                busy: _busy == 'snapshot',
+                onPressed: busy ? null : _createSnapshot,
+              ),
+              const SizedBox(height: 12),
               Divider(height: 1, color: p.border),
               if (_snapshots.isEmpty)
                 Padding(
@@ -878,17 +856,29 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                   child: Text(
                     tr('暂无本地快照', 'No local snapshots yet'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12.5, color: p.muted),
+                    style: TextStyle(fontSize: 13, color: p.textSecondary),
                   ),
                 )
               else
                 for (final snap in _snapshots)
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(
                       children: [
-                        Icon(Icons.history_rounded, size: 18, color: p.muted),
-                        const SizedBox(width: 10),
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: p.surfaceAlt,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.history_rounded,
+                            size: 19,
+                            color: p.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -896,36 +886,38 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                               Text(
                                 _fmtTime(snap.modifiedAt),
                                 style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w500,
                                   fontFamily: RoutaTheme.monoFont,
                                   fontFeatures: RoutaTheme.tabular,
+                                  color: p.text,
                                 ),
                               ),
                               Text(
                                 formatBytes(snap.sizeBytes),
-                                style: TextStyle(fontSize: 11, color: p.muted),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: p.textSecondary,
+                                ),
                               ),
                             ],
                           ),
                         ),
                         IconButton(
                           tooltip: tr('恢复此快照', 'Restore snapshot'),
-                          visualDensity: VisualDensity.compact,
                           onPressed: busy ? null : () => _restoreSnapshot(snap),
                           icon: Icon(
                             Icons.restore_rounded,
-                            size: 19,
+                            size: 20,
                             color: p.accent,
                           ),
                         ),
                         IconButton(
                           tooltip: tr('删除此快照', 'Delete snapshot'),
-                          visualDensity: VisualDensity.compact,
                           onPressed: busy ? null : () => _deleteSnapshot(snap),
                           icon: Icon(
                             Icons.delete_outline_rounded,
-                            size: 19,
+                            size: 20,
                             color: p.danger,
                           ),
                         ),
@@ -992,38 +984,12 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       ],
     );
 
-    return Scaffold(
-      backgroundColor: p.bg,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 820),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 4, 16, 4),
-                  child: RoutaPageBar(
-                    title: tr('备份与同步', 'Backup & sync'),
-                    leading: IconButton(
-                      tooltip: tr('返回', 'Back'),
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: Icon(Icons.arrow_back_rounded, color: p.text),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [webDav, lan, snapshots, fileBackup],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    return RoutaSubpageScaffold(
+      title: tr('备份与同步', 'Backup & sync'),
+      maxWidth: 820,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        children: [webDav, lan, snapshots, fileBackup],
       ),
     );
   }
@@ -1127,61 +1093,6 @@ class _PasteBackupPageState extends ConsumerState<_PasteBackupPage> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _MetaRow extends StatelessWidget {
-  const _MetaRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.mono = false,
-    this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final bool mono;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            Icon(icon, size: 17, color: p.muted),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: TextStyle(fontSize: 11.5, color: p.muted)),
-                  const SizedBox(height: 1),
-                  Text(
-                    value,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: p.textSecondary,
-                      fontFamily: mono ? RoutaTheme.monoFont : null,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (onTap != null)
-              Icon(Icons.chevron_right_rounded, size: 18, color: p.muted),
-          ],
-        ),
       ),
     );
   }

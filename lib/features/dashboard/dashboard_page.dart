@@ -507,16 +507,33 @@ class _HeroStatusCard extends StatelessWidget {
                         hapticImpact();
                         controller.toggleConnection();
                       },
-                icon: busy
-                    ? SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: p.accentContrast,
+                icon: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  switchInCurve: Curves.easeOutBack,
+                  switchOutCurve: Curves.easeIn,
+                  transitionBuilder: (child, animation) => ScaleTransition(
+                    scale: Tween<double>(
+                      begin: 0.82,
+                      end: 1,
+                    ).animate(animation),
+                    child: FadeTransition(opacity: animation, child: child),
+                  ),
+                  child: busy
+                      ? SizedBox(
+                          key: const ValueKey('busy'),
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: p.accentContrast,
+                          ),
+                        )
+                      : Icon(
+                          Icons.power_settings_new_rounded,
+                          key: ValueKey(active ? 'on' : 'off'),
+                          size: 26,
                         ),
-                      )
-                    : Icon(Icons.power_settings_new_rounded, size: 26),
+                ),
                 label: Text(
                   active
                       ? tr('断开连接', 'Disconnect')

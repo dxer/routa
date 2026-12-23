@@ -654,20 +654,15 @@ class _FilterChipButton extends StatelessWidget {
       avatar: Icon(icon, size: 14, color: active ? p.accent : p.muted),
       label: Text(label),
       labelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+        fontSize: 13,
+        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
         color: active ? p.accent : p.textSecondary,
       ),
-      backgroundColor: p.surface,
+      backgroundColor: p.surfaceAlt,
       selectedColor: p.accentSoft,
-      side: BorderSide(
-        color: active ? p.accent.withValues(alpha: 0.45) : p.border,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
+      side: const BorderSide(color: Colors.transparent),
+      shape: const StadiumBorder(),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }

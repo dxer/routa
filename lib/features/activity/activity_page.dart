@@ -481,13 +481,10 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     ConnectionInfo c,
     int? androidSdk,
   ) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: 520),
-      builder: (_) =>
-          _ConnectionActionsSheet(connection: c, androidSdk: androidSdk),
+    return showEditorPage<void>(
+      context,
+      (_) => _ConnectionActionsSheet(connection: c, androidSdk: androidSdk),
+      maxWidth: 620,
     );
   }
 

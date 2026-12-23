@@ -7,6 +7,7 @@ import '../../../app/theme/routa_theme.dart';
 import '../../../app/widgets/routa_widgets.dart';
 import '../../../app/widgets/update_dialog.dart';
 import '../../../core/update/update_controller.dart';
+import 'privacy_page.dart';
 import 'settings_common.dart';
 
 class UpdatesAboutPage extends ConsumerStatefulWidget {
@@ -179,53 +180,20 @@ class _UpdatesAboutPageState extends ConsumerState<UpdatesAboutPage> {
             ),
           ),
           const SizedBox(height: 14),
-          RoutaCard(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: p.accentSoft,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(Icons.shield_outlined, size: 20, color: p.accent),
+          SettingsGroup(
+            children: [
+              SettingNavRow(
+                icon: Icons.privacy_tip_outlined,
+                title: tr('隐私说明', 'Privacy policy'),
+                subtitle: tr(
+                  '无遥测 · 数据仅保存在本机 · 权限用途',
+                  'No telemetry · local-only data · permissions',
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tr(
-                          '无遥测 · 数据仅保存在本机',
-                          'No telemetry · Stored on your device',
-                        ),
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          color: p.text,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        tr(
-                          '不收集使用数据，不上传节点或配置；仅在你主动检查更新、同步备份或访问订阅时联网。',
-                          'Usage data is never collected and nodes/configs never leave your device unless you check updates, sync backups or fetch subscriptions.',
-                        ),
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: p.textSecondary,
-                          height: 1.45,
-                        ),
-                      ),
-                    ],
-                  ),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(builder: (_) => const PrivacyPage()),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),

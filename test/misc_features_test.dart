@@ -7,6 +7,7 @@ import 'package:routa/core/engine/engine_service.dart';
 import 'package:routa/core/models/app_settings.dart';
 import 'package:routa/core/routing/rule_set_manager.dart';
 import 'package:routa/core/storage/app_repository.dart';
+import 'package:routa/app/theme/routa_theme.dart';
 import 'package:routa/core/utils/net_probe.dart';
 
 Future<({ProviderContainer container, AppController ctrl, EngineService engine, Directory dir})> _setup() async {
@@ -27,6 +28,18 @@ Future<({ProviderContainer container, AppController ctrl, EngineService engine, 
 
 void main() {
   group('Dynamic color settings', () {
+    test('accent seeds harmonize neutral surfaces for Material You feel', () {
+      final obsidian = RoutaPalette.light(RoutaPalette.obsidian);
+      final cobalt = RoutaPalette.light(RoutaPalette.cobalt);
+      expect(obsidian.bg, isNot(cobalt.bg));
+      expect(obsidian.surfaceAlt, isNot(cobalt.surfaceAlt));
+      expect(obsidian.border, isNot(cobalt.border));
+      final darkA = RoutaPalette.dark(RoutaPalette.obsidian);
+      final darkB = RoutaPalette.dark(RoutaPalette.emerald);
+      expect(darkA.bg, isNot(darkB.bg));
+      expect(darkA.surface, isNot(darkB.surface));
+    });
+
     test('dynamicColor defaults on and persists through JSON', () {
       expect(const AppSettings().dynamicColor, isTrue);
       const off = AppSettings(dynamicColor: false);

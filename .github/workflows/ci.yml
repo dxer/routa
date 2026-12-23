@@ -49,15 +49,50 @@ jobs:
           cache: true
       - name: Install dependencies
         run: flutter pub get
-      # Signing secrets are not in the repo, so this is a debug-signed release
-      # build used only as a compile/packaging smoke test.
+      - name: Resolve version
+        id: version
+        run: |
+          VERSION=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Configure release signing
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            mkdir -p android/app
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/keystore.jks
+            cat > android/key.properties <<PROPS
+          storeFile=keystore.jks
+          storePassword=$ANDROID_STORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          PROPS
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Build release APK
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "dist/routa-${{ steps.version.outputs.version }}-arm64.apk"
+      - name: Report signing mode
+        run: |
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            echo "Built **signed** release APK for version ${{ steps.version.outputs.version }}." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Signing secrets missing: built a debug-signed release APK for compile/packaging smoke test only." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: routa-android-release-unsigned
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: routa-android-${{ steps.version.outputs.version }}
+          path: dist/routa-${{ steps.version.outputs.version }}-arm64.apk
           if-no-files-found: error
           retention-days: 7
 
