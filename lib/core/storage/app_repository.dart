@@ -194,7 +194,10 @@ class AppRepository {
           await backup.delete();
         } catch (_) {}
       }
-    }).catchError((_) {});
+    }).catchError((Object e, StackTrace _) {
+      // Never lose the save queue after a disk error, but surface the failure.
+      stderr.writeln('Routa store save failed: $e');
+    });
     return _saveQueue;
   }
 }

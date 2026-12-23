@@ -36,6 +36,7 @@ object RoutaVpnState {
     const val ACTION_STATE_CHANGED = "app.routa.routa.VPN_STATE_CHANGED"
     const val ACTION_MODE_CHANGED = "app.routa.routa.ACTION_MODE_CHANGED"
     const val EXTRA_PROXY_MODE = "proxy_mode"
+    const val EXTRA_NEEDS_RELOAD = "needs_reload"
     const val BUNDLED_CORE_VERSION = "1.15.0-beta.1.h5"
     private const val STATE_FILE = "vpn_state.json"
     private const val OPTIONS_FILE = "vpn_options.json"
@@ -226,6 +227,7 @@ object RoutaVpnState {
         "coreVersion" to coreVersion,
         "connectedAt" to connectedAtEpochMs,
         "activeNodeName" to activeNodeName,
+        "proxyMode" to readVpnOptions().proxyMode,
     )
 
     fun lastConfigFile(context: Context): File {

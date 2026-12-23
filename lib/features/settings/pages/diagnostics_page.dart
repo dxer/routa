@@ -83,7 +83,15 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final state = ref.watch(appControllerProvider);
+    final corePath = ref.watch(
+      appControllerProvider.select((s) => s.corePath),
+    );
+    final coreVersion = ref.watch(
+      appControllerProvider.select((s) => s.coreVersion),
+    );
+    final showActivityLogEntry = ref.watch(
+      appControllerProvider.select((s) => s.settings.showActivityLogEntry),
+    );
     final telemetry = ref.watch(telemetryProvider);
     final controller = ref.read(appControllerProvider.notifier);
     return RoutaSubpageScaffold(
@@ -98,12 +106,12 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                 icon: Icons.memory_rounded,
                 title: tr('内核', 'Core'),
                 subtitle:
-                    state.corePath ??
+                    corePath ??
                     (Platform.isAndroid ? 'libbox.aar' : 'routa-core.exe'),
                 monoSubtitle: true,
                 trailing: RoutaPill(
-                  label: state.coreVersion ?? tr('缺失', 'Missing'),
-                  color: state.corePath == null ? p.danger : p.success,
+                  label: coreVersion ?? tr('缺失', 'Missing'),
+                  color: corePath == null ? p.danger : p.success,
                   mono: true,
                   maxWidth: 120,
                 ),
@@ -167,10 +175,13 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                   'When off, open it from Diagnostics & core only',
                 ),
                 trailing: Switch(
-                  value: state.settings.showActivityLogEntry,
+                  value: showActivityLogEntry,
                   onChanged: (v) => updateSettings(
                     ref,
-                    state.settings.copyWith(showActivityLogEntry: v),
+                    ref
+                        .read(appControllerProvider)
+                        .settings
+                        .copyWith(showActivityLogEntry: v),
                   ),
                 ),
               ),

@@ -95,6 +95,7 @@ class EngineService {
   int _generation = 0;
   int _clashPort = 9090;
   String _clashSecret = '';
+  ClashApi? _clashApi;
   int _mixedPort = 7890;
   final List<String> _tail = [];
   final List<LogEntry> _logRing = [];
@@ -256,7 +257,19 @@ class EngineService {
     return secret;
   }
 
-  ClashApi get clashApi => ClashApi(port: _clashPort, secret: _clashSecret);
+  ClashApi get clashApi {
+    final current = _clashApi;
+    if (current != null &&
+        current.port == _clashPort &&
+        current.secret == _clashSecret) {
+      return current;
+    }
+    current?.close();
+    final next = ClashApi(port: _clashPort, secret: _clashSecret);
+    _clashApi = next;
+    return next;
+  }
+
   String get clashApiSecret => _clashSecret;
   int get mixedPort => _mixedPort;
 
@@ -885,6 +898,8 @@ class EngineService {
 
   Future<void> dispose() async {
     ProxyHttp.setLocalProxyPort(null);
+    _clashApi?.close();
+    _clashApi = null;
     await _androidStatusSub?.cancel();
     _androidStatusSub = null;
     await stop();

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/backup/backup_service.dart';
 import '../../core/compiler/singbox_config_compiler.dart';
 import '../../core/l10n.dart';
+import '../../core/engine/android_vpn_channel.dart';
 import '../../core/engine/clash_api.dart';
 import '../../core/engine/engine_service.dart';
 import '../../core/models/app_settings.dart';
@@ -654,6 +655,18 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       () => checkAutoUpdateSubscriptions(),
     );
     if (Platform.isAndroid && state.engineStatus == EngineStatus.connected) {
+      // Reconcile proxyMode if the user cycled it from the notification while
+      // the UI process was killed.
+      final st = await AndroidVpnChannel.getStatus();
+      final nativeMode = switch (st.proxyMode) {
+        'global' => ProxyMode.global,
+        'direct' => ProxyMode.direct,
+        'rule' => ProxyMode.rule,
+        _ => null,
+      };
+      if (nativeMode != null && nativeMode != state.settings.proxyMode) {
+        applyModeFromNotification(nativeMode, reload: false);
+      }
       unawaited(
         _engine.updateNotificationDisplay(
           nodeName: state.activeNodeTag ?? '',
@@ -1395,9 +1408,16 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   }
 
   /// Syncs a silent mode switch initiated from the Android notification action.
-  void applyModeFromNotification(ProxyMode mode) {
+  /// When [reload] is false, `:vpn` already patched the active route so we only
+  /// persist `store.json` without triggering a duplicate hot reload.
+  void applyModeFromNotification(ProxyMode mode, {bool reload = false}) {
     if (state.settings.proxyMode == mode) return;
-    updateSettings(state.settings.copyWith(proxyMode: mode));
+    if (reload) {
+      updateSettings(state.settings.copyWith(proxyMode: mode));
+      return;
+    }
+    state = state.copyWith(settings: state.settings.copyWith(proxyMode: mode));
+    _persist();
   }
 
   void setLanguage(String language) =>

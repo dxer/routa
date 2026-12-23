@@ -155,6 +155,9 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     private var commandServer: CommandServer? = null
 
     @Volatile
+    private var startGeneration: Int = 0
+
+    @Volatile
     private var tunFd: ParcelFileDescriptor? = null
 
     @Volatile
@@ -427,6 +430,22 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         }
     }
 
+    private fun buildMinimalRules(route: JSONObject): org.json.JSONArray {
+        val rules = route.optJSONArray("rules")
+        val minimal = org.json.JSONArray()
+        if (rules != null) {
+            for (i in 0 until rules.length()) {
+                val r = rules.optJSONObject(i) ?: continue
+                val action = r.optString("action")
+                val outbound = r.optString("outbound")
+                if (action == "sniff" || action == "hijack-dns" || outbound == "tailscale") {
+                    minimal.put(r)
+                }
+            }
+        }
+        return minimal
+    }
+
     private fun handleCycleModeSilent() {
         val current = RoutaVpnState.readVpnOptions(this)
         val nextMode = when (current.proxyMode) {
@@ -448,17 +467,19 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         )
         mainHandler.post { refreshNotification() }
 
-        // If the Flutter UI process is alive (even in background), let it
-        // persist store.json and perform the authoritative recompile + reload.
-        // We also patch the running core immediately so cycling still works
-        // when the UI was swiped away.
+        // Apply the route switch once inside `:vpn` so even a swiped-away UI
+        // switches immediately and we never trigger duplicate hot reloads.
+        // Only ask the UI to recompile if returning to `rule` with no snapshot.
+        val snapMissing =
+            nextMode == "rule" && !RoutaVpnState.ruleRouteSnapshotFile(this).exists()
         val intent = Intent(RoutaVpnState.ACTION_MODE_CHANGED).apply {
             setPackage(packageName)
             putExtra(RoutaVpnState.EXTRA_PROXY_MODE, nextMode)
+            putExtra(RoutaVpnState.EXTRA_NEEDS_RELOAD, snapMissing)
         }
         sendBroadcast(intent)
 
-        if (RoutaVpnState.status == "connected" && commandServer != null) {
+        if (!snapMissing && RoutaVpnState.status == "connected" && commandServer != null) {
             executor.execute {
                 applySilentModePatch(nextMode, current.perAppMode, current.perAppList)
             }
@@ -485,36 +506,12 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     }
                 }
                 "global" -> {
-                    val rules = route.optJSONArray("rules")
-                    val minimal = org.json.JSONArray()
-                    if (rules != null) {
-                        for (i in 0 until rules.length()) {
-                            val r = rules.optJSONObject(i) ?: continue
-                            val action = r.optString("action")
-                            val outbound = r.optString("outbound")
-                            if (action == "sniff" || action == "hijack-dns" || outbound == "tailscale") {
-                                minimal.put(r)
-                            }
-                        }
-                    }
-                    route.put("rules", minimal)
+                    route.put("rules", buildMinimalRules(route))
                     route.put("final", "proxy")
                     dns?.put("final", "dns-remote")
                 }
                 "direct" -> {
-                    val rules = route.optJSONArray("rules")
-                    val minimal = org.json.JSONArray()
-                    if (rules != null) {
-                        for (i in 0 until rules.length()) {
-                            val r = rules.optJSONObject(i) ?: continue
-                            val action = r.optString("action")
-                            val outbound = r.optString("outbound")
-                            if (action == "sniff" || action == "hijack-dns" || outbound == "tailscale") {
-                                minimal.put(r)
-                            }
-                        }
-                    }
-                    route.put("rules", minimal)
+                    route.put("rules", buildMinimalRules(route))
                     route.put("final", "direct")
                     dns?.put("final", "dns-direct")
                 }
@@ -536,11 +533,14 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     }
 
     private fun startVpnInternal(configPath: String, nodeName: String, perAppMode: String, perAppList: List<String>) {
+        val gen = ++startGeneration
         RoutaVpnState.update("connecting")
         mainHandler.post { refreshNotification() }
         executor.execute {
+            if (gen != startGeneration) return@execute
             try {
                 ensureLibboxSetup(applicationContext)
+                if (gen != startGeneration) return@execute
                 val file = File(configPath)
                 if (!file.exists()) {
                     throw IllegalStateException("Config file not found: $configPath")
@@ -553,10 +553,15 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
                 // Tear down any previous instance cleanly.
                 closeServerAndTun()
+                if (gen != startGeneration) return@execute
 
                 val server = newCommandServer(this, this) ?: error("Failed to create CommandServer")
                 commandServer = server
                 server.start()
+                if (gen != startGeneration) {
+                    closeServerAndTun()
+                    return@execute
+                }
                 server.startOrReloadService(
                     configJson,
                     OverrideOptions(
@@ -565,10 +570,18 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                         excludePackage = excludePkgs,
                     ),
                 )
+                if (gen != startGeneration) {
+                    closeServerAndTun()
+                    return@execute
+                }
 
                 RoutaVpnState.update("connected")
                 mainHandler.post { onConnectedUi() }
             } catch (t: Throwable) {
+                if (gen != startGeneration) {
+                    closeServerAndTun()
+                    return@execute
+                }
                 Log.e(TAG, "Failed to start VPN", t)
                 closeServerAndTun()
                 val msg = t.message ?: t.toString()
@@ -582,6 +595,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     }
 
     private fun stopVpnInternal(stopSelfAfter: Boolean = true) {
+        startGeneration++
         if (RoutaVpnState.status == "disconnected" && commandServer == null && tunFd == null) {
             if (stopSelfAfter) {
                 stopForegroundCompat()

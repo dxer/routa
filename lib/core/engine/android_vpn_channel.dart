@@ -64,6 +64,7 @@ class AndroidVpnStatus {
     this.error,
     this.coreVersion,
     this.connectedAtEpochMs,
+    this.proxyMode,
   });
 
   final String
@@ -71,6 +72,7 @@ class AndroidVpnStatus {
   final String? error;
   final String? coreVersion;
   final int? connectedAtEpochMs;
+  final String? proxyMode;
 
   factory AndroidVpnStatus.fromMap(Map<dynamic, dynamic> map) =>
       AndroidVpnStatus(
@@ -78,6 +80,7 @@ class AndroidVpnStatus {
         error: map['error']?.toString(),
         coreVersion: map['coreVersion']?.toString(),
         connectedAtEpochMs: (map['connectedAt'] as num?)?.toInt(),
+        proxyMode: map['proxyMode']?.toString(),
       );
 }
 

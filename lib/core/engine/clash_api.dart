@@ -128,6 +128,12 @@ class ClashApi {
   final int port;
   final String host;
   final String? secret;
+  final http.Client _http = http.Client();
+
+  /// Releases the underlying keep-alive HTTP client.
+  void close() {
+    _http.close();
+  }
 
   Uri _uri(String path, [Map<String, String>? query]) =>
       Uri(scheme: 'http', host: host, port: port, path: path, queryParameters: query);
@@ -137,7 +143,7 @@ class ClashApi {
       };
 
   Future<http.Response> _get(String path, {Map<String, String>? query, Duration? timeout}) =>
-      http.get(_uri(path, query), headers: _headers).timeout(timeout ?? const Duration(seconds: 6));
+      _http.get(_uri(path, query), headers: _headers).timeout(timeout ?? const Duration(seconds: 6));
 
   Future<String> version() async {
     final resp = await _get('/version', timeout: const Duration(seconds: 2));
@@ -158,7 +164,7 @@ class ClashApi {
   }
 
   Future<void> selectProxy(String group, String name) async {
-    final resp = await http
+    final resp = await _http
         .put(
           _uri('/proxies/${Uri.encodeComponent(group)}'),
           headers: {..._headers, 'Content-Type': 'application/json'},
@@ -233,11 +239,11 @@ class ClashApi {
       (await connectionsSnapshot()).connections;
 
   Future<void> closeConnection(String id) async {
-    await http.delete(_uri('/connections/${Uri.encodeComponent(id)}'), headers: _headers).timeout(const Duration(seconds: 4));
+    await _http.delete(_uri('/connections/${Uri.encodeComponent(id)}'), headers: _headers).timeout(const Duration(seconds: 4));
   }
 
   Future<void> closeAllConnections() async {
-    await http.delete(_uri('/connections'), headers: _headers).timeout(const Duration(seconds: 4));
+    await _http.delete(_uri('/connections'), headers: _headers).timeout(const Duration(seconds: 4));
   }
 
   /// Queries the core's Go runtime memory usage (`inuse` bytes) via Clash API

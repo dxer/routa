@@ -202,7 +202,6 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
     state = state.copyWith(checkingExitIp: true);
     final client = ProxyHttp.createIoClient(
       connectionTimeout: const Duration(seconds: 8),
-      proxyPort: state.settings.mixedPort,
     );
     try {
       final lang = tr('zh-CN', 'en');

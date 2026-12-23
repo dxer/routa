@@ -127,7 +127,8 @@ class MainActivity : FlutterActivity() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action != RoutaVpnState.ACTION_MODE_CHANGED) return
                 val mode = intent.getStringExtra(RoutaVpnState.EXTRA_PROXY_MODE) ?: return
-                val action = "setMode:$mode"
+                val needsReload = intent.getBooleanExtra(RoutaVpnState.EXTRA_NEEDS_RELOAD, false)
+                val action = if (needsReload) "setModeReload:$mode" else "setMode:$mode"
                 val sink = actionSink
                 if (sink != null) {
                     sink.success(action)
@@ -533,7 +534,11 @@ class MainActivity : FlutterActivity() {
                     } catch (_: Throwable) {
                         null
                     }
-                    runOnUiThread { result.success(bytes) }
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            runCatching { result.success(bytes) }
+                        }
+                    }
                 }
             }
             "getSystemAccentColor" -> {

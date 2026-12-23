@@ -91,8 +91,11 @@ class _AppShellState extends ConsumerState<AppShell> {
       controller.cycleProxyMode();
       return;
     }
-    if (action.startsWith('setMode:')) {
-      final raw = action.substring('setMode:'.length);
+    if (action.startsWith('setModeReload:') || action.startsWith('setMode:')) {
+      final needsReload = action.startsWith('setModeReload:');
+      final raw = action.substring(
+        needsReload ? 'setModeReload:'.length : 'setMode:'.length,
+      );
       final mode = switch (raw) {
         'global' => ProxyMode.global,
         'direct' => ProxyMode.direct,
@@ -101,7 +104,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       };
       if (mode != null) {
         hapticSelect();
-        controller.applyModeFromNotification(mode);
+        controller.applyModeFromNotification(mode, reload: needsReload);
       }
     }
   }
