@@ -139,20 +139,6 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                     : tr('应用进程内存', 'App process memory'),
                 trailing: _MemoryValue(bytes: telemetry.processRssBytes),
               ),
-              if (Platform.isAndroid) ...[
-                SettingRow(
-                  icon: Icons.smartphone_rounded,
-                  title: tr('UI 进程', 'UI process'),
-                  subtitle: tr('Flutter 界面进程 PSS', 'Flutter UI process PSS'),
-                  trailing: _MemoryValue(bytes: telemetry.uiMemoryBytes),
-                ),
-                SettingRow(
-                  icon: Icons.vpn_lock_rounded,
-                  title: tr(':vpn 进程', ':vpn process'),
-                  subtitle: tr('内核服务进程 PSS', 'Core service process PSS'),
-                  trailing: _MemoryValue(bytes: telemetry.vpnMemoryBytes),
-                ),
-              ],
             ],
           ),
           const SizedBox(height: 20),
@@ -171,6 +157,21 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                   Icons.chevron_right_rounded,
                   size: 20,
                   color: p.textSecondary,
+                ),
+              ),
+              SettingRow(
+                icon: Icons.visibility_outlined,
+                title: tr('首页显示活动与日志入口', 'Show Activity & logs on Home'),
+                subtitle: tr(
+                  '关闭后仅从诊断与内核进入',
+                  'When off, open it from Diagnostics & core only',
+                ),
+                trailing: Switch(
+                  value: state.settings.showActivityLogEntry,
+                  onChanged: (v) => updateSettings(
+                    ref,
+                    state.settings.copyWith(showActivityLogEntry: v),
+                  ),
                 ),
               ),
               SettingRow(

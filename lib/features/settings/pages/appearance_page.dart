@@ -137,27 +137,6 @@ class _AppearancePageState extends ConsumerState<AppearancePage> {
             ],
           ),
           const SizedBox(height: 20),
-          SectionHeader(title: tr('首页', 'Home')),
-          SettingsGroup(
-            children: [
-              SettingRow(
-                icon: Icons.article_outlined,
-                title: tr('显示活动与日志入口', 'Show Activity & logs entry'),
-                subtitle: tr(
-                  '关闭后首页实时活动卡片不显示入口',
-                  'Hide the shortcut on the Live activity card',
-                ),
-                trailing: Switch(
-                  value: settings.showActivityLogEntry,
-                  onChanged: (v) => updateSettings(
-                    ref,
-                    settings.copyWith(showActivityLogEntry: v),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
           SectionHeader(title: tr('语言', 'Language')),
           SettingsGroup(
             children: [
