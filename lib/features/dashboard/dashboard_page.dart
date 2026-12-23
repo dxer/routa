@@ -36,7 +36,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
   String? _clipCandidate;
   String? _clipDismissed;
   bool _clipImporting = false;
-  int _homeTab = 0;
 
   @override
   void initState() {
@@ -116,7 +115,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     final s = ref.read(appControllerProvider);
     final shouldTick =
         widget.active &&
-        _homeTab == 0 &&
         s.appInForeground &&
         s.engineStatus == EngineStatus.connected;
     if (shouldTick && _ticker == null) {
@@ -126,6 +124,16 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     } else if (!shouldTick) {
       _ticker?.cancel();
       _ticker = null;
+    }
+  }
+
+  Future<void> _openActivity() async {
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => const ActivityPage()));
+    if (!mounted) return;
+    final controller = ref.read(appControllerProvider.notifier);
+    if (ref.read(appControllerProvider).logLevel != 'warn') {
+      controller.setLogLevel('warn');
     }
   }
 
@@ -170,9 +178,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
       mode: state.settings.proxyMode,
       onChanged: controller.setProxyMode,
     );
-    final trafficPanel = _TrafficPanel(state: state, telemetry: telemetry);
+    final trafficPanel = _TrafficPanel(
+      state: state,
+      telemetry: telemetry,
+      onOpenActivity: _openActivity,
+    );
 
-    final overview = SingleChildScrollView(
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 32),
       child: Center(
         child: ConstrainedBox(
@@ -180,6 +192,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              RoutaPageBar(
+                leading: wide ? null : const RoutaLogo(size: 30),
+                title: wide ? tr('连接', 'Connect') : 'Routa',
+              ),
+              const SizedBox(height: 8),
               if (_clipCandidate != null) ...[
                 _ClipboardBanner(
                   busy: _clipImporting,
@@ -253,94 +270,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
           ),
         ),
       ),
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(hPad, wide ? 14 : 8, hPad, 0),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1120),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  RoutaPageBar(
-                    leading: wide ? null : const RoutaLogo(size: 30),
-                    title: wide ? tr('首页', 'Home') : 'Routa',
-                  ),
-                  const SizedBox(height: 8),
-                  _HomeSegmentedTabs(
-                    index: _homeTab,
-                    onChanged: (i) {
-                      if (i == _homeTab) return;
-                      hapticSelect();
-                      setState(() => _homeTab = i);
-                      _syncTicker();
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Expanded(
-          child: IndexedStack(
-            index: _homeTab,
-            children: [
-              TickerMode(enabled: _homeTab == 0, child: overview),
-              TickerMode(
-                enabled: widget.active && _homeTab == 1,
-                child: ActivityPage(
-                  active: widget.active && _homeTab == 1,
-                  embedded: true,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _HomeSegmentedTabs extends StatelessWidget {
-  const _HomeSegmentedTabs({required this.index, required this.onChanged});
-
-  final int index;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return SegmentedButton<int>(
-      segments: [
-        ButtonSegment<int>(
-          value: 0,
-          icon: const Icon(Icons.dashboard_outlined, size: 18),
-          label: Text(
-            tr('概览', 'Overview'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        ButtonSegment<int>(
-          value: 1,
-          icon: const Icon(Icons.monitor_heart_outlined, size: 18),
-          label: Text(
-            tr('监控', 'Monitor'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
-      selected: {index},
-      showSelectedIcon: false,
-      expandedInsets: EdgeInsets.zero,
-      onSelectionChanged: (selection) {
-        if (selection.isNotEmpty) onChanged(selection.first);
-      },
     );
   }
 }
@@ -871,7 +800,7 @@ class _ModeBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = [
-      (ProxyMode.rule, tr('规则', 'Rule'), Icons.alt_route_rounded),
+      (ProxyMode.rule, tr('自动', 'Auto'), Icons.auto_awesome_rounded),
       (ProxyMode.global, tr('全局', 'Global'), Icons.public_rounded),
       (ProxyMode.direct, tr('直连', 'Direct'), Icons.link_off_rounded),
     ];
@@ -911,9 +840,14 @@ class _ModeBar extends StatelessWidget {
 // -----------------------------------------------------------------------------
 
 class _TrafficPanel extends StatelessWidget {
-  const _TrafficPanel({required this.state, required this.telemetry});
+  const _TrafficPanel({
+    required this.state,
+    required this.telemetry,
+    required this.onOpenActivity,
+  });
   final AppState state;
   final TelemetryState telemetry;
+  final VoidCallback onOpenActivity;
 
   @override
   Widget build(BuildContext context) {
@@ -926,16 +860,33 @@ class _TrafficPanel extends StatelessWidget {
 
     return RoutaCard(
       padding: const EdgeInsets.all(20),
+      onTap: onOpenActivity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            tr('实时流量', 'Live traffic'),
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: p.text,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr('实时活动', 'Live activity'),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: p.text,
+                  ),
+                ),
+              ),
+              Text(
+                tr('活动与日志', 'Activity & logs'),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: p.accent,
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(Icons.chevron_right_rounded, size: 18, color: p.accent),
+            ],
           ),
           const SizedBox(height: 14),
           Row(

@@ -1289,7 +1289,7 @@ class AppController extends Notifier<AppState> {
     };
     setProxyMode(next);
     final label = switch (next) {
-      ProxyMode.rule => _t('规则模式', 'Rule mode'),
+      ProxyMode.rule => _t('自动模式', 'Auto mode'),
       ProxyMode.global => _t('全局模式', 'Global mode'),
       ProxyMode.direct => _t('直连模式', 'Direct mode'),
     };

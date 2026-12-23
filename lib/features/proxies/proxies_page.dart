@@ -111,7 +111,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
     AppController controller,
   ) async {
     final result =
-        await showDialog<
+        await showEditorPage<
           ({
             String name,
             String url,
@@ -119,10 +119,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
             Map<String, String> headers,
             int autoUpdateMinutes,
           })
-        >(
-          context: context,
-          builder: (_) => _SubscriptionEditorDialog(subscription: sub),
-        );
+        >(context, (_) => _SubscriptionEditorDialog(subscription: sub));
     if (result == null) return;
     final urlChanged =
         result.url.trim().isNotEmpty && result.url.trim() != (sub.url ?? '');
@@ -237,7 +234,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     RoutaPageBar(
-                      title: tr('节点', 'Proxies'),
+                      title: tr('线路', 'Proxies'),
                       actions: [
                         IconButton(
                           tooltip: tr('扫码导入', 'Scan QR'),
@@ -1724,104 +1721,91 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
       intervalOptions.add(_autoUpdateMinutes);
       intervalOptions.sort();
     }
-    return AlertDialog(
-      scrollable: true,
-      title: Text(
-        tr('编辑订阅', 'Edit subscription'),
-        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+    return RoutaSubpageScaffold(
+      title: tr('编辑订阅', 'Edit subscription'),
+      bottom: RoutaButton(
+        label: tr('保存', 'Save'),
+        icon: Icons.check_rounded,
+        expand: true,
+        onPressed: _submit,
       ),
-      content: SizedBox(
-        width: 340,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          TextField(
+            controller: _nameCtrl,
+            autofocus: true,
+            decoration: InputDecoration(labelText: tr('名称', 'Name')),
+          ),
+          if (editableUrl) ...[
+            const SizedBox(height: 14),
             TextField(
-              controller: _nameCtrl,
-              autofocus: true,
-              decoration: InputDecoration(labelText: tr('名称', 'Name')),
-            ),
-            if (editableUrl) ...[
-              const SizedBox(height: 10),
-              TextField(
-                controller: _urlCtrl,
-                keyboardType: TextInputType.url,
-                maxLines: 3,
-                minLines: 1,
-                style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
-                decoration: InputDecoration(
-                  labelText: tr('订阅链接', 'Subscription URL'),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _uaCtrl,
-                decoration: InputDecoration(
-                  labelText: 'User-Agent',
-                  hintText: tr('留空则自动尝试常见客户端', 'Auto-detect when empty'),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _headersCtrl,
-                maxLines: 3,
-                minLines: 2,
-                style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
-                decoration: InputDecoration(
-                  labelText: tr(
-                    '请求头（每行 Key: Value）',
-                    'Headers (Key: Value per line)',
-                  ),
-                  hintText: 'X-Token: ...\nReferer: https://...',
-                ),
-              ),
-            ],
-            const SizedBox(height: 10),
-            InputDecorator(
+              controller: _urlCtrl,
+              keyboardType: TextInputType.url,
+              maxLines: 3,
+              minLines: 1,
+              style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
               decoration: InputDecoration(
-                labelText: tr('订阅自动更新', 'Subscription auto-update'),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
-                  value: _autoUpdateMinutes,
-                  isExpanded: true,
-                  isDense: true,
-                  items: [
-                    for (final minutes in intervalOptions)
-                      DropdownMenuItem(
-                        value: minutes,
-                        child: Text(_intervalLabel(minutes, isZh)),
-                      ),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() => _autoUpdateMinutes = value);
-                  },
-                ),
+                labelText: tr('订阅链接', 'Subscription URL'),
               ),
             ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              Text(_error!, style: TextStyle(fontSize: 12, color: p.danger)),
-            ],
-            const SizedBox(height: 8),
-            Text(
-              tr(
-                '修改链接或抓取设置后会自动重新拉取节点',
-                'Changing URL or fetch settings re-fetches nodes automatically',
+            const SizedBox(height: 14),
+            TextField(
+              controller: _uaCtrl,
+              decoration: const InputDecoration(labelText: 'User-Agent'),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _headersCtrl,
+              maxLines: 3,
+              minLines: 2,
+              style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
+              decoration: InputDecoration(
+                labelText: tr(
+                  '请求头（每行 Key: Value）',
+                  'Headers (Key: Value per line)',
+                ),
+                hintText: 'X-Token: ...\nReferer: https://...',
               ),
-              style: TextStyle(fontSize: 11.5, color: p.muted),
             ),
           ],
-        ),
+          const SizedBox(height: 14),
+          InputDecorator(
+            decoration: InputDecoration(
+              labelText: tr('订阅自动更新', 'Subscription auto-update'),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<int>(
+                value: _autoUpdateMinutes,
+                isExpanded: true,
+                items: [
+                  for (final minutes in intervalOptions)
+                    DropdownMenuItem(
+                      value: minutes,
+                      child: Text(_intervalLabel(minutes, isZh)),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() => _autoUpdateMinutes = value);
+                },
+              ),
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(_error!, style: TextStyle(fontSize: 12.5, color: p.danger)),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            tr(
+              '修改链接或抓取设置后会自动重新拉取节点',
+              'Changing URL or fetch settings re-fetches nodes automatically',
+            ),
+            style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.4),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(tr('取消', 'Cancel')),
-        ),
-        FilledButton(onPressed: _submit, child: Text(tr('保存', 'Save'))),
-      ],
     );
   }
 }

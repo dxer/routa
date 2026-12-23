@@ -26,6 +26,16 @@ Future<({ProviderContainer container, AppController ctrl, EngineService engine, 
 }
 
 void main() {
+  group('Dynamic color settings', () {
+    test('dynamicColor defaults on and persists through JSON', () {
+      expect(const AppSettings().dynamicColor, isTrue);
+      const off = AppSettings(dynamicColor: false);
+      expect(off.toJson()['dynamicColor'], false);
+      expect(AppSettings.fromJson(off.toJson()).dynamicColor, isFalse);
+      expect(AppSettings.fromJson(const {'dynamicColor': true}).dynamicColor, isTrue);
+    });
+  });
+
   group('Diagnostics and network probes', () {
     test('diagnostics report includes status/logs and strips secrets', () async {
       final ctx = await _setup();

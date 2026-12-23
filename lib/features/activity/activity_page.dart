@@ -9,6 +9,7 @@ import '../../app/state/app_controller.dart';
 import '../../app/theme/routa_theme.dart';
 import '../../app/widgets/dialogs.dart';
 import '../../app/widgets/routa_widgets.dart';
+import '../../app/widgets/scene_icon.dart';
 import '../../core/engine/clash_api.dart';
 import '../../core/engine/android_vpn_channel.dart';
 import '../../core/engine/engine_service.dart';
@@ -73,11 +74,20 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
   }
 
   Future<void> _copyLogs(List<LogEntry> logs) async {
-    final text = logs.map((e) => '[${_fmtTime(e.time)}] [${e.level.toUpperCase()}] [${e.source}] ${e.message}').join('\n');
+    final text = logs
+        .map(
+          (e) =>
+              '[${_fmtTime(e.time)}] [${e.level.toUpperCase()}] [${e.source}] ${e.message}',
+        )
+        .join('\n');
     await Clipboard.setData(ClipboardData(text: text));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(trArgs('已复制 {0} 条日志', 'Copied {0} lines', [logs.length]))),
+        SnackBar(
+          content: Text(
+            trArgs('已复制 {0} 条日志', 'Copied {0} lines', [logs.length]),
+          ),
+        ),
       );
     }
   }
@@ -85,8 +95,13 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
   Future<void> _exportLogs(AppState state, List<LogEntry> logs) async {
     final text = _buildLogReport(context, state, logs);
     final now = DateTime.now();
-    final name = 'routa-logs-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}.txt';
-    final saved = await LocalDialog.saveTextFile(suggestedName: name, content: text, title: tr('导出日志', 'Export logs'));
+    final name =
+        'routa-logs-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}.txt';
+    final saved = await LocalDialog.saveTextFile(
+      suggestedName: name,
+      content: text,
+      title: tr('导出日志', 'Export logs'),
+    );
     if (mounted && saved != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(trArgs('已导出：{0}', 'Exported: {0}', [saved]))),
@@ -99,21 +114,26 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     return logs.where((entry) {
       if (_level != 'all' && entry.level != _level) return false;
       if (q.isEmpty) return true;
-      return entry.message.toLowerCase().contains(q) || entry.source.toLowerCase().contains(q);
+      return entry.message.toLowerCase().contains(q) ||
+          entry.source.toLowerCase().contains(q);
     }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(appControllerProvider);
-    final telemetry = widget.active ? ref.watch(telemetryProvider) : ref.read(telemetryProvider);
+    final telemetry = widget.active
+        ? ref.watch(telemetryProvider)
+        : ref.read(telemetryProvider);
     final controller = ref.read(appControllerProvider.notifier);
     final p = context.palette;
     final isZh = context.isZh;
     final wide = MediaQuery.sizeOf(context).width >= 960;
     final hPad = wide ? 32.0 : 16.0;
     final connected = state.engineStatus == EngineStatus.connected;
-    final visibleLogs = _tab == 1 ? _filteredLogs(telemetry.logs) : const <LogEntry>[];
+    final visibleLogs = _tab == 1
+        ? _filteredLogs(telemetry.logs)
+        : const <LogEntry>[];
     ref.listen<EngineStatus>(
       appControllerProvider.select((s) => s.engineStatus),
       (previous, next) {
@@ -127,87 +147,138 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     );
 
     final actions = _tab == 0
-                    ? [
-                        IconButton(
-                          tooltip: _paused
-                              ? (tr('继续刷新', 'Resume'))
-                              : (tr('暂停刷新', 'Pause')),
-                          onPressed: () {
-                            hapticSelect();
-                            setState(() {
-                              _paused = !_paused;
-                              if (_paused) _frozenConnections = List<ConnectionInfo>.of(telemetry.connections);
-                            });
-                          },
-                          icon: Icon(
-                            _paused ? Icons.play_circle_outline_rounded : Icons.pause_circle_outline_rounded,
-                            size: 21,
-                            color: _paused ? p.accent : p.textSecondary,
+        ? [
+            IconButton(
+              tooltip: _paused ? (tr('继续刷新', 'Resume')) : (tr('暂停刷新', 'Pause')),
+              onPressed: () {
+                hapticSelect();
+                setState(() {
+                  _paused = !_paused;
+                  if (_paused) {
+                    _frozenConnections = List<ConnectionInfo>.of(
+                      telemetry.connections,
+                    );
+                  }
+                });
+              },
+              icon: Icon(
+                _paused
+                    ? Icons.play_circle_outline_rounded
+                    : Icons.pause_circle_outline_rounded,
+                size: 21,
+                color: _paused ? p.accent : p.textSecondary,
+              ),
+            ),
+            if (connected && telemetry.connections.isNotEmpty)
+              IconButton(
+                tooltip: tr('断开全部', 'Close all'),
+                onPressed: controller.closeAllConnections,
+                icon: Icon(Icons.link_off_rounded, size: 21, color: p.danger),
+              ),
+          ]
+        : [
+            IconButton(
+              tooltip: tr('复制', 'Copy'),
+              onPressed: visibleLogs.isEmpty
+                  ? null
+                  : () => _copyLogs(visibleLogs),
+              icon: Icon(Icons.copy_rounded, size: 19, color: p.textSecondary),
+            ),
+            IconButton(
+              tooltip: tr('导出', 'Export'),
+              onPressed: visibleLogs.isEmpty
+                  ? null
+                  : () => _exportLogs(state, visibleLogs),
+              icon: Icon(
+                Icons.file_download_outlined,
+                size: 20,
+                color: p.textSecondary,
+              ),
+            ),
+            IconButton(
+              tooltip: tr('清空', 'Clear'),
+              onPressed: telemetry.logs.isEmpty ? null : controller.clearLogs,
+              icon: Icon(
+                Icons.delete_sweep_outlined,
+                size: 20,
+                color: p.textSecondary,
+              ),
+            ),
+          ];
+    return Scaffold(
+      backgroundColor: p.bg,
+      body: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            hPad,
+            widget.embedded ? 0 : (wide ? 14 : 6),
+            hPad,
+            0,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!widget.embedded)
+                    RoutaPageBar(
+                      leading: Navigator.of(context).canPop()
+                          ? IconButton(
+                              tooltip: MaterialLocalizations.of(context)
+                                  .backButtonTooltip,
+                              onPressed: () => Navigator.of(context).maybePop(),
+                              icon: Icon(
+                                Icons.arrow_back_rounded,
+                                color: p.text,
+                              ),
+                            )
+                          : null,
+                      title: tr('活动与日志', 'Activity & logs'),
+                      actions: actions,
+                    )
+                  else
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: actions,
+                      ),
+                    ),
+                  const SizedBox(height: 4),
+                  _FullTabBar(
+                    index: _tab,
+                    onChanged: (i) => setState(() => _tab = i),
+                    labels: [
+                      trArgs('连接 ({0})', 'Connections ({0})', [
+                        telemetry.connections.length,
+                      ]),
+                      trArgs('日志 ({0})', 'Logs ({0})', [telemetry.logs.length]),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Expanded(
+                    child: _tab == 0
+                        ? _buildConnections(
+                            context,
+                            telemetry,
+                            controller,
+                            connected,
+                            isZh,
+                            p,
+                          )
+                        : _buildLogs(
+                            context,
+                            state,
+                            controller,
+                            visibleLogs,
+                            isZh,
+                            p,
                           ),
-                        ),
-                        if (connected && telemetry.connections.isNotEmpty)
-                          IconButton(
-                            tooltip: tr('断开全部', 'Close all'),
-                            onPressed: controller.closeAllConnections,
-                            icon: Icon(Icons.link_off_rounded, size: 21, color: p.danger),
-                          ),
-                      ]
-                    : [
-                        IconButton(
-                          tooltip: tr('复制', 'Copy'),
-                          onPressed: visibleLogs.isEmpty ? null : () => _copyLogs(visibleLogs),
-                          icon: Icon(Icons.copy_rounded, size: 19, color: p.textSecondary),
-                        ),
-                        IconButton(
-                          tooltip: tr('导出', 'Export'),
-                          onPressed: visibleLogs.isEmpty ? null : () => _exportLogs(state, visibleLogs),
-                          icon: Icon(Icons.file_download_outlined, size: 20, color: p.textSecondary),
-                        ),
-                        IconButton(
-                          tooltip: tr('清空', 'Clear'),
-                          onPressed: telemetry.logs.isEmpty ? null : controller.clearLogs,
-                          icon: Icon(Icons.delete_sweep_outlined, size: 20, color: p.textSecondary),
-                        ),
-                      ];
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        hPad,
-        widget.embedded ? 0 : (wide ? 14 : 6),
-        hPad,
-        0,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1120),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!widget.embedded)
-                RoutaPageBar(
-                  title: tr('监控', 'Monitor'),
-                  actions: actions,
-                )
-              else
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: actions),
-                ),
-              const SizedBox(height: 4),
-              _FullTabBar(
-                index: _tab,
-                onChanged: (i) => setState(() => _tab = i),
-                labels: [
-                  trArgs('连接 ({0})', 'Connections ({0})', [telemetry.connections.length]),
-                  trArgs('日志 ({0})', 'Logs ({0})', [telemetry.logs.length]),
+                  ),
                 ],
               ),
-              const SizedBox(height: 10),
-              Expanded(
-                child: _tab == 0
-                    ? _buildConnections(context, telemetry, controller, connected, isZh, p)
-                    : _buildLogs(context, state, controller, visibleLogs, isZh, p),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -234,8 +305,12 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
 
     final activeSource = _paused ? _frozenConnections : telemetry.connections;
     final activeList = activeSource.where(matches).toList();
-    final historyList = telemetry.connectionHistory.where((h) => matches(h.info)).toList();
-    final total = _showHistory ? telemetry.connectionHistory.length : activeSource.length;
+    final historyList = telemetry.connectionHistory
+        .where((h) => matches(h.info))
+        .toList();
+    final total = _showHistory
+        ? telemetry.connectionHistory.length
+        : activeSource.length;
     final latestConnections = telemetry.connections;
 
     return Column(
@@ -246,8 +321,12 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
             Expanded(
               child: _SubTabBar(
                 labels: [
-                  trArgs('活跃 ({0})', 'Active ({0})', [latestConnections.length]),
-                  trArgs('最近历史 ({0})', 'History ({0})', [telemetry.connectionHistory.length]),
+                  trArgs('活跃 ({0})', 'Active ({0})', [
+                    latestConnections.length,
+                  ]),
+                  trArgs('最近历史 ({0})', 'History ({0})', [
+                    telemetry.connectionHistory.length,
+                  ]),
                 ],
                 index: _showHistory ? 1 : 0,
                 onChanged: (i) => setState(() => _showHistory = i == 1),
@@ -259,7 +338,11 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                 tooltip: tr('清空历史', 'Clear history'),
                 visualDensity: VisualDensity.compact,
                 onPressed: controller.clearConnectionHistory,
-                icon: Icon(Icons.delete_sweep_outlined, size: 19, color: p.textSecondary),
+                icon: Icon(
+                  Icons.delete_sweep_outlined,
+                  size: 19,
+                  color: p.textSecondary,
+                ),
               ),
             ],
           ],
@@ -286,12 +369,20 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           const SizedBox(height: 6),
           Row(
             children: [
-              Icon(Icons.pause_circle_outline_rounded, size: 14, color: p.accent),
+              Icon(
+                Icons.pause_circle_outline_rounded,
+                size: 14,
+                color: p.accent,
+              ),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   tr('已暂停刷新，列表不会自动变化', 'Refresh paused — the list is frozen'),
-                  style: TextStyle(fontSize: 11.5, color: p.accent, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: p.accent,
+                    fontWeight: FontWeight.w600,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -307,86 +398,120 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                     compact: true,
                     icon: _showHistory
                         ? Icons.history_rounded
-                        : (connected ? Icons.hourglass_empty_rounded : Icons.power_off_rounded),
+                        : (connected
+                              ? Icons.hourglass_empty_rounded
+                              : Icons.power_off_rounded),
                     title: _showHistory
                         ? (tr('暂无历史连接', 'No connection history'))
-                        : (connected ? (tr('暂无活跃连接', 'No connections')) : (tr('未连接', 'Disconnected'))),
+                        : (connected
+                              ? (tr('暂无活跃连接', 'No connections'))
+                              : (tr('未连接', 'Disconnected'))),
                     description: _showHistory
-                        ? (tr('已关闭的连接会保留最近 200 条，可随时补建分流规则', 'The last 200 closed connections stay here for quick rules'))
+                        ? (tr(
+                            '已关闭的连接会保留最近 200 条，可随时补建分流规则',
+                            'The last 200 closed connections stay here for quick rules',
+                          ))
                         : '',
                   ),
                 )
               : _showHistory
-                  ? (historyList.isEmpty
-                      ? Center(
-                          child: EmptyState(
-                            compact: true,
-                            icon: Icons.search_off_rounded,
-                            title: tr('无匹配历史', 'No matching history'),
-                          ),
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.only(bottom: 24),
-                          itemCount: historyList.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 7),
-                          itemBuilder: (context, index) {
-                            final entry = historyList[index];
-                            return _ConnectionTile(
-                              connection: entry.info,
-                              closedAt: entry.closedAt,
-                              onTap: () => _showConnectionActions(context, entry.info, _androidSdk),
-                            );
+              ? (historyList.isEmpty
+                    ? Center(
+                        child: EmptyState(
+                          compact: true,
+                          icon: Icons.search_off_rounded,
+                          title: tr('无匹配历史', 'No matching history'),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.only(bottom: 24),
+                        itemCount: historyList.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 7),
+                        itemBuilder: (context, index) {
+                          final entry = historyList[index];
+                          return _ConnectionTile(
+                            connection: entry.info,
+                            closedAt: entry.closedAt,
+                            onTap: () => _showConnectionActions(
+                              context,
+                              entry.info,
+                              _androidSdk,
+                            ),
+                          );
+                        },
+                      ))
+              : (activeList.isEmpty
+                    ? Center(
+                        child: EmptyState(
+                          compact: true,
+                          icon: Icons.search_off_rounded,
+                          title: tr('无匹配连接', 'No matches'),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.only(bottom: 24),
+                        itemCount: activeList.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 7),
+                        itemBuilder: (context, index) => _ConnectionTile(
+                          connection: activeList[index],
+                          onClose: () {
+                            controller.closeConnection(activeList[index].id);
+                            if (_paused) {
+                              setState(() {
+                                _frozenConnections = _frozenConnections
+                                    .where((c) => c.id != activeList[index].id)
+                                    .toList();
+                              });
+                            }
                           },
-                        ))
-                  : (activeList.isEmpty
-                      ? Center(
-                          child: EmptyState(
-                            compact: true,
-                            icon: Icons.search_off_rounded,
-                            title: tr('无匹配连接', 'No matches'),
+                          onTap: () => _showConnectionActions(
+                            context,
+                            activeList[index],
+                            _androidSdk,
                           ),
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.only(bottom: 24),
-                          itemCount: activeList.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 7),
-                          itemBuilder: (context, index) => _ConnectionTile(
-                            connection: activeList[index],
-                            onClose: () {
-                              controller.closeConnection(activeList[index].id);
-                              if (_paused) {
-                                setState(() {
-                                  _frozenConnections = _frozenConnections
-                                      .where((c) => c.id != activeList[index].id)
-                                      .toList();
-                                });
-                              }
-                            },
-                            onTap: () => _showConnectionActions(context, activeList[index], _androidSdk),
-                          ),
-                        )),
+                        ),
+                      )),
         ),
       ],
     );
   }
 
-  Future<void> _showConnectionActions(BuildContext context, ConnectionInfo c, int? androidSdk) {
+  Future<void> _showConnectionActions(
+    BuildContext context,
+    ConnectionInfo c,
+    int? androidSdk,
+  ) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       constraints: const BoxConstraints(maxWidth: 520),
-      builder: (_) => _ConnectionActionsSheet(connection: c, androidSdk: androidSdk),
+      builder: (_) =>
+          _ConnectionActionsSheet(connection: c, androidSdk: androidSdk),
     );
   }
 
-  Widget _buildLogs(BuildContext context, AppState state, AppController controller, List<LogEntry> logs, bool isZh, RoutaPalette p) {
+  Widget _buildLogs(
+    BuildContext context,
+    AppState state,
+    AppController controller,
+    List<LogEntry> logs,
+    bool isZh,
+    RoutaPalette p,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            Text(tr('内核日志级别', 'Core log level'), style: TextStyle(fontSize: 11.5, color: p.muted, fontWeight: FontWeight.w600)),
+            Text(
+              tr('内核日志级别', 'Core log level'),
+              style: TextStyle(
+                fontSize: 11.5,
+                color: p.muted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: SingleChildScrollView(
@@ -446,7 +571,8 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                     reverse: true,
                     padding: const EdgeInsets.only(bottom: 4),
                     itemCount: logs.length,
-                    itemBuilder: (context, index) => _LogRow(entry: logs[logs.length - 1 - index]),
+                    itemBuilder: (context, index) =>
+                        _LogRow(entry: logs[logs.length - 1 - index]),
                   ),
           ),
         ),
@@ -455,17 +581,29 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     );
   }
 
-  String _buildLogReport(BuildContext context, AppState state, List<LogEntry> logs) {
+  String _buildLogReport(
+    BuildContext context,
+    AppState state,
+    List<LogEntry> logs,
+  ) {
     final buffer = StringBuffer()
       ..writeln('Routa diagnostics')
       ..writeln('time: ${DateTime.now().toIso8601String()}')
-      ..writeln('core: ${state.corePath ?? 'bundled/missing'} (${state.coreVersion ?? 'unknown'})')
+      ..writeln(
+        'core: ${state.corePath ?? 'bundled/missing'} (${state.coreVersion ?? 'unknown'})',
+      )
       ..writeln('status: ${state.engineStatus.name}')
-      ..writeln('nodes: ${state.enabledNodes.length}, subs: ${state.subscriptions.length}')
-      ..writeln('mode: ${state.settings.proxyMode.name}, tun: ${state.settings.tunEnabled}')
+      ..writeln(
+        'nodes: ${state.enabledNodes.length}, subs: ${state.subscriptions.length}',
+      )
+      ..writeln(
+        'mode: ${state.settings.proxyMode.name}, tun: ${state.settings.tunEnabled}',
+      )
       ..writeln('--- logs (${logs.length}) ---');
     for (final e in logs) {
-      buffer.writeln('[${e.time.toIso8601String()}] [${e.level.toUpperCase()}] [${e.source}] ${e.message}');
+      buffer.writeln(
+        '[${e.time.toIso8601String()}] [${e.level.toUpperCase()}] [${e.source}] ${e.message}',
+      );
     }
     return buffer.toString();
   }
@@ -475,7 +613,11 @@ String _fmtTime(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
 
 class _FullTabBar extends StatelessWidget {
-  const _FullTabBar({required this.index, required this.onChanged, required this.labels});
+  const _FullTabBar({
+    required this.index,
+    required this.onChanged,
+    required this.labels,
+  });
   final int index;
   final ValueChanged<int> onChanged;
   final List<String> labels;
@@ -487,7 +629,11 @@ class _FullTabBar extends StatelessWidget {
         for (var i = 0; i < labels.length; i++)
           ButtonSegment<int>(
             value: i,
-            label: Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis),
+            label: Text(
+              labels[i],
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
       ],
       selected: {index},
@@ -501,15 +647,23 @@ class _FullTabBar extends StatelessWidget {
         onChanged(next);
       },
       style: const ButtonStyle(
-        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8, vertical: 9)),
-        textStyle: WidgetStatePropertyAll(TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+        ),
+        textStyle: WidgetStatePropertyAll(
+          TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
       ),
     );
   }
 }
 
 class _LevelFilter extends StatelessWidget {
-  const _LevelFilter({required this.level, required this.onChanged, required this.isZh});
+  const _LevelFilter({
+    required this.level,
+    required this.onChanged,
+    required this.isZh,
+  });
   final String level;
   final ValueChanged<String> onChanged;
   final bool isZh;
@@ -539,8 +693,14 @@ class _LevelFilter extends StatelessWidget {
             ),
             backgroundColor: p.surface,
             selectedColor: p.accentSoft,
-            side: BorderSide(color: level == item.$1 ? p.accent.withValues(alpha: 0.45) : p.border),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(RoutaTheme.radiusSm)),
+            side: BorderSide(
+              color: level == item.$1
+                  ? p.accent.withValues(alpha: 0.45)
+                  : p.border,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
+            ),
             visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
@@ -552,7 +712,12 @@ class _LevelFilter extends StatelessWidget {
 }
 
 class _ConnectionTile extends StatelessWidget {
-  const _ConnectionTile({required this.connection, this.onClose, required this.onTap, this.closedAt});
+  const _ConnectionTile({
+    required this.connection,
+    this.onClose,
+    required this.onTap,
+    this.closedAt,
+  });
   final ConnectionInfo connection;
   final VoidCallback? onClose;
   final VoidCallback onTap;
@@ -577,16 +742,28 @@ class _ConnectionTile extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        c.destinationPort > 0 ? '${c.target}:${c.destinationPort}' : c.target,
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                        c.destinationPort > 0
+                            ? '${c.target}:${c.destinationPort}'
+                            : c.target,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      closedAt == null ? formatDuration(elapsed) : '${context.tr('关闭于', 'closed')} ${_fmtTime(closedAt!)}',
-                      style: TextStyle(fontSize: 11, color: p.muted, fontFamily: RoutaTheme.monoFont, fontFeatures: RoutaTheme.tabular),
+                      closedAt == null
+                          ? formatDuration(elapsed)
+                          : '${context.tr('关闭于', 'closed')} ${_fmtTime(closedAt!)}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: p.muted,
+                        fontFamily: RoutaTheme.monoFont,
+                        fontFeatures: RoutaTheme.tabular,
+                      ),
                     ),
                   ],
                 ),
@@ -596,24 +773,46 @@ class _ConnectionTile extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     if (c.processLabel.isNotEmpty)
-                      RoutaPill(label: c.processLabel, color: p.textSecondary, fontSize: 10, maxWidth: 130),
+                      RoutaPill(
+                        label: c.processLabel,
+                        color: p.textSecondary,
+                        fontSize: 10,
+                        maxWidth: 130,
+                      ),
                     if (c.network.isNotEmpty)
-                      RoutaPill(label: c.network.toUpperCase(), color: p.muted, mono: true, fontSize: 9.5),
+                      RoutaPill(
+                        label: c.network.toUpperCase(),
+                        color: p.muted,
+                        mono: true,
+                        fontSize: 9.5,
+                      ),
                     if (c.rule.isNotEmpty)
                       RoutaPill(
-                        label: c.rulePayload.isNotEmpty ? '${c.rule} · ${c.rulePayload}' : c.rule,
+                        label: c.rulePayload.isNotEmpty
+                            ? '${c.rule} · ${c.rulePayload}'
+                            : c.rule,
                         color: p.accent,
                         fontSize: 10,
                         maxWidth: 160,
                       ),
                     if (c.node.isNotEmpty)
-                      RoutaPill(label: c.node, color: p.textSecondary, fontSize: 10, maxWidth: 140),
+                      RoutaPill(
+                        label: c.node,
+                        color: p.textSecondary,
+                        fontSize: 10,
+                        maxWidth: 140,
+                      ),
                   ],
                 ),
                 const SizedBox(height: 5),
                 Text(
                   '↓ ${formatBytes(c.download)}   ↑ ${formatBytes(c.upload)}',
-                  style: TextStyle(fontSize: 11, color: p.muted, fontFamily: RoutaTheme.monoFont, fontFeatures: RoutaTheme.tabular),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: p.muted,
+                    fontFamily: RoutaTheme.monoFont,
+                    fontFeatures: RoutaTheme.tabular,
+                  ),
                 ),
               ],
             ),
@@ -628,7 +827,11 @@ class _ConnectionTile extends StatelessWidget {
           else
             Padding(
               padding: const EdgeInsets.only(right: 6),
-              child: Icon(Icons.chevron_right_rounded, size: 18, color: p.muted),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: p.muted,
+              ),
             ),
         ],
       ),
@@ -650,7 +853,12 @@ class _ConnectionActionsSheet extends ConsumerWidget {
     final c = connection;
     final host = c.host.isNotEmpty ? c.host : c.destinationIp;
 
-    Widget action(IconData icon, Color color, String title, VoidCallback onTap) {
+    Widget action(
+      IconData icon,
+      Color color,
+      String title,
+      VoidCallback onTap,
+    ) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: Material(
@@ -669,7 +877,13 @@ class _ConnectionActionsSheet extends ConsumerWidget {
                   Icon(icon, size: 18, color: color),
                   const SizedBox(width: 11),
                   Expanded(
-                    child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                      ),
+                    ),
                   ),
                   Icon(Icons.add_rounded, size: 17, color: p.muted),
                 ],
@@ -681,7 +895,12 @@ class _ConnectionActionsSheet extends ConsumerWidget {
     }
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 18 + MediaQuery.of(context).viewPadding.bottom),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        18 + MediaQuery.of(context).viewPadding.bottom,
+      ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -693,28 +912,70 @@ class _ConnectionActionsSheet extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(tr('快捷分流', 'Quick rule'), style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
                       Text(
-                        host.isEmpty ? '—' : '$host${c.destinationPort > 0 ? ':${c.destinationPort}' : ''}',
-                        style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12, color: p.muted),
+                        tr('快捷分流', 'Quick rule'),
+                        style: context.texts.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        host.isEmpty
+                            ? '—'
+                            : '$host${c.destinationPort > 0 ? ':${c.destinationPort}' : ''}',
+                        style: TextStyle(
+                          fontFamily: RoutaTheme.monoFont,
+                          fontSize: 12,
+                          color: p.muted,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
                 ),
-                IconButton(onPressed: () => Navigator.of(context).pop(), icon: Icon(Icons.close_rounded, color: p.muted)),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: Icon(Icons.close_rounded, color: p.muted),
+                ),
               ],
             ),
             const SizedBox(height: 10),
-            action(Icons.link_off_rounded, p.success, tr('始终直连', 'Always direct'),
-                () => controller.addRuleForConnection(c, const RouteTarget(TargetKind.direct))),
-            action(Icons.shield_outlined, p.accent, tr('始终代理', 'Always proxy'),
-                () => controller.addRuleForConnection(c, const RouteTarget(TargetKind.proxy))),
-            action(Icons.auto_awesome_rounded, p.accent, tr('自动优选', 'Auto select'),
-                () => controller.addRuleForConnection(c, const RouteTarget(TargetKind.auto))),
-            action(Icons.block_rounded, p.danger, tr('始终拦截', 'Always reject'),
-                () => controller.addRuleForConnection(c, const RouteTarget(TargetKind.reject))),
+            action(
+              Icons.link_off_rounded,
+              p.success,
+              tr('始终直连', 'Always direct'),
+              () => controller.addRuleForConnection(
+                c,
+                const RouteTarget(TargetKind.direct),
+              ),
+            ),
+            action(
+              Icons.shield_outlined,
+              p.accent,
+              tr('始终代理', 'Always proxy'),
+              () => controller.addRuleForConnection(
+                c,
+                const RouteTarget(TargetKind.proxy),
+              ),
+            ),
+            action(
+              Icons.auto_awesome_rounded,
+              p.accent,
+              tr('自动优选', 'Auto select'),
+              () => controller.addRuleForConnection(
+                c,
+                const RouteTarget(TargetKind.auto),
+              ),
+            ),
+            action(
+              Icons.block_rounded,
+              p.danger,
+              tr('始终拦截', 'Always reject'),
+              () => controller.addRuleForConnection(
+                c,
+                const RouteTarget(TargetKind.reject),
+              ),
+            ),
             _TargetPickerAction(
               icon: Icons.alt_route_rounded,
               title: tr('选择指定节点 / 节点组…', 'Choose node / group…'),
@@ -723,10 +984,14 @@ class _ConnectionActionsSheet extends ConsumerWidget {
                 Navigator.of(context).pop();
               },
             ),
-            if (Platform.isAndroid && c.process.isNotEmpty && (androidSdk == null || androidSdk! >= 29))
+            if (Platform.isAndroid &&
+                c.process.isNotEmpty &&
+                (androidSdk == null || androidSdk! >= 29))
               _TargetPickerAction(
                 icon: Icons.apps_rounded,
-                title: trArgs('按应用分流：{0}…', 'Per-app rule: {0}…', [c.processLabel]),
+                title: trArgs('按应用分流：{0}…', 'Per-app rule: {0}…', [
+                  c.processLabel,
+                ]),
                 onPicked: (target) {
                   controller.upsertAppRule(
                     identifier: c.process,
@@ -739,7 +1004,14 @@ class _ConnectionActionsSheet extends ConsumerWidget {
               ),
             if (state.scenes.isNotEmpty) ...[
               const SizedBox(height: 10),
-              Text(tr('归入场景', 'Add to scene'), style: TextStyle(fontSize: 12, color: p.muted, fontWeight: FontWeight.w600)),
+              Text(
+                tr('归入场景', 'Add to scene'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: p.muted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 7,
@@ -753,18 +1025,29 @@ class _ConnectionActionsSheet extends ConsumerWidget {
                         controller.addMatcherToScene(scene.id, c);
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
                         decoration: BoxDecoration(
                           color: p.surfaceAlt,
-                          borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
+                          borderRadius: BorderRadius.circular(
+                            RoutaTheme.radiusSm,
+                          ),
                           border: Border.all(color: p.border),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(scene.emoji, style: const TextStyle(fontSize: 13)),
-                            const SizedBox(width: 5),
-                            Text(scene.title(isZh), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                            SceneIcon(scene: scene, size: 26),
+                            const SizedBox(width: 6),
+                            Text(
+                              scene.title(isZh),
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -799,7 +1082,13 @@ class _LogRow extends StatelessWidget {
         children: [
           Text(
             _fmtTime(entry.time),
-            style: TextStyle(fontSize: 10.5, color: p.muted, fontFamily: RoutaTheme.monoFont, fontFeatures: RoutaTheme.tabular, height: 1.45),
+            style: TextStyle(
+              fontSize: 10.5,
+              color: p.muted,
+              fontFamily: RoutaTheme.monoFont,
+              fontFeatures: RoutaTheme.tabular,
+              height: 1.45,
+            ),
           ),
           const SizedBox(width: 6),
           Container(
@@ -812,7 +1101,11 @@ class _LogRow extends StatelessWidget {
             ),
             child: Text(
               entry.level == 'warning' ? 'WARN' : entry.level.toUpperCase(),
-              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: color),
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
             ),
           ),
           const SizedBox(width: 6),
@@ -822,7 +1115,9 @@ class _LogRow extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11.5,
                 height: 1.45,
-                color: entry.level == 'error' || entry.level == 'warning' ? color : p.text,
+                color: entry.level == 'error' || entry.level == 'warning'
+                    ? color
+                    : p.text,
                 fontFamily: RoutaTheme.monoFont,
               ),
             ),
@@ -833,9 +1128,12 @@ class _LogRow extends StatelessWidget {
   }
 }
 
-
 class _SubTabBar extends StatelessWidget {
-  const _SubTabBar({required this.labels, required this.index, required this.onChanged});
+  const _SubTabBar({
+    required this.labels,
+    required this.index,
+    required this.onChanged,
+  });
   final List<String> labels;
   final int index;
   final ValueChanged<int> onChanged;
@@ -847,7 +1145,11 @@ class _SubTabBar extends StatelessWidget {
         for (var i = 0; i < labels.length; i++)
           ButtonSegment<int>(
             value: i,
-            label: Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis),
+            label: Text(
+              labels[i],
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
       ],
       selected: {index},
@@ -861,8 +1163,12 @@ class _SubTabBar extends StatelessWidget {
         onChanged(next);
       },
       style: const ButtonStyle(
-        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
-        textStyle: WidgetStatePropertyAll(TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        ),
+        textStyle: WidgetStatePropertyAll(
+          TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
       ),
     );
   }
@@ -876,7 +1182,11 @@ class _LogLevelChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final options = const [('warn', 'Warn'), ('info', 'Info'), ('debug', 'Debug')];
+    final options = const [
+      ('warn', 'Warn'),
+      ('info', 'Info'),
+      ('debug', 'Debug'),
+    ];
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -894,7 +1204,9 @@ class _LogLevelChips extends StatelessWidget {
             backgroundColor: p.surfaceAlt,
             selectedColor: level == item.$1 ? p.accent : p.surfaceAlt,
             side: BorderSide(color: level == item.$1 ? p.accent : p.border),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(RoutaTheme.radiusXs)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
+            ),
             visualDensity: const VisualDensity(horizontal: -3, vertical: -3),
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -907,7 +1219,11 @@ class _LogLevelChips extends StatelessWidget {
 }
 
 class _TargetPickerAction extends ConsumerWidget {
-  const _TargetPickerAction({required this.icon, required this.title, required this.onPicked});
+  const _TargetPickerAction({
+    required this.icon,
+    required this.title,
+    required this.onPicked,
+  });
   final IconData icon;
   final String title;
   final ValueChanged<RouteTarget> onPicked;
@@ -937,7 +1253,10 @@ class _TargetPickerAction extends ConsumerWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13.5,
+                    ),
                   ),
                 ),
                 Icon(Icons.chevron_right_rounded, size: 17, color: p.muted),

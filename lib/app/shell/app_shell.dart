@@ -10,7 +10,6 @@ import '../../core/import/deep_link.dart';
 import '../../core/update/update_controller.dart';
 import '../../features/dashboard/dashboard_page.dart';
 import '../../features/proxies/proxies_page.dart';
-import '../../features/routing/routing_page.dart';
 import '../../features/settings/settings_page.dart';
 import '../l10n.dart';
 import '../state/app_controller.dart';
@@ -29,9 +28,13 @@ class _NavItem {
 }
 
 const _navItems = <_NavItem>[
-  _NavItem(Icons.home_outlined, Icons.home_rounded, '首页', 'Home'),
-  _NavItem(Icons.hub_outlined, Icons.hub_rounded, '节点', 'Proxies'),
-  _NavItem(Icons.alt_route_outlined, Icons.alt_route_rounded, '分流', 'Routing'),
+  _NavItem(
+    Icons.power_settings_new_outlined,
+    Icons.power_settings_new_rounded,
+    '连接',
+    'Connect',
+  ),
+  _NavItem(Icons.hub_outlined, Icons.hub_rounded, '线路', 'Proxies'),
   _NavItem(Icons.settings_outlined, Icons.settings_rounded, '设置', 'Settings'),
 ];
 
@@ -168,7 +171,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     final pages = <Widget>[
       DashboardPage(active: _index == 0, onOpenProxies: () => _goTo(1)),
       const ProxiesPage(),
-      const RoutingPage(),
       const SettingsPage(),
     ];
 

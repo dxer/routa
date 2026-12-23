@@ -16,7 +16,7 @@ object RoutaStrings {
     fun mode(language: String, proxyMode: String): String = when (proxyMode) {
         "global" -> tr(language, "全局模式", "Global")
         "direct" -> tr(language, "直连模式", "Direct")
-        else -> tr(language, "规则模式", "Rule")
+        else -> tr(language, "自动模式", "Auto")
     }
 
     fun actionDisconnect(language: String) = tr(language, "断开连接", "Disconnect")

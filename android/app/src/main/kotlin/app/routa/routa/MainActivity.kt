@@ -11,6 +11,8 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.Signature
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
@@ -26,6 +28,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -53,6 +56,7 @@ class MainActivity : FlutterActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val checkSeq = AtomicInteger(0)
     private val pendingChecks = ConcurrentHashMap<Int, MethodChannel.Result>()
+    private val appIconCache = ConcurrentHashMap<String, ByteArray>()
     private var pendingPrepareResult: MethodChannel.Result? = null
     private var pendingPickFileResult: MethodChannel.Result? = null
     private var pendingSaveFileResult: MethodChannel.Result? = null
@@ -408,6 +412,53 @@ class MainActivity : FlutterActivity() {
                         .sortedWith(compareBy({ it["isSystem"] == true }, { (it["label"] as String).lowercase() }))
                     runOnUiThread { result.success(apps) }
                 }
+            }
+            "getAppIcon" -> {
+                val pkg = call.argument<String>("packageName") ?: ""
+                if (pkg.isEmpty()) {
+                    result.success(null)
+                    return
+                }
+                thread(name = "routa-app-icon") {
+                    val bytes = appIconCache[pkg] ?: try {
+                        val drawable = packageManager.getApplicationIcon(pkg)
+                        val size = 96
+                        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                        val canvas = Canvas(bitmap)
+                        drawable.setBounds(0, 0, size, size)
+                        drawable.draw(canvas)
+                        val out = ByteArrayOutputStream()
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 92, out)
+                        bitmap.recycle()
+                        out.toByteArray().also { data ->
+                            if (appIconCache.size > 320) appIconCache.clear()
+                            appIconCache[pkg] = data
+                        }
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    runOnUiThread { result.success(bytes) }
+                }
+            }
+            "getSystemAccentColor" -> {
+                var color: Int? = null
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    try {
+                        val tv = android.util.TypedValue()
+                        val id = android.R.color.system_accent1_500
+                        resources.getValue(id, tv, true)
+                        color = if (tv.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT &&
+                            tv.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT
+                        ) tv.data else ContextCompat.getColor(this, id)
+                    } catch (_: Throwable) {
+                        color = try {
+                            ContextCompat.getColor(this, android.R.color.system_accent1_500)
+                        } catch (_: Throwable) {
+                            null
+                        }
+                    }
+                }
+                result.success(color)
             }
             "pickTextFile" -> {
                 pendingPickFileResult?.success(null)

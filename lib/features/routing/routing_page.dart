@@ -6,6 +6,7 @@ import '../../app/state/app_controller.dart';
 import '../../app/theme/routa_theme.dart';
 import '../../app/widgets/dialogs.dart';
 import '../../app/widgets/routa_widgets.dart';
+import '../../app/widgets/scene_icon.dart';
 import '../../core/models/routing.dart';
 import '../../core/routing/catalogs.dart';
 import '../../core/routing/route_inspector.dart';
@@ -88,288 +89,305 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
       }
     }).toList();
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(hPad, wide ? 14 : 6, hPad, 36),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1120),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              RoutaPageBar(
-                title: tr('分流', 'Routing'),
-                actions: [
-                  IconButton(
-                    tooltip: tr('规则集 (.srs)', 'Rule-sets (.srs)'),
-                    onPressed: () => _showRuleSetsDialog(context, ref),
-                    icon: Icon(
-                      Icons.dataset_outlined,
-                      size: 20,
-                      color: p.textSecondary,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: tr('应用分流', 'Per-app rule'),
-                    onPressed: () => showAppRuleEditorSheet(context, ref),
-                    icon: Icon(
-                      Icons.apps_rounded,
-                      size: 20,
-                      color: p.textSecondary,
-                    ),
-                  ),
-                  PopupMenuButton<String>(
-                    tooltip: tr('新建', 'New'),
-                    onSelected: (v) {
-                      if (v == 'rule') {
-                        showRuleEditorSheet(context, ref);
-                      } else if (v == 'scene') {
-                        showSceneEditorSheet(context, ref);
-                      } else if (v == 'app') {
-                        showAppRuleEditorSheet(context, ref);
-                      }
-                    },
-                    icon: Icon(
-                      Icons.add_rounded,
-                      size: 22,
-                      color: p.textSecondary,
-                    ),
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'rule',
-                        child: Text(tr('新建自定义规则', 'New rule')),
+    return Scaffold(
+      backgroundColor: p.bg,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(hPad, wide ? 14 : 6, hPad, 36),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  RoutaPageBar(
+                    leading: Navigator.of(context).canPop()
+                        ? IconButton(
+                            tooltip: MaterialLocalizations.of(context)
+                                .backButtonTooltip,
+                            onPressed: () => Navigator.of(context).maybePop(),
+                            icon: Icon(Icons.arrow_back_rounded, color: p.text),
+                          )
+                        : null,
+                    title: tr('分流', 'Routing'),
+                    actions: [
+                      IconButton(
+                        tooltip: tr('规则集 (.srs)', 'Rule-sets (.srs)'),
+                        onPressed: () => _showRuleSetsDialog(context, ref),
+                        icon: Icon(
+                          Icons.dataset_outlined,
+                          size: 20,
+                          color: p.textSecondary,
+                        ),
                       ),
-                      PopupMenuItem(
-                        value: 'app',
-                        child: Text(tr('新建应用分流', 'New app rule')),
+                      IconButton(
+                        tooltip: tr('应用分流', 'Per-app rule'),
+                        onPressed: () => showAppRuleEditorSheet(context, ref),
+                        icon: Icon(
+                          Icons.apps_rounded,
+                          size: 20,
+                          color: p.textSecondary,
+                        ),
                       ),
-                      PopupMenuItem(
-                        value: 'scene',
-                        child: Text(tr('新建场景卡片', 'New scene')),
+                      PopupMenuButton<String>(
+                        tooltip: tr('新建', 'New'),
+                        onSelected: (v) {
+                          if (v == 'rule') {
+                            showRuleEditorSheet(context, ref);
+                          } else if (v == 'scene') {
+                            showSceneEditorSheet(context, ref);
+                          } else if (v == 'app') {
+                            showAppRuleEditorSheet(context, ref);
+                          }
+                        },
+                        icon: Icon(
+                          Icons.add_rounded,
+                          size: 22,
+                          color: p.textSecondary,
+                        ),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'rule',
+                            child: Text(tr('新建自定义规则', 'New rule')),
+                          ),
+                          PopupMenuItem(
+                            value: 'app',
+                            child: Text(tr('新建应用分流', 'New app rule')),
+                          ),
+                          PopupMenuItem(
+                            value: 'scene',
+                            child: Text(tr('新建场景卡片', 'New scene')),
+                          ),
+                        ],
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 4),
+                  _InspectorCard(
+                    controller: _inspectCtrl,
+                    query: _inspectQuery,
+                    onInspect: _runInspect,
+                    onClear: () {
+                      _inspectCtrl.clear();
+                      setState(() => _inspectQuery = '');
+                    },
+                    state: state,
+                  ),
+                  const SizedBox(height: 18),
+                  SectionHeader(
+                    title: trArgs('场景 ({0}/{1})', 'Scenes ({0}/{1})', [
+                      enabledScenes,
+                      state.scenes.length,
+                    ]),
+                    trailing: TextButton.icon(
+                      onPressed: () => showSceneEditorSheet(context, ref),
+                      style: TextButton.styleFrom(
+                        foregroundColor: p.accent,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        minimumSize: const Size(0, 40),
+                      ),
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: Text(
+                        tr('新建', 'New'),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cols = constraints.maxWidth >= 900
+                          ? 3
+                          : (constraints.maxWidth >= 330 ? 2 : 1);
+                      const spacing = 12.0;
+                      final itemW =
+                          (constraints.maxWidth - spacing * (cols - 1)) / cols;
+                      return Wrap(
+                        spacing: spacing,
+                        runSpacing: spacing,
+                        children: [
+                          for (final scene in state.scenes)
+                            SizedBox(
+                              width: itemW,
+                              child: _SceneCardTile(
+                                scene: scene,
+                                state: state,
+                                onToggle: () =>
+                                    controller.toggleScene(scene.id),
+                                onEdit: () => showSceneEditorSheet(
+                                  context,
+                                  ref,
+                                  scene: scene,
+                                ),
+                                onPickTarget: () async {
+                                  final picked = await pickRouteTarget(
+                                    context,
+                                    ref,
+                                    current: scene.target,
+                                  );
+                                  if (picked != null) {
+                                    controller.updateScene(
+                                      scene.copyWith(target: picked),
+                                    );
+                                  }
+                                },
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  SectionHeader(
+                    title: trArgs('自定义规则 ({0}/{1})', 'Custom rules ({0}/{1})', [
+                      enabledRules,
+                      state.customRules.length,
+                    ]),
+                    trailing: TextButton.icon(
+                      onPressed: () => showRuleEditorSheet(context, ref),
+                      style: TextButton.styleFrom(
+                        foregroundColor: p.accent,
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: Text(
+                        tr('添加', 'Add'),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (state.customRules.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _RuleFilterChip(
+                            label: tr('全部', 'All'),
+                            active: _ruleFilter == 'all',
+                            onTap: () => setState(() => _ruleFilter = 'all'),
+                          ),
+                          const SizedBox(width: 6),
+                          _RuleFilterChip(
+                            label: tr('域名与 IP', 'Domain / IP'),
+                            active: _ruleFilter == 'domain',
+                            onTap: () => setState(() => _ruleFilter = 'domain'),
+                          ),
+                          const SizedBox(width: 6),
+                          _RuleFilterChip(
+                            label: tr('应用分流', 'Per-app'),
+                            active: _ruleFilter == 'app',
+                            onTap: () => setState(() => _ruleFilter = 'app'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (state.customRules.isEmpty)
+                    RoutaCard(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.playlist_add_rounded,
+                            size: 20,
+                            color: p.muted,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              tr('暂无自定义规则', 'No custom rules'),
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: p.textSecondary,
+                              ),
+                            ),
+                          ),
+                          RoutaButton(
+                            label: tr('应用分流', 'App rule'),
+                            variant: RoutaButtonVariant.outline,
+                            compact: true,
+                            onPressed: () =>
+                                showAppRuleEditorSheet(context, ref),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (filteredRules.isEmpty)
+                    RoutaCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Text(
+                        tr('该筛选下暂无规则', 'No rules match this filter'),
+                        style: TextStyle(fontSize: 13, color: p.muted),
+                      ),
+                    )
+                  else
+                    ReorderableListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      buildDefaultDragHandles: false,
+                      itemCount: filteredRules.length,
+                      onReorderItem: (oldIndex, newIndex) => _reorderRules(
+                        state.customRules,
+                        filteredRules,
+                        oldIndex,
+                        newIndex,
+                        controller,
+                      ),
+                      proxyDecorator: (child, index, animation) => Material(
+                        color: Colors.transparent,
+                        elevation: 0,
+                        child: child,
+                      ),
+                      itemBuilder: (context, index) {
+                        final rule = filteredRules[index];
+                        return Padding(
+                          key: ValueKey(rule.id),
+                          padding: const EdgeInsets.only(bottom: 7),
+                          child: _RuleTile(
+                            rule: rule,
+                            index: index,
+                            state: state,
+                            onToggle: () =>
+                                controller.toggleCustomRule(rule.id),
+                            onEdit: () =>
+                                showRuleEditorSheet(context, ref, rule: rule),
+                            onDelete: () =>
+                                controller.deleteCustomRule(rule.id),
+                          ),
+                        );
+                      },
+                    ),
+                  const SizedBox(height: 12),
+                  _FinalPolicyCard(
+                    state: state,
+                    onPick: () async {
+                      final picked = await pickRouteTarget(
+                        context,
+                        ref,
+                        current: state.settings.finalTarget,
+                      );
+                      if (picked != null) controller.setFinalTarget(picked);
+                    },
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
-              _InspectorCard(
-                controller: _inspectCtrl,
-                query: _inspectQuery,
-                onInspect: _runInspect,
-                onClear: () {
-                  _inspectCtrl.clear();
-                  setState(() => _inspectQuery = '');
-                },
-                state: state,
-              ),
-              const SizedBox(height: 18),
-              SectionHeader(
-                title: trArgs('场景 ({0}/{1})', 'Scenes ({0}/{1})', [
-                  enabledScenes,
-                  state.scenes.length,
-                ]),
-                trailing: TextButton.icon(
-                  onPressed: () => showSceneEditorSheet(context, ref),
-                  style: TextButton.styleFrom(
-                    foregroundColor: p.accent,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    minimumSize: const Size(0, 40),
-                  ),
-                  icon: const Icon(Icons.add_rounded, size: 16),
-                  label: Text(
-                    tr('新建', 'New'),
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final cols = constraints.maxWidth >= 900
-                      ? 3
-                      : (constraints.maxWidth >= 330 ? 2 : 1);
-                  const spacing = 12.0;
-                  final itemW =
-                      (constraints.maxWidth - spacing * (cols - 1)) / cols;
-                  return Wrap(
-                    spacing: spacing,
-                    runSpacing: spacing,
-                    children: [
-                      for (final scene in state.scenes)
-                        SizedBox(
-                          width: itemW,
-                          child: _SceneCardTile(
-                            scene: scene,
-                            state: state,
-                            onToggle: () => controller.toggleScene(scene.id),
-                            onEdit: () => showSceneEditorSheet(
-                              context,
-                              ref,
-                              scene: scene,
-                            ),
-                            onPickTarget: () async {
-                              final picked = await pickRouteTarget(
-                                context,
-                                ref,
-                                current: scene.target,
-                              );
-                              if (picked != null) {
-                                controller.updateScene(
-                                  scene.copyWith(target: picked),
-                                );
-                              }
-                            },
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 20),
-              SectionHeader(
-                title: trArgs('自定义规则 ({0}/{1})', 'Custom rules ({0}/{1})', [
-                  enabledRules,
-                  state.customRules.length,
-                ]),
-                trailing: TextButton.icon(
-                  onPressed: () => showRuleEditorSheet(context, ref),
-                  style: TextButton.styleFrom(
-                    foregroundColor: p.accent,
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  icon: const Icon(Icons.add_rounded, size: 16),
-                  label: Text(
-                    tr('添加', 'Add'),
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-              if (state.customRules.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _RuleFilterChip(
-                        label: tr('全部', 'All'),
-                        active: _ruleFilter == 'all',
-                        onTap: () => setState(() => _ruleFilter = 'all'),
-                      ),
-                      const SizedBox(width: 6),
-                      _RuleFilterChip(
-                        label: tr('域名与 IP', 'Domain / IP'),
-                        active: _ruleFilter == 'domain',
-                        onTap: () => setState(() => _ruleFilter = 'domain'),
-                      ),
-                      const SizedBox(width: 6),
-                      _RuleFilterChip(
-                        label: tr('应用分流', 'Per-app'),
-                        active: _ruleFilter == 'app',
-                        onTap: () => setState(() => _ruleFilter = 'app'),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
-              if (state.customRules.isEmpty)
-                RoutaCard(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.playlist_add_rounded,
-                        size: 20,
-                        color: p.muted,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          tr('暂无自定义规则', 'No custom rules'),
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            color: p.textSecondary,
-                          ),
-                        ),
-                      ),
-                      RoutaButton(
-                        label: tr('应用分流', 'App rule'),
-                        variant: RoutaButtonVariant.outline,
-                        compact: true,
-                        onPressed: () => showAppRuleEditorSheet(context, ref),
-                      ),
-                    ],
-                  ),
-                )
-              else if (filteredRules.isEmpty)
-                RoutaCard(
-                  padding: const EdgeInsets.all(14),
-                  child: Text(
-                    tr('该筛选下暂无规则', 'No rules match this filter'),
-                    style: TextStyle(fontSize: 13, color: p.muted),
-                  ),
-                )
-              else
-                ReorderableListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  buildDefaultDragHandles: false,
-                  itemCount: filteredRules.length,
-                  onReorderItem: (oldIndex, newIndex) => _reorderRules(
-                    state.customRules,
-                    filteredRules,
-                    oldIndex,
-                    newIndex,
-                    controller,
-                  ),
-                  proxyDecorator: (child, index, animation) => Material(
-                    color: Colors.transparent,
-                    elevation: 0,
-                    child: child,
-                  ),
-                  itemBuilder: (context, index) {
-                    final rule = filteredRules[index];
-                    return Padding(
-                      key: ValueKey(rule.id),
-                      padding: const EdgeInsets.only(bottom: 7),
-                      child: _RuleTile(
-                        rule: rule,
-                        index: index,
-                        state: state,
-                        onToggle: () => controller.toggleCustomRule(rule.id),
-                        onEdit: () =>
-                            showRuleEditorSheet(context, ref, rule: rule),
-                        onDelete: () => controller.deleteCustomRule(rule.id),
-                      ),
-                    );
-                  },
-                ),
-              const SizedBox(height: 12),
-              _FinalPolicyCard(
-                state: state,
-                onPick: () async {
-                  final picked = await pickRouteTarget(
-                    context,
-                    ref,
-                    current: state.settings.finalTarget,
-                  );
-                  if (picked != null) controller.setFinalTarget(picked);
-                },
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -632,8 +650,8 @@ class _SceneCardTile extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text(scene.emoji, style: const TextStyle(fontSize: 20)),
-                const SizedBox(width: 8),
+                SceneIcon(scene: scene, size: 40),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     scene.title(isZh),
@@ -988,13 +1006,7 @@ class _FinalPolicyCard extends StatelessWidget {
 // -----------------------------------------------------------------------------
 
 Future<void> _showRuleSetsDialog(BuildContext context, WidgetRef ref) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => const _RuleSetsSheet(),
-  );
+  return showEditorPage<void>(context, (_) => const _RuleSetsSheet());
 }
 
 class _RuleSetsSheet extends ConsumerWidget {
@@ -1013,7 +1025,7 @@ class _RuleSetsSheet extends ConsumerWidget {
         entries.where((e) => state.ruleSetStatus[e.id] == 'ok').length +
         custom.where((c) => state.ruleSetStatus[c.id] == 'ok').length;
     final busy = state.ruleSetStatus.values.any((s) => s == 'downloading');
-    final height = MediaQuery.of(context).size.height * 0.68;
+    final height = MediaQuery.of(context).size.height * 0.78;
 
     return SizedBox(
       height: height,
@@ -1204,9 +1216,9 @@ Future<void> _showAddCustomRuleSetDialog(
   BuildContext context,
   AppController controller,
 ) async {
-  final result = await showDialog<({String name, String url})>(
-    context: context,
-    builder: (_) => const _CustomRuleSetDialog(),
+  final result = await showEditorPage<({String name, String url})>(
+    context,
+    (_) => const _CustomRuleSetDialog(),
   );
   if (result != null) {
     await controller.addCustomRuleSet(name: result.name, url: result.url);
@@ -1252,62 +1264,51 @@ class _CustomRuleSetDialogState extends State<_CustomRuleSetDialog> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return AlertDialog(
-      title: Text(
-        tr('添加自定义规则集', 'Add custom rule-set'),
-        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+    return RoutaSubpageScaffold(
+      title: tr('添加自定义规则集', 'Add custom rule-set'),
+      bottom: RoutaButton(
+        label: tr('添加并下载', 'Add & download'),
+        icon: Icons.download_rounded,
+        expand: true,
+        onPressed: _submit,
       ),
-      content: SizedBox(
-        width: 340,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _nameCtrl,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: tr('名称（可选）', 'Name (optional)'),
-                hintText: tr('例如 我的流媒体规则', 'e.g. My streaming rules'),
-              ),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          TextField(
+            controller: _nameCtrl,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: tr('名称（可选）', 'Name (optional)'),
+              hintText: tr('例如 我的流媒体规则', 'e.g. My streaming rules'),
             ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _urlCtrl,
+            keyboardType: TextInputType.url,
+            maxLines: 3,
+            minLines: 1,
+            style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
+            decoration: const InputDecoration(
+              labelText: '.srs URL',
+              hintText: 'https://example.com/rules.srs',
+            ),
+          ),
+          if (_error != null) ...[
             const SizedBox(height: 10),
-            TextField(
-              controller: _urlCtrl,
-              keyboardType: TextInputType.url,
-              maxLines: 3,
-              minLines: 1,
-              style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
-              decoration: const InputDecoration(
-                labelText: '.srs URL',
-                hintText: 'https://example.com/rules.srs',
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              tr(
-                '支持任意远程二进制 .srs 规则集，添加后自动下载并可绑定到场景。',
-                'Any remote binary .srs rule-set; it will be downloaded and can be bound to scenes.',
-              ),
-              style: TextStyle(fontSize: 11.5, color: p.muted),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              Text(_error!, style: TextStyle(color: p.danger, fontSize: 12)),
-            ],
+            Text(_error!, style: TextStyle(color: p.danger, fontSize: 12.5)),
           ],
-        ),
+          const SizedBox(height: 12),
+          Text(
+            tr(
+              '支持任意远程二进制 .srs 规则集，添加后自动下载并可绑定到场景。',
+              'Any remote binary .srs rule-set; it will be downloaded and can be bound to scenes.',
+            ),
+            style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.45),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(tr('取消', 'Cancel')),
-        ),
-        FilledButton(
-          onPressed: _submit,
-          child: Text(tr('添加并下载', 'Add & download')),
-        ),
-      ],
     );
   }
 }

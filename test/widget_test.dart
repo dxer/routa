@@ -3,7 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Switch;
+import 'package:material_ui/material_ui.dart' show Icons, Switch, TextField;
 import 'package:routa/app/app.dart';
 import 'package:routa/app/state/app_controller.dart';
 import 'package:routa/core/engine/engine_service.dart';
@@ -11,123 +11,179 @@ import 'package:routa/core/models/routing.dart';
 import 'package:routa/core/routing/rule_set_manager.dart';
 import 'package:routa/core/storage/app_repository.dart';
 
+Future<({EngineService engine, ProviderContainer container, Directory dir})> _bootstrap(WidgetTester tester, String prefix) async {
+  final repo = await tester.runAsync(() => AppRepository.load());
+  final tempDir = Directory.systemTemp.createTempSync(prefix);
+  addTearDown(() {
+    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+  });
+  final ruleSets = RuleSetManager(tempDir);
+  final engine = EngineService(repo: repo!, ruleSets: ruleSets);
+  final container = ProviderContainer(
+    overrides: [
+      repositoryProvider.overrideWithValue(repo),
+      ruleSetManagerProvider.overrideWithValue(ruleSets),
+      engineProvider.overrideWithValue(engine),
+    ],
+  );
+  addTearDown(container.dispose);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(container: container, child: const RoutaApp()),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 200));
+  return (engine: engine, container: container, dir: tempDir);
+}
+
 void main() {
-  testWidgets('Routa shell renders 4 main navigation destinations with monitor in home', (WidgetTester tester) async {
-    final repo = await tester.runAsync(() => AppRepository.load());
-    final tempDir = Directory.systemTemp.createTempSync('routa_widget_test_');
-    addTearDown(() {
-      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
-    });
-    final ruleSets = RuleSetManager(tempDir);
-    final engine = EngineService(repo: repo!, ruleSets: ruleSets);
+  testWidgets('Routa shell renders 3 main tabs and activity is a secondary page', (WidgetTester tester) async {
+    final ctx = await _bootstrap(tester, 'routa_widget_test_');
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          repositoryProvider.overrideWithValue(repo),
-          ruleSetManagerProvider.overrideWithValue(ruleSets),
-          engineProvider.overrideWithValue(engine),
-        ],
-        child: const RoutaApp(),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    expect(find.text('首页'), findsAtLeastNWidgets(1));
-    expect(find.text('节点'), findsAtLeastNWidgets(1));
-    expect(find.text('分流'), findsAtLeastNWidgets(1));
+    expect(find.text('连接'), findsAtLeastNWidgets(1));
+    expect(find.text('线路'), findsAtLeastNWidgets(1));
     expect(find.text('设置'), findsAtLeastNWidgets(1));
-    expect(find.text('监控'), findsAtLeastNWidgets(1));
+    expect(find.text('分流'), findsNothing);
 
-    // Monitoring is hosted inside Home as a secondary tab.
-    await tester.tap(find.text('监控').last);
+    // Activity is reached from the live activity card on Connect.
+    final activityLabel = find.text('活动与日志').first;
+    await tester.ensureVisible(activityLabel);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('概览'), findsAtLeastNWidgets(1));
+    await tester.tap(activityLabel);
+    await tester.pumpAndSettle();
+    expect(find.text('活动与日志'), findsAtLeastNWidgets(1));
+    expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.text('节点').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.tap(find.text('分流').last);
+    await tester.tap(find.text('线路').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
     await tester.tap(find.text('设置').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('连接与网络'), findsOneWidget);
+    expect(find.text('分流与规则'), findsAtLeastNWidgets(1));
 
-    await tester.runAsync(() => engine.dispose());
+    await tester.runAsync(() => ctx.engine.dispose());
   });
 
-  testWidgets('Populated 4 tabs and home monitor have no layout overflow on narrow phone (360x780)', (WidgetTester tester) async {
+  testWidgets('Populated 3 tabs and activity page have no layout overflow on narrow phone (360x780)', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final repo = await tester.runAsync(() => AppRepository.load());
-    final tempDir = Directory.systemTemp.createTempSync('routa_overflow_test_');
-    addTearDown(() {
-      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
-    });
-    final ruleSets = RuleSetManager(tempDir);
-    final engine = EngineService(repo: repo!, ruleSets: ruleSets);
-
-    final container = ProviderContainer(
-      overrides: [
-        repositoryProvider.overrideWithValue(repo),
-        ruleSetManagerProvider.overrideWithValue(ruleSets),
-        engineProvider.overrideWithValue(engine),
-      ],
-    );
-    addTearDown(container.dispose);
-
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const RoutaApp(),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    // Load demo data so cards, badges, quota bars, and groups are all rendered.
-    container.read(appControllerProvider.notifier).loadDemoData();
+    final ctx = await _bootstrap(tester, 'routa_overflow_test_');
+    ctx.container.read(appControllerProvider.notifier).loadDemoData();
     await tester.pump();
     await tester.pump(const Duration(seconds: 4));
 
-    for (final tab in ['首页', '节点', '分流', '设置']) {
+    for (final tab in ['连接', '线路', '设置']) {
       await tester.tap(find.text(tab).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
     }
-    await tester.tap(find.text('首页').last);
+    await tester.tap(find.text('连接').last);
     await tester.pump();
-    await tester.tap(find.text('监控').last);
+    final activityLabel = find.text('活动与日志').first;
+    await tester.ensureVisible(activityLabel);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(activityLabel);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
 
-    // Check English mode and dark theme on the same narrow viewport too.
-    container.read(appControllerProvider.notifier).setLanguage('en');
-    container.read(appControllerProvider.notifier).updateSettings(
-          container.read(appControllerProvider).settings.copyWith(themeMode: 'dark'),
+    // English + dark theme on the same narrow viewport.
+    ctx.container.read(appControllerProvider.notifier).setLanguage('en');
+    ctx.container.read(appControllerProvider.notifier).updateSettings(
+          ctx.container.read(appControllerProvider).settings.copyWith(themeMode: 'dark'),
         );
     await tester.pump();
     await tester.pump(const Duration(seconds: 4));
-    for (final tab in ['Home', 'Proxies', 'Routing', 'Settings']) {
+    for (final tab in ['Connect', 'Proxies', 'Settings']) {
       await tester.tap(find.text(tab).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
     }
-    await tester.tap(find.text('Home').last);
+    await tester.tap(find.text('Connect').last);
     await tester.pump();
-    await tester.tap(find.text('Monitor').last);
+    final activityLabelEn = find.text('Activity & logs').first;
+    await tester.ensureVisible(activityLabelEn);
+    await tester.pump();
+    await tester.tap(activityLabelEn);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+
+    await tester.runAsync(() => ctx.engine.dispose());
+  });
+
+  testWidgets('Settings hub opens secondary pages without overflow', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ctx = await _bootstrap(tester, 'routa_settings_nav_test_');
+    ctx.container.read(appControllerProvider.notifier).loadDemoData();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.tap(find.text('设置').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    await tester.runAsync(() => engine.dispose());
+    Future<void> openAndBack(String label) async {
+      final target = find.text(label).first;
+      await tester.ensureVisible(target);
+      await tester.pump();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.arrow_back_rounded), findsAtLeastNWidgets(1));
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
+      await tester.pumpAndSettle();
+    }
+
+    await openAndBack('DNS');
+    await openAndBack('高级连接');
+    await openAndBack('Tailscale');
+    await openAndBack('外观与语言');
+    await openAndBack('自动化');
+    await openAndBack('更新与关于');
+    await openAndBack('备份与同步');
+    await openAndBack('分流与规则');
+    await openAndBack('诊断与内核');
+
+    // Repeat in English to validate longer labels on the narrow viewport.
+    ctx.container.read(appControllerProvider.notifier).setLanguage('en');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await openAndBack('Advanced connection');
+    await openAndBack('Appearance & language');
+    await openAndBack('Updates & about');
+    await openAndBack('Routing & rules');
+    await openAndBack('Diagnostics & core');
+
+    await tester.runAsync(() => ctx.engine.dispose());
+  });
+
+  testWidgets('Add subscription opens as a full editor page on a narrow phone', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ctx = await _bootstrap(tester, 'routa_editor_page_test_');
+    await tester.tap(find.text('线路').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加订阅'));
+    await tester.pumpAndSettle();
+    expect(find.text('添加订阅'), findsAtLeastNWidgets(1));
+    expect(find.byType(TextField), findsAtLeastNWidgets(1));
+    await tester.tap(find.byTooltip('关闭').first);
+    await tester.pumpAndSettle();
+    expect(find.text('添加订阅'), findsNothing);
+
+    await tester.runAsync(() => ctx.engine.dispose());
   });
 
   testWidgets('Proxies page shows custom group badge and locks disabled subscriptions', (WidgetTester tester) async {
@@ -136,36 +192,11 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final repo = await tester.runAsync(() => AppRepository.load());
-    final tempDir = Directory.systemTemp.createTempSync('routa_proxies_test_');
-    addTearDown(() {
-      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
-    });
-    final ruleSets = RuleSetManager(tempDir);
-    final engine = EngineService(repo: repo!, ruleSets: ruleSets);
-
-    final container = ProviderContainer(
-      overrides: [
-        repositoryProvider.overrideWithValue(repo),
-        ruleSetManagerProvider.overrideWithValue(ruleSets),
-        engineProvider.overrideWithValue(engine),
-      ],
-    );
-    addTearDown(container.dispose);
-
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const RoutaApp(),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    final ctrl = container.read(appControllerProvider.notifier);
+    final ctx = await _bootstrap(tester, 'routa_proxies_test_');
+    final ctrl = ctx.container.read(appControllerProvider.notifier);
     ctrl.loadDemoData();
     await tester.pump();
-    final sub = container.read(appControllerProvider).subscriptions.first;
+    final sub = ctx.container.read(appControllerProvider).subscriptions.first;
     ctrl.addCustomGroup(
       CustomNodeGroup(
         id: 'ai',
@@ -177,16 +208,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 4));
 
-    // Switch to Proxies tab.
-    await tester.tap(find.text('节点').last);
+    await tester.tap(find.text('线路').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    // Custom node group has explicit "节点组" badge.
     expect(find.text('AI 专线'), findsOneWidget);
     expect(find.text('节点组'), findsOneWidget);
-
-    // Subscriptions start collapsed -> nodes are hidden until the header is tapped.
     expect(find.text(sub.name), findsOneWidget);
     expect(find.text(sub.nodes.last.name), findsNothing);
 
@@ -195,7 +222,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text(sub.nodes.last.name), findsOneWidget);
 
-    // Turn subscription OFF -> it collapses and tapping its header cannot expand it.
     await tester.tap(find.byType(Switch).first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
@@ -206,6 +232,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text(sub.nodes.last.name), findsNothing);
 
-    await tester.runAsync(() => engine.dispose());
+    await tester.runAsync(() => ctx.engine.dispose());
   });
 }

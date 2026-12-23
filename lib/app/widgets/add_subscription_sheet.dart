@@ -10,12 +10,10 @@ import '../theme/routa_theme.dart';
 import 'routa_widgets.dart';
 
 Future<void> showAddSubscriptionSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => const _AddSubscriptionSheet(),
+  return showEditorPage<void>(
+    context,
+    (_) => const _AddSubscriptionSheet(),
+    maxWidth: 620,
   );
 }
 

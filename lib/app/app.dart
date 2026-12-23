@@ -16,6 +16,10 @@ import 'shell/app_shell.dart';
 import 'state/app_controller.dart';
 import 'theme/routa_theme.dart';
 
+/// Android 12+ system accent color, resolved once at startup and overridden in
+/// main() when available. Falls back to the brand accent when null.
+final systemAccentProvider = Provider<Color?>((ref) => null);
+
 class RoutaApp extends ConsumerStatefulWidget {
   const RoutaApp({super.key});
 
@@ -180,7 +184,10 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
     final settings = ref.watch(appControllerProvider.select((s) => s.settings));
     final language = AppLanguage.fromCode(settings.language);
     L10n.setLanguage(language);
-    final accent = RoutaPalette.accentColor(settings.accent);
+    final systemAccent = ref.watch(systemAccentProvider);
+    final accent = settings.dynamicColor && systemAccent != null
+        ? systemAccent
+        : RoutaPalette.accentColor(settings.accent);
     final themeMode = switch (settings.themeMode) {
       'light' => ThemeMode.light,
       'dark' => ThemeMode.dark,
@@ -204,7 +211,7 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
 String proxyModeLabel(ProxyMode mode, bool isZh) {
   switch (mode) {
     case ProxyMode.rule:
-      return trForBool(isZh, '规则', 'Rule');
+      return trForBool(isZh, '自动', 'Auto');
     case ProxyMode.global:
       return trForBool(isZh, '全局', 'Global');
     case ProxyMode.direct:

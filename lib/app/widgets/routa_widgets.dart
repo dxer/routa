@@ -4,6 +4,40 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n.dart';
 import '../theme/routa_theme.dart';
 
+/// Opens a full-screen editor dialog page. Replaces cramped bottom-sheet
+/// editors while keeping existing form widgets intact.
+Future<T?> showEditorPage<T>(
+  BuildContext context,
+  WidgetBuilder builder, {
+  double maxWidth = 620,
+}) {
+  return Navigator.of(context).push<T>(
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (ctx) {
+        final p = ctx.palette;
+        return Scaffold(
+          backgroundColor: p.bg,
+          resizeToAvoidBottomInset: true,
+          body: SafeArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: MediaQuery.removeViewInsets(
+                  context: ctx,
+                  removeBottom: true,
+                  child: builder(ctx),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
 class RoutaCard extends StatelessWidget {
   const RoutaCard({
     super.key,
@@ -115,6 +149,239 @@ class RoutaPageBar extends StatelessWidget {
             Row(mainAxisSize: MainAxisSize.min, children: actions),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Full-width secondary page shell used by settings details and editors.
+/// Keeps the back affordance, generous Material 3 title and a sane max width
+/// on tablets and Windows.
+class RoutaSubpageScaffold extends StatelessWidget {
+  const RoutaSubpageScaffold({
+    super.key,
+    required this.title,
+    required this.child,
+    this.actions = const [],
+    this.bottom,
+    this.maxWidth = 760,
+    this.resizeToAvoidBottomInset = true,
+  });
+
+  final String title;
+  final Widget child;
+  final List<Widget> actions;
+  final Widget? bottom;
+  final double maxWidth;
+  final bool resizeToAvoidBottomInset;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Scaffold(
+      backgroundColor: p.bg,
+      resizeToAvoidBottomInset: resizeToAvoidBottomInset,
+      body: SafeArea(
+        bottom: bottom == null,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 8, 4),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: MaterialLocalizations.of(context)
+                            .backButtonTooltip,
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: Icon(Icons.arrow_back_rounded, color: p.text),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.texts.headlineSmall?.copyWith(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      if (actions.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Row(mainAxisSize: MainAxisSize.min, children: actions),
+                      ],
+                    ],
+                  ),
+                ),
+                Expanded(child: child),
+              ],
+            ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: bottom == null
+          ? null
+          : ColoredBox(
+              color: p.surface,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  child: bottom,
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+/// Settings hub row: title + summary value + chevron, opens a detail page.
+class SettingNavRow extends StatelessWidget {
+  const SettingNavRow({
+    super.key,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.icon,
+    this.value,
+    this.monoValue = false,
+    this.valueColor,
+    this.iconWidget,
+  });
+
+  final String title;
+  final String? subtitle;
+  final IconData? icon;
+  final Widget? iconWidget;
+  final String? value;
+  final bool monoValue;
+  final Color? valueColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SettingRow(
+      title: title,
+      subtitle: subtitle,
+      icon: iconWidget == null ? icon : null,
+      onTap: onTap,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (iconWidget != null) ...[iconWidget!, const SizedBox(width: 10)],
+          if (value != null && value!.isNotEmpty)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 150),
+              child: Text(
+                value!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  color: valueColor ?? p.textSecondary,
+                  fontFamily: monoValue ? RoutaTheme.monoFont : null,
+                  fontFeatures: monoValue ? RoutaTheme.tabular : null,
+                ),
+              ),
+            ),
+          const SizedBox(width: 2),
+          Icon(Icons.chevron_right_rounded, size: 20, color: p.textSecondary),
+        ],
+      ),
+    );
+  }
+}
+
+/// Material 3 single-choice list row used inside secondary settings pages.
+class RoutaChoiceRow extends StatelessWidget {
+  const RoutaChoiceRow({
+    super.key,
+    required this.title,
+    required this.selected,
+    required this.onTap,
+    this.subtitle,
+    this.icon,
+  });
+
+  final String title;
+  final String? subtitle;
+  final IconData? icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: Row(
+            children: [
+              if (icon != null) ...[
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: selected ? p.accentSoft : p.surfaceAlt,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 19,
+                    color: selected ? p.accent : p.textSecondary,
+                  ),
+                ),
+                const SizedBox(width: 14),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w500,
+                        color: p.text,
+                      ),
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: p.textSecondary,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                size: 22,
+                color: selected ? p.accent : p.textSecondary,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

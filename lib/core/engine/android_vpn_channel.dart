@@ -388,6 +388,30 @@ class AndroidVpnChannel {
     }
   }
 
+  static Future<Uint8List?> getAppIcon(String packageName) async {
+    if (!isSupported) return null;
+    try {
+      return await _method.invokeMethod<Uint8List>('getAppIcon', {
+        'packageName': packageName,
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Returns the Android 12+ system accent ARGB color, if available.
+  static Future<int?> getSystemAccentColor() async {
+    if (!isSupported) return null;
+    try {
+      final value = await _method.invokeMethod<int>('getSystemAccentColor');
+      if (value == null) return null;
+      // MethodChannel may sign-extend 32-bit ARGB values to negative ints.
+      return value & 0xFFFFFFFF;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<List<AndroidAppInfo>> getInstalledApps() async {
     if (!isSupported) return const [];
     try {

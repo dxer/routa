@@ -13,6 +13,8 @@ import '../../app/widgets/qr_scan_page.dart';
 import '../../app/widgets/routa_widgets.dart';
 import '../../core/backup/backup_service.dart';
 import '../../core/models/app_settings.dart';
+import '../../core/utils/local_dialog.dart';
+import '../settings/pages/settings_common.dart';
 
 class BackupSyncPage extends ConsumerStatefulWidget {
   const BackupSyncPage({super.key});
@@ -76,7 +78,11 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     final ok = await showConfirmDialog(
       context,
       title: tr('恢复此本地快照？', 'Restore this snapshot?'),
-      message: trArgs('{0} 的快照将覆盖当前配置（恢复前会再次保存当前状态）。', 'The snapshot from {0} will replace the current configuration (current state is snapshotted first).', [_fmtTime(snap.modifiedAt)]),
+      message: trArgs(
+        '{0} 的快照将覆盖当前配置（恢复前会再次保存当前状态）。',
+        'The snapshot from {0} will replace the current configuration (current state is snapshotted first).',
+        [_fmtTime(snap.modifiedAt)],
+      ),
       confirmLabel: tr('恢复', 'Restore'),
       danger: true,
     );
@@ -106,6 +112,57 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     try {
       await snap.file.delete();
     } catch (_) {}
+    _reloadSnapshots();
+  }
+
+  Future<void> _exportBackup() async {
+    final ctrl = ref.read(appControllerProvider.notifier);
+    final content = ctrl.buildBackupJson();
+    try {
+      final saved = await LocalDialog.saveTextFile(
+        suggestedName: 'routa-backup.json',
+        content: content,
+        title: tr('导出备份', 'Export backup'),
+      );
+      if (saved != null && mounted) {
+        _toast(tr('已导出备份', 'Backup exported'));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _toast(trArgs('导出失败：{0}', 'Export failed: {0}', [e]));
+    }
+  }
+
+  Future<void> _importBackup() async {
+    if (!LocalDialog.supportsFilePicker) {
+      await _openPasteBackup();
+      return;
+    }
+    final text = await LocalDialog.pickTextFileContent(
+      title: tr('选择备份文件', 'Select backup'),
+    );
+    if (!mounted || text == null) return;
+    if (text.trim().isEmpty) {
+      _toast(tr('文件内容为空', 'The selected file is empty'));
+      return;
+    }
+    final ok = await showConfirmDialog(
+      context,
+      title: tr('恢复备份？', 'Restore backup?'),
+      message: tr('当前配置将被覆盖。', 'Current configuration will be replaced.'),
+      confirmLabel: tr('恢复', 'Restore'),
+      danger: true,
+    );
+    if (ok) {
+      await ref.read(appControllerProvider.notifier).importBackup(text);
+      _reloadSnapshots();
+    }
+  }
+
+  Future<void> _openPasteBackup() async {
+    await Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const _PasteBackupPage()));
     _reloadSnapshots();
   }
 
@@ -149,11 +206,14 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
   }
 
   Future<void> _editWebDavPassword(AppSettings settings) async {
-    final result = await showDialog<String>(
+    final result = await showSettingsTextPage(
       context: context,
-      builder: (_) => _PasswordPromptDialog(initial: settings.webDavPassword),
+      title: tr('WebDAV 密码', 'WebDAV password'),
+      label: tr('密码（仅保存在本机）', 'Password (stored locally only)'),
+      initial: settings.webDavPassword,
+      obscureText: true,
     );
-    if (result == null) return;
+    if (result == null || !mounted) return;
     _update(settings.copyWith(webDavPassword: result));
   }
 
@@ -237,7 +297,11 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     return showConfirmDialog(
       context,
       title: tr('从 WebDAV 恢复备份？', 'Restore backup from WebDAV?'),
-      message: trArgs('{0}\n将覆盖当前配置（恢复前会自动创建本地快照，且不含敏感凭据）。', '{1}\nCurrent configuration will be replaced (a local snapshot is created first; secrets are excluded).', [_summaryLabel(summary, true), _summaryLabel(summary, false)]),
+      message: trArgs(
+        '{0}\n将覆盖当前配置（恢复前会自动创建本地快照，且不含敏感凭据）。',
+        '{1}\nCurrent configuration will be replaced (a local snapshot is created first; secrets are excluded).',
+        [_summaryLabel(summary, true), _summaryLabel(summary, false)],
+      ),
       confirmLabel: tr('恢复', 'Restore'),
       danger: true,
     );
@@ -258,7 +322,10 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
               .copyWith(lastSyncEpochMs: DateTime.now().millisecondsSinceEpoch),
         );
         _toast(
-          tr('云端没有备份，已上传本地配置', 'No remote backup yet; uploaded local configuration'),
+          tr(
+            '云端没有备份，已上传本地配置',
+            'No remote backup yet; uploaded local configuration',
+          ),
         );
         return;
       }
@@ -278,14 +345,20 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
             summary,
             localTime,
             isZh,
-            reason: tr('云端与本地时间接近，请手动选择要保留的版本', 'Remote and local timestamps are close; choose which version to keep'),
+            reason: tr(
+              '云端与本地时间接近，请手动选择要保留的版本',
+              'Remote and local timestamps are close; choose which version to keep',
+            ),
           );
         } else if (diff > Duration.zero) {
           choice = await _askConflict(
             summary,
             localTime,
             isZh,
-            reason: tr('云端备份更新（时间戳优先）', 'Remote backup is newer (timestamp policy)'),
+            reason: tr(
+              '云端备份更新（时间戳优先）',
+              'Remote backup is newer (timestamp policy)',
+            ),
           );
         } else {
           await client.upload(localPayload);
@@ -333,9 +406,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
               .settings
               .copyWith(lastSyncEpochMs: DateTime.now().millisecondsSinceEpoch),
         );
-        _toast(
-          tr('已用本地配置覆盖云端', 'Uploaded local configuration to the server'),
-        );
+        _toast(tr('已用本地配置覆盖云端', 'Uploaded local configuration to the server'));
       }
     });
   }
@@ -380,8 +451,20 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                   title: tr('本地当前配置', 'This device'),
                   lines: [
                     trArgs('修改时间：{0}', 'Modified: {0}', [_fmtTime(localTime)]),
-                    trArgs('{0} 个订阅 · {1} 个节点', '{0} subscriptions · {1} nodes', [state.subscriptions.length, state.subscriptions.fold<int>(0, (a, s) => a + s.nodes.length)]),
-                    trArgs('{0} 条自定义规则', '{0} custom rules', [state.customRules.length]),
+                    trArgs(
+                      '{0} 个订阅 · {1} 个节点',
+                      '{0} subscriptions · {1} nodes',
+                      [
+                        state.subscriptions.length,
+                        state.subscriptions.fold<int>(
+                          0,
+                          (a, s) => a + s.nodes.length,
+                        ),
+                      ],
+                    ),
+                    trArgs('{0} 条自定义规则', '{0} custom rules', [
+                      state.customRules.length,
+                    ]),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -389,14 +472,25 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                   title: tr('云端备份', 'Remote backup'),
                   lines: [
                     if (remote.exportedAt != null)
-                      trArgs('导出时间：{0}', 'Exported: {0}', [_fmtTime(remote.exportedAt!)]),
-                    trArgs('{0} 个订阅 · {1} 个节点', '{0} subscriptions · {1} nodes', [remote.subscriptionCount, remote.nodeCount]),
-                    trArgs('{0} 条自定义规则', '{0} custom rules', [remote.ruleCount]),
+                      trArgs('导出时间：{0}', 'Exported: {0}', [
+                        _fmtTime(remote.exportedAt!),
+                      ]),
+                    trArgs(
+                      '{0} 个订阅 · {1} 个节点',
+                      '{0} subscriptions · {1} nodes',
+                      [remote.subscriptionCount, remote.nodeCount],
+                    ),
+                    trArgs('{0} 条自定义规则', '{0} custom rules', [
+                      remote.ruleCount,
+                    ]),
                   ],
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  tr('恢复云端前会自动保存一份本地快照。', 'A local snapshot is saved before restoring the remote backup.'),
+                  tr(
+                    '恢复云端前会自动保存一份本地快照。',
+                    'A local snapshot is saved before restoring the remote backup.',
+                  ),
                   style: TextStyle(fontSize: 11.5, color: p.muted),
                 ),
               ],
@@ -472,7 +566,11 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       final ok = await showConfirmDialog(
         context,
         title: tr('恢复局域网的备份？', 'Restore LAN backup?'),
-        message: trArgs('{0}\n将覆盖当前配置（恢复前会自动创建本地快照）。', '{1}\nCurrent configuration will be replaced (a local snapshot is created first).', [_summaryLabel(summary, true), _summaryLabel(summary, false)]),
+        message: trArgs(
+          '{0}\n将覆盖当前配置（恢复前会自动创建本地快照）。',
+          '{1}\nCurrent configuration will be replaced (a local snapshot is created first).',
+          [_summaryLabel(summary, true), _summaryLabel(summary, false)],
+        ),
         confirmLabel: tr('恢复', 'Restore'),
         danger: true,
       );
@@ -635,7 +733,10 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
               ],
               const SizedBox(height: 6),
               Text(
-                tr('备份会自动剔除 Tailscale Auth Key 与 WebDAV 密码，只保留在本机。', 'Backups strip the Tailscale auth key and WebDAV password; they stay on this device.'),
+                tr(
+                  '备份会自动剔除 Tailscale Auth Key 与 WebDAV 密码，只保留在本机。',
+                  'Backups strip the Tailscale auth key and WebDAV password; they stay on this device.',
+                ),
                 style: TextStyle(fontSize: 11.5, color: p.muted),
               ),
             ],
@@ -655,7 +756,10 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                tr('两台设备连接同一 Wi-Fi，一台生成二维码/链接，另一台扫码或粘贴链接即可恢复。分享链接 5 分钟内有效且只能使用一次。', 'Connect both devices to the same Wi-Fi: one device shows a QR/link, the other scans or pastes it to restore. Links expire in 5 minutes and work once.'),
+                tr(
+                  '两台设备连接同一 Wi-Fi，一台生成二维码/链接，另一台扫码或粘贴链接即可恢复。分享链接 5 分钟内有效且只能使用一次。',
+                  'Connect both devices to the same Wi-Fi: one device shows a QR/link, the other scans or pastes it to restore. Links expire in 5 minutes and work once.',
+                ),
                 style: TextStyle(
                   fontSize: 12.5,
                   height: 1.4,
@@ -744,7 +848,10 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 children: [
                   Expanded(
                     child: Text(
-                      tr('启动时自动创建快照（12 小时间隔），恢复配置前也会自动保存一份。', 'Snapshots are created at launch (12 h throttle) and before any restore.'),
+                      tr(
+                        '启动时自动创建快照（12 小时间隔），恢复配置前也会自动保存一份。',
+                        'Snapshots are created at launch (12 h throttle) and before any restore.',
+                      ),
                       style: TextStyle(
                         fontSize: 11.5,
                         height: 1.35,
@@ -831,6 +938,60 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       ],
     );
 
+    final fileBackup = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 18),
+        SectionHeader(title: tr('文件备份', 'Backup files')),
+        SettingsGroup(
+          children: [
+            SettingRow(
+              icon: Icons.file_download_outlined,
+              title: tr('导出配置', 'Export backup'),
+              subtitle: tr(
+                '保存 JSON 备份到本机或云盘',
+                'Save a JSON backup to local files or cloud storage',
+              ),
+              onTap: busy ? null : _exportBackup,
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: p.textSecondary,
+              ),
+            ),
+            SettingRow(
+              icon: Icons.file_upload_outlined,
+              title: tr('导入备份', 'Import backup'),
+              subtitle: tr(
+                '从 JSON 文件恢复配置',
+                'Restore configuration from a JSON file',
+              ),
+              onTap: busy ? null : _importBackup,
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: p.textSecondary,
+              ),
+            ),
+            SettingRow(
+              icon: Icons.content_paste_go_rounded,
+              title: tr('粘贴备份文本', 'Paste backup JSON'),
+              subtitle: tr(
+                '手动粘贴 JSON 内容恢复',
+                'Restore by pasting JSON manually',
+              ),
+              onTap: busy ? null : _openPasteBackup,
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: p.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -855,7 +1016,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [webDav, lan, snapshots],
+                      children: [webDav, lan, snapshots, fileBackup],
                     ),
                   ),
                 ),
@@ -873,6 +1034,102 @@ enum _SyncChoice { cancel, restoreRemote, uploadLocal }
 String _fmtTime(DateTime t) {
   String p2(int v) => v.toString().padLeft(2, '0');
   return '${t.year}-${p2(t.month)}-${p2(t.day)} ${p2(t.hour)}:${p2(t.minute)}:${p2(t.second)}';
+}
+
+class _PasteBackupPage extends ConsumerStatefulWidget {
+  const _PasteBackupPage();
+
+  @override
+  ConsumerState<_PasteBackupPage> createState() => _PasteBackupPageState();
+}
+
+class _PasteBackupPageState extends ConsumerState<_PasteBackupPage> {
+  final _ctrl = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _restore() async {
+    if (_busy || _ctrl.text.trim().isEmpty) return;
+    final ok = await showConfirmDialog(
+      context,
+      title: tr('恢复备份？', 'Restore backup?'),
+      message: tr('当前配置将被覆盖。', 'Current configuration will be replaced.'),
+      confirmLabel: tr('恢复', 'Restore'),
+      danger: true,
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    final imported = await ref
+        .read(appControllerProvider.notifier)
+        .importBackup(_ctrl.text);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (imported) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return RoutaSubpageScaffold(
+      title: tr('导入备份文本', 'Paste backup JSON'),
+      bottom: RoutaButton(
+        label: tr('恢复', 'Restore'),
+        icon: Icons.restore_rounded,
+        expand: true,
+        busy: _busy,
+        onPressed: _busy ? null : _restore,
+      ),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr(
+                    '粘贴之前导出的 JSON 备份内容；恢复前会自动保存当前快照。',
+                    'Paste a previously exported JSON backup. A snapshot of the current state is saved first.',
+                  ),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: p.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton.icon(
+                onPressed: () async {
+                  final data = await Clipboard.getData(Clipboard.kTextPlain);
+                  if (!mounted) return;
+                  if (data?.text != null) {
+                    _ctrl.text = data!.text!;
+                  }
+                },
+                icon: const Icon(Icons.content_paste_rounded, size: 18),
+                label: Text(tr('粘贴', 'Paste')),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            maxLines: 14,
+            minLines: 8,
+            style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
+            decoration: InputDecoration(
+              hintText: tr('粘贴 JSON 备份…', 'Paste JSON backup…'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _MetaRow extends StatelessWidget {
@@ -971,67 +1228,6 @@ class _CompareCard extends StatelessWidget {
   }
 }
 
-class _PasswordPromptDialog extends StatefulWidget {
-  const _PasswordPromptDialog({required this.initial});
-  final String initial;
-
-  @override
-  State<_PasswordPromptDialog> createState() => _PasswordPromptDialogState();
-}
-
-class _PasswordPromptDialogState extends State<_PasswordPromptDialog> {
-  late final TextEditingController _ctrl = TextEditingController(
-    text: widget.initial,
-  );
-  bool _obscure = true;
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(
-        tr('WebDAV 密码', 'WebDAV password'),
-        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-      ),
-      content: SizedBox(
-        width: 340,
-        child: TextField(
-          controller: _ctrl,
-          obscureText: _obscure,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: tr('密码（仅保存在本机）', 'Password (stored locally only)'),
-            suffixIcon: IconButton(
-              onPressed: () => setState(() => _obscure = !_obscure),
-              icon: Icon(
-                _obscure
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined,
-                size: 18,
-              ),
-            ),
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(tr('取消', 'Cancel')),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_ctrl.text),
-          child: Text(tr('保存', 'Save')),
-        ),
-      ],
-    );
-  }
-}
-
 class _LanShareSheet extends StatelessWidget {
   const _LanShareSheet({required this.session});
   final LanShareSession session;
@@ -1065,7 +1261,10 @@ class _LanShareSheet extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              tr('用另一台设备在「备份与同步 → 从另一台设备导入」扫码或粘贴下面的链接：', 'On the other device use Backup & sync → Import from device to scan or paste this link:'),
+              tr(
+                '用另一台设备在「备份与同步 → 从另一台设备导入」扫码或粘贴下面的链接：',
+                'On the other device use Backup & sync → Import from device to scan or paste this link:',
+              ),
               style: TextStyle(
                 fontSize: 12,
                 height: 1.4,
@@ -1114,9 +1313,7 @@ class _LanShareSheet extends StatelessWidget {
                       await Clipboard.setData(ClipboardData(text: session.url));
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(tr('已复制链接', 'Link copied')),
-                          ),
+                          SnackBar(content: Text(tr('已复制链接', 'Link copied'))),
                         );
                       }
                     },
@@ -1142,8 +1339,14 @@ class _LanShareSheet extends StatelessWidget {
                     Expanded(
                       child: Text(
                         fetched
-                            ? (tr('对方已获取备份，等待其确认恢复。', 'The other device fetched the backup and will ask to restore.'))
-                            : (tr('等待连接… 链接 5 分钟内有效且只能使用一次。', 'Waiting… Link is valid for 5 minutes and single-use.')),
+                            ? (tr(
+                                '对方已获取备份，等待其确认恢复。',
+                                'The other device fetched the backup and will ask to restore.',
+                              ))
+                            : (tr(
+                                '等待连接… 链接 5 分钟内有效且只能使用一次。',
+                                'Waiting… Link is valid for 5 minutes and single-use.',
+                              )),
                         style: TextStyle(
                           fontSize: 12,
                           color: fetched ? p.success : p.muted,

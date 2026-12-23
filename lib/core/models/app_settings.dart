@@ -44,6 +44,7 @@ class AppSettings {
   const AppSettings({
     this.themeMode = 'system',
     this.accent = 'obsidian',
+    this.dynamicColor = true,
     this.language = 'zh',
     this.proxyMode = ProxyMode.rule,
     this.mixedPort = 7890,
@@ -91,6 +92,7 @@ class AppSettings {
 
   final String themeMode; // system | light | dark
   final String accent;
+  final bool dynamicColor;
   final String language; // zh | en
   final ProxyMode proxyMode;
   final int mixedPort;
@@ -138,6 +140,7 @@ class AppSettings {
   AppSettings copyWith({
     String? themeMode,
     String? accent,
+    bool? dynamicColor,
     String? language,
     ProxyMode? proxyMode,
     int? mixedPort,
@@ -186,6 +189,7 @@ class AppSettings {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
       accent: accent ?? this.accent,
+      dynamicColor: dynamicColor ?? this.dynamicColor,
       language: language ?? this.language,
       proxyMode: proxyMode ?? this.proxyMode,
       mixedPort: mixedPort ?? this.mixedPort,
@@ -235,6 +239,7 @@ class AppSettings {
   Map<String, dynamic> toJson() => {
         'themeMode': themeMode,
         'accent': accent,
+        'dynamicColor': dynamicColor,
         'language': language,
         'proxyMode': proxyMode.name,
         'mixedPort': mixedPort,
@@ -285,6 +290,7 @@ class AppSettings {
     return AppSettings(
       themeMode: json['themeMode'] as String? ?? 'system',
       accent: json['accent'] as String? ?? 'obsidian',
+      dynamicColor: json['dynamicColor'] as bool? ?? true,
       language: json['language'] as String? ?? 'zh',
       proxyMode: ProxyMode.values.firstWhere((e) => e.name == modeName, orElse: () => ProxyMode.rule),
       mixedPort: (json['mixedPort'] as num?)?.toInt() ?? 7890,

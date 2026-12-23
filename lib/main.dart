@@ -23,12 +23,18 @@ Future<void> main() async {
   final ruleSets = RuleSetManager(Directory(repo.rulesetDir));
   final engine = EngineService(repo: repo, ruleSets: ruleSets);
   await engine.init();
+  Color? systemAccent;
+  if (Platform.isAndroid) {
+    final argb = await AndroidVpnChannel.getSystemAccentColor();
+    if (argb != null) systemAccent = Color(argb);
+  }
   runApp(
     ProviderScope(
       overrides: [
         repositoryProvider.overrideWithValue(repo),
         ruleSetManagerProvider.overrideWithValue(ruleSets),
         engineProvider.overrideWithValue(engine),
+        systemAccentProvider.overrideWithValue(systemAccent),
       ],
       child: const RoutaApp(),
     ),

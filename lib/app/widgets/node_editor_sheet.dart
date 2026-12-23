@@ -11,12 +11,10 @@ import 'routa_widgets.dart';
 
 /// Adds a new manual node or edits an existing node's parameters / raw outbound JSON.
 Future<void> showNodeEditorSheet(BuildContext context, WidgetRef ref, {ProxyNode? node}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    constraints: const BoxConstraints(maxWidth: 620),
-    builder: (_) => _NodeEditorSheet(node: node),
+  return showEditorPage<void>(
+    context,
+    (_) => _NodeEditorSheet(node: node),
+    maxWidth: 680,
   );
 }
 
