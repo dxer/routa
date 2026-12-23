@@ -49,7 +49,6 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
 
   Future<void> _createSnapshot() async {
     if (_busy != null) return;
-    final isZh = context.isZh;
     setState(() => _busy = 'snapshot');
     try {
       final ctrl = ref.read(appControllerProvider.notifier);
@@ -63,9 +62,9 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
         retention: retention,
       );
       _reloadSnapshots();
-      _toast(isZh ? '已创建本地快照' : 'Local snapshot created');
+      _toast(tr('已创建本地快照', 'Local snapshot created'));
     } catch (e) {
-      _toast(isZh ? '创建快照失败：$e' : 'Snapshot failed: $e');
+      _toast(tr('创建快照失败：$e', 'Snapshot failed: $e'));
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -76,11 +75,9 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     final isZh = context.isZh;
     final ok = await showConfirmDialog(
       context,
-      title: isZh ? '恢复此本地快照？' : 'Restore this snapshot?',
-      message: isZh
-          ? '${_fmtTime(snap.modifiedAt)} 的快照将覆盖当前配置（恢复前会再次保存当前状态）。'
-          : 'The snapshot from ${_fmtTime(snap.modifiedAt)} will replace the current configuration (current state is snapshotted first).',
-      confirmLabel: isZh ? '恢复' : 'Restore',
+      title: tr('恢复此本地快照？', 'Restore this snapshot?'),
+      message: tr('${_fmtTime(snap.modifiedAt)} 的快照将覆盖当前配置（恢复前会再次保存当前状态）。', 'The snapshot from ${_fmtTime(snap.modifiedAt)} will replace the current configuration (current state is snapshotted first).'),
+      confirmLabel: tr('恢复', 'Restore'),
       danger: true,
     );
     if (ok != true || !mounted) return;
@@ -98,12 +95,11 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
 
   Future<void> _deleteSnapshot(BackupSnapshot snap) async {
     if (_busy != null) return;
-    final isZh = context.isZh;
     final ok = await showConfirmDialog(
       context,
-      title: isZh ? '删除该快照？' : 'Delete this snapshot?',
+      title: tr('删除该快照？', 'Delete this snapshot?'),
       message: _fmtTime(snap.modifiedAt),
-      confirmLabel: isZh ? '删除' : 'Delete',
+      confirmLabel: tr('删除', 'Delete'),
       danger: true,
     );
     if (ok != true) return;
@@ -118,14 +114,13 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
   }
 
   Future<void> _editWebDavUrl(AppSettings settings) async {
-    final isZh = context.isZh;
     final value = await showTextPromptDialog(
       context,
-      title: isZh ? 'WebDAV 地址' : 'WebDAV URL',
-      label: isZh ? '远端备份文件的完整地址' : 'Full URL of the remote backup file',
+      title: tr('WebDAV 地址', 'WebDAV URL'),
+      label: tr('远端备份文件的完整地址', 'Full URL of the remote backup file'),
       initial: settings.webDavUrl,
       hint: 'https://dav.example.com/remote.php/dav/files/me/routa/routa-backup.json',
-      confirmLabel: isZh ? '保存' : 'Save',
+      confirmLabel: tr('保存', 'Save'),
     );
     if (value == null) return;
     final trimmed = value.trim();
@@ -134,7 +129,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       if (uri == null ||
           !(uri.scheme == 'http' || uri.scheme == 'https') ||
           uri.host.isEmpty) {
-        _toast(isZh ? '请输入有效的 http(s) 地址' : 'Enter a valid http(s) URL');
+        _toast(tr('请输入有效的 http(s) 地址', 'Enter a valid http(s) URL'));
         return;
       }
     }
@@ -142,13 +137,12 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
   }
 
   Future<void> _editWebDavUsername(AppSettings settings) async {
-    final isZh = context.isZh;
     final value = await showTextPromptDialog(
       context,
-      title: isZh ? 'WebDAV 用户名' : 'WebDAV username',
-      label: isZh ? '用户名（可留空）' : 'Username (optional)',
+      title: tr('WebDAV 用户名', 'WebDAV username'),
+      label: tr('用户名（可留空）', 'Username (optional)'),
       initial: settings.webDavUsername,
-      confirmLabel: isZh ? '保存' : 'Save',
+      confirmLabel: tr('保存', 'Save'),
     );
     if (value == null) return;
     _update(settings.copyWith(webDavUsername: value.trim()));
@@ -192,15 +186,13 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
   }
 
   Future<void> _testWebDav() {
-    final isZh = context.isZh;
     return _runWebDav('test', (client, settings) async {
       await client.testConnection();
-      _toast(isZh ? 'WebDAV 连接正常' : 'WebDAV connection OK');
+      _toast(tr('WebDAV 连接正常', 'WebDAV connection OK'));
     });
   }
 
   Future<void> _uploadWebDav() {
-    final isZh = context.isZh;
     return _runWebDav('upload', (client, settings) async {
       final ctrl = ref.read(appControllerProvider.notifier);
       await client.upload(ctrl.buildBackupJson());
@@ -211,16 +203,15 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
             .copyWith(lastSyncEpochMs: DateTime.now().millisecondsSinceEpoch),
       );
       _reloadSnapshots();
-      _toast(isZh ? '已上传到 WebDAV' : 'Uploaded to WebDAV');
+      _toast(tr('已上传到 WebDAV', 'Uploaded to WebDAV'));
     });
   }
 
   Future<void> _restoreWebDav() {
     return _runWebDav('restore', (client, settings) async {
-      final isZh = context.isZh;
       final remote = await client.download();
       if (remote == null) {
-        _toast(isZh ? '云端还没有备份文件' : 'No backup file exists on the server yet');
+        _toast(tr('云端还没有备份文件', 'No backup file exists on the server yet'));
         return;
       }
       final summary = BackupService.summarize(remote);
@@ -243,14 +234,11 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
   }
 
   Future<bool?> _confirmRemoteRestore(BackupSummary summary) {
-    final isZh = context.isZh;
     return showConfirmDialog(
       context,
-      title: isZh ? '从 WebDAV 恢复备份？' : 'Restore backup from WebDAV?',
-      message: isZh
-          ? '${_summaryLabel(summary, true)}\n将覆盖当前配置（恢复前会自动创建本地快照，且不含敏感凭据）。'
-          : '${_summaryLabel(summary, false)}\nCurrent configuration will be replaced (a local snapshot is created first; secrets are excluded).',
-      confirmLabel: isZh ? '恢复' : 'Restore',
+      title: tr('从 WebDAV 恢复备份？', 'Restore backup from WebDAV?'),
+      message: tr('${_summaryLabel(summary, true)}\n将覆盖当前配置（恢复前会自动创建本地快照，且不含敏感凭据）。', '${_summaryLabel(summary, false)}\nCurrent configuration will be replaced (a local snapshot is created first; secrets are excluded).'),
+      confirmLabel: tr('恢复', 'Restore'),
       danger: true,
     );
   }
@@ -270,16 +258,14 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
               .copyWith(lastSyncEpochMs: DateTime.now().millisecondsSinceEpoch),
         );
         _toast(
-          isZh
-              ? '云端没有备份，已上传本地配置'
-              : 'No remote backup yet; uploaded local configuration',
+          tr('云端没有备份，已上传本地配置', 'No remote backup yet; uploaded local configuration'),
         );
         return;
       }
       final summary = BackupService.summarize(remote);
       if (summary == null) throw BackupException('invalid_backup');
       if (BackupService.backupContentEquals(remote, localPayload)) {
-        _toast(isZh ? '已同步，无需操作' : 'Already in sync');
+        _toast(tr('已同步，无需操作', 'Already in sync'));
         return;
       }
       final localTime = _localModifiedTime();
@@ -292,16 +278,14 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
             summary,
             localTime,
             isZh,
-            reason: isZh ? '云端与本地时间接近，请手动选择要保留的版本' : 'Remote and local timestamps are close; choose which version to keep',
+            reason: tr('云端与本地时间接近，请手动选择要保留的版本', 'Remote and local timestamps are close; choose which version to keep'),
           );
         } else if (diff > Duration.zero) {
           choice = await _askConflict(
             summary,
             localTime,
             isZh,
-            reason: isZh
-                ? '云端备份更新（时间戳优先）'
-                : 'Remote backup is newer (timestamp policy)',
+            reason: tr('云端备份更新（时间戳优先）', 'Remote backup is newer (timestamp policy)'),
           );
         } else {
           await client.upload(localPayload);
@@ -315,9 +299,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
           );
           _reloadSnapshots();
           _toast(
-            isZh
-                ? '本地更新，已上传覆盖云端'
-                : 'Local backup is newer; uploaded to the server',
+            tr('本地更新，已上传覆盖云端', 'Local backup is newer; uploaded to the server'),
           );
           return;
         }
@@ -326,7 +308,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
           summary,
           localTime,
           isZh,
-          reason: isZh ? '冲突策略为手动选择' : 'Conflict policy is set to manual',
+          reason: tr('冲突策略为手动选择', 'Conflict policy is set to manual'),
         );
       }
       if (!mounted || choice == null || choice == _SyncChoice.cancel) return;
@@ -352,7 +334,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
               .copyWith(lastSyncEpochMs: DateTime.now().millisecondsSinceEpoch),
         );
         _toast(
-          isZh ? '已用本地配置覆盖云端' : 'Uploaded local configuration to the server',
+          tr('已用本地配置覆盖云端', 'Uploaded local configuration to the server'),
         );
       }
     });
@@ -380,7 +362,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
         return AlertDialog(
           scrollable: true,
           title: Text(
-            isZh ? '同步冲突' : 'Sync conflict',
+            tr('同步冲突', 'Sync conflict'),
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
           content: SizedBox(
@@ -395,38 +377,26 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 ),
                 const SizedBox(height: 12),
                 _CompareCard(
-                  title: isZh ? '本地当前配置' : 'This device',
+                  title: tr('本地当前配置', 'This device'),
                   lines: [
-                    isZh
-                        ? '修改时间：${_fmtTime(localTime)}'
-                        : 'Modified: ${_fmtTime(localTime)}',
-                    isZh
-                        ? '${state.subscriptions.length} 个订阅 · ${state.subscriptions.fold<int>(0, (a, s) => a + s.nodes.length)} 个节点'
-                        : '${state.subscriptions.length} subscriptions · ${state.subscriptions.fold<int>(0, (a, s) => a + s.nodes.length)} nodes',
-                    isZh
-                        ? '${state.customRules.length} 条自定义规则'
-                        : '${state.customRules.length} custom rules',
+                    tr('修改时间：${_fmtTime(localTime)}', 'Modified: ${_fmtTime(localTime)}'),
+                    tr('${state.subscriptions.length} 个订阅 · ${state.subscriptions.fold<int>(0, (a, s) => a + s.nodes.length)} 个节点', '${state.subscriptions.length} subscriptions · ${state.subscriptions.fold<int>(0, (a, s) => a + s.nodes.length)} nodes'),
+                    tr('${state.customRules.length} 条自定义规则', '${state.customRules.length} custom rules'),
                   ],
                 ),
                 const SizedBox(height: 8),
                 _CompareCard(
-                  title: isZh ? '云端备份' : 'Remote backup',
+                  title: tr('云端备份', 'Remote backup'),
                   lines: [
                     if (remote.exportedAt != null)
-                      isZh
-                          ? '导出时间：${_fmtTime(remote.exportedAt!)}'
-                          : 'Exported: ${_fmtTime(remote.exportedAt!)}',
-                    isZh
-                        ? '${remote.subscriptionCount} 个订阅 · ${remote.nodeCount} 个节点'
-                        : '${remote.subscriptionCount} subscriptions · ${remote.nodeCount} nodes',
-                    isZh
-                        ? '${remote.ruleCount} 条自定义规则'
-                        : '${remote.ruleCount} custom rules',
+                      tr('导出时间：${_fmtTime(remote.exportedAt!)}', 'Exported: ${_fmtTime(remote.exportedAt!)}'),
+                    tr('${remote.subscriptionCount} 个订阅 · ${remote.nodeCount} 个节点', '${remote.subscriptionCount} subscriptions · ${remote.nodeCount} nodes'),
+                    tr('${remote.ruleCount} 条自定义规则', '${remote.ruleCount} custom rules'),
                   ],
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  isZh ? '恢复云端前会自动保存一份本地快照。' : 'A local snapshot is saved before restoring the remote backup.',
+                  tr('恢复云端前会自动保存一份本地快照。', 'A local snapshot is saved before restoring the remote backup.'),
                   style: TextStyle(fontSize: 11.5, color: p.muted),
                 ),
               ],
@@ -435,15 +405,15 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(_SyncChoice.cancel),
-              child: Text(isZh ? '取消' : 'Cancel'),
+              child: Text(tr('取消', 'Cancel')),
             ),
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(_SyncChoice.uploadLocal),
-              child: Text(isZh ? '用本地覆盖云端' : 'Keep local'),
+              child: Text(tr('用本地覆盖云端', 'Keep local')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(_SyncChoice.restoreRemote),
-              child: Text(isZh ? '用云端恢复' : 'Use remote'),
+              child: Text(tr('用云端恢复', 'Use remote')),
             ),
           ],
         );
@@ -501,11 +471,9 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       if (!mounted) return;
       final ok = await showConfirmDialog(
         context,
-        title: isZh ? '恢复局域网的备份？' : 'Restore LAN backup?',
-        message: isZh
-            ? '${_summaryLabel(summary, true)}\n将覆盖当前配置（恢复前会自动创建本地快照）。'
-            : '${_summaryLabel(summary, false)}\nCurrent configuration will be replaced (a local snapshot is created first).',
-        confirmLabel: isZh ? '恢复' : 'Restore',
+        title: tr('恢复局域网的备份？', 'Restore LAN backup?'),
+        message: tr('${_summaryLabel(summary, true)}\n将覆盖当前配置（恢复前会自动创建本地快照）。', '${_summaryLabel(summary, false)}\nCurrent configuration will be replaced (a local snapshot is created first).'),
+        confirmLabel: tr('恢复', 'Restore'),
         danger: true,
       );
       if (ok != true || !mounted) return;
@@ -539,7 +507,6 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     final state = ref.watch(appControllerProvider);
     final settings = state.settings;
     final p = context.palette;
-    final isZh = context.isZh;
     final busy = _busy != null;
     final lastSync = settings.lastSyncEpochMs > 0
         ? DateTime.fromMillisecondsSinceEpoch(settings.lastSyncEpochMs)
@@ -548,7 +515,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     final webDav = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(title: isZh ? 'WebDAV 同步' : 'WebDAV sync'),
+        SectionHeader(title: tr('WebDAV 同步', 'WebDAV sync')),
         RoutaCard(
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
           child: Column(
@@ -556,26 +523,26 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
             children: [
               _MetaRow(
                 icon: Icons.cloud_outlined,
-                label: isZh ? '远端文件地址' : 'Remote file URL',
+                label: tr('远端文件地址', 'Remote file URL'),
                 value: settings.webDavUrl.trim().isEmpty
-                    ? (isZh ? '未配置' : 'Not configured')
+                    ? (tr('未配置', 'Not configured'))
                     : settings.webDavUrl.trim(),
                 mono: true,
                 onTap: () => _editWebDavUrl(settings),
               ),
               _MetaRow(
                 icon: Icons.person_outline_rounded,
-                label: isZh ? '用户名' : 'Username',
+                label: tr('用户名', 'Username'),
                 value: settings.webDavUsername.trim().isEmpty
-                    ? (isZh ? '未设置' : 'Not set')
+                    ? (tr('未设置', 'Not set'))
                     : settings.webDavUsername.trim(),
                 onTap: () => _editWebDavUsername(settings),
               ),
               _MetaRow(
                 icon: Icons.lock_outline_rounded,
-                label: isZh ? '密码' : 'Password',
+                label: tr('密码', 'Password'),
                 value: settings.webDavPassword.isEmpty
-                    ? (isZh ? '未设置' : 'Not set')
+                    ? (tr('未设置', 'Not set'))
                     : '••••••••',
                 onTap: () => _editWebDavPassword(settings),
               ),
@@ -584,7 +551,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 children: [
                   Expanded(
                     child: Text(
-                      isZh ? '冲突策略' : 'Conflict policy',
+                      tr('冲突策略', 'Conflict policy'),
                       style: TextStyle(fontSize: 12.5, color: p.textSecondary),
                     ),
                   ),
@@ -592,11 +559,11 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                     segments: [
                       ButtonSegment(
                         value: 'timestamp',
-                        label: Text(isZh ? '时间戳优先' : 'Newest wins'),
+                        label: Text(tr('时间戳优先', 'Newest wins')),
                       ),
                       ButtonSegment(
                         value: 'manual',
-                        label: Text(isZh ? '手动选择' : 'Ask me'),
+                        label: Text(tr('手动选择', 'Ask me')),
                       ),
                     ],
                     selected: {
@@ -628,14 +595,14 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 runSpacing: 8,
                 children: [
                   RoutaButton(
-                    label: isZh ? '测试连接' : 'Test',
+                    label: tr('测试连接', 'Test'),
                     variant: RoutaButtonVariant.tonal,
                     compact: true,
                     busy: _busy == 'test',
                     onPressed: busy ? null : _testWebDav,
                   ),
                   RoutaButton(
-                    label: isZh ? '上传到云端' : 'Upload',
+                    label: tr('上传到云端', 'Upload'),
                     icon: Icons.cloud_upload_outlined,
                     variant: RoutaButtonVariant.tonal,
                     compact: true,
@@ -643,7 +610,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                     onPressed: busy ? null : _uploadWebDav,
                   ),
                   RoutaButton(
-                    label: isZh ? '从云端恢复' : 'Restore',
+                    label: tr('从云端恢复', 'Restore'),
                     icon: Icons.cloud_download_outlined,
                     variant: RoutaButtonVariant.tonal,
                     compact: true,
@@ -651,7 +618,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                     onPressed: busy ? null : _restoreWebDav,
                   ),
                   RoutaButton(
-                    label: isZh ? '智能同步' : 'Smart sync',
+                    label: tr('智能同步', 'Smart sync'),
                     icon: Icons.sync_rounded,
                     compact: true,
                     busy: _busy == 'sync',
@@ -662,15 +629,13 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
               if (lastSync != null) ...[
                 const SizedBox(height: 8),
                 Text(
-                  isZh
-                      ? '上次同步：${_fmtTime(lastSync)}'
-                      : 'Last synced: ${_fmtTime(lastSync)}',
+                  tr('上次同步：${_fmtTime(lastSync)}', 'Last synced: ${_fmtTime(lastSync)}'),
                   style: TextStyle(fontSize: 11.5, color: p.muted),
                 ),
               ],
               const SizedBox(height: 6),
               Text(
-                isZh ? '备份会自动剔除 Tailscale Auth Key 与 WebDAV 密码，只保留在本机。' : 'Backups strip the Tailscale auth key and WebDAV password; they stay on this device.',
+                tr('备份会自动剔除 Tailscale Auth Key 与 WebDAV 密码，只保留在本机。', 'Backups strip the Tailscale auth key and WebDAV password; they stay on this device.'),
                 style: TextStyle(fontSize: 11.5, color: p.muted),
               ),
             ],
@@ -683,16 +648,14 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 18),
-        SectionHeader(title: isZh ? '局域网 · 二维码互传' : 'LAN · QR transfer'),
+        SectionHeader(title: tr('局域网 · 二维码互传', 'LAN · QR transfer')),
         RoutaCard(
           padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                isZh
-                    ? '两台设备连接同一 Wi-Fi，一台生成二维码/链接，另一台扫码或粘贴链接即可恢复。分享链接 5 分钟内有效且只能使用一次。'
-                    : 'Connect both devices to the same Wi-Fi: one device shows a QR/link, the other scans or pastes it to restore. Links expire in 5 minutes and work once.',
+                tr('两台设备连接同一 Wi-Fi，一台生成二维码/链接，另一台扫码或粘贴链接即可恢复。分享链接 5 分钟内有效且只能使用一次。', 'Connect both devices to the same Wi-Fi: one device shows a QR/link, the other scans or pastes it to restore. Links expire in 5 minutes and work once.'),
                 style: TextStyle(
                   fontSize: 12.5,
                   height: 1.4,
@@ -705,14 +668,14 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 runSpacing: 8,
                 children: [
                   RoutaButton(
-                    label: isZh ? '分享当前配置' : 'Share this device',
+                    label: tr('分享当前配置', 'Share this device'),
                     icon: Icons.qr_code_2_rounded,
                     compact: true,
                     busy: _busy == 'share',
                     onPressed: busy ? null : _shareViaLan,
                   ),
                   RoutaButton(
-                    label: isZh ? '从另一台设备导入' : 'Import from device',
+                    label: tr('从另一台设备导入', 'Import from device'),
                     icon: Icons.qr_code_scanner_rounded,
                     variant: RoutaButtonVariant.tonal,
                     compact: true,
@@ -731,7 +694,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 18),
-        SectionHeader(title: isZh ? '本地自动备份' : 'Local snapshots'),
+        SectionHeader(title: tr('本地自动备份', 'Local snapshots')),
         RoutaCard(
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
           child: Column(
@@ -741,7 +704,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 children: [
                   Expanded(
                     child: Text(
-                      isZh ? '保留份数' : 'Keep',
+                      tr('保留份数', 'Keep'),
                       style: TextStyle(fontSize: 12.5, color: p.textSecondary),
                     ),
                   ),
@@ -781,7 +744,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 children: [
                   Expanded(
                     child: Text(
-                      isZh ? '启动时自动创建快照（12 小时间隔），恢复配置前也会自动保存一份。' : 'Snapshots are created at launch (12 h throttle) and before any restore.',
+                      tr('启动时自动创建快照（12 小时间隔），恢复配置前也会自动保存一份。', 'Snapshots are created at launch (12 h throttle) and before any restore.'),
                       style: TextStyle(
                         fontSize: 11.5,
                         height: 1.35,
@@ -791,7 +754,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                   ),
                   const SizedBox(width: 8),
                   RoutaButton(
-                    label: isZh ? '立即备份' : 'Snapshot now',
+                    label: tr('立即备份', 'Snapshot now'),
                     icon: Icons.save_outlined,
                     variant: RoutaButtonVariant.tonal,
                     compact: true,
@@ -806,7 +769,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 18),
                   child: Text(
-                    isZh ? '暂无本地快照' : 'No local snapshots yet',
+                    tr('暂无本地快照', 'No local snapshots yet'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12.5, color: p.muted),
                   ),
@@ -840,7 +803,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                           ),
                         ),
                         IconButton(
-                          tooltip: isZh ? '恢复此快照' : 'Restore snapshot',
+                          tooltip: tr('恢复此快照', 'Restore snapshot'),
                           visualDensity: VisualDensity.compact,
                           onPressed: busy ? null : () => _restoreSnapshot(snap),
                           icon: Icon(
@@ -850,7 +813,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                           ),
                         ),
                         IconButton(
-                          tooltip: isZh ? '删除此快照' : 'Delete snapshot',
+                          tooltip: tr('删除此快照', 'Delete snapshot'),
                           visualDensity: VisualDensity.compact,
                           onPressed: busy ? null : () => _deleteSnapshot(snap),
                           icon: Icon(
@@ -879,9 +842,9 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 4, 16, 4),
                   child: RoutaPageBar(
-                    title: isZh ? '备份与同步' : 'Backup & sync',
+                    title: tr('备份与同步', 'Backup & sync'),
                     leading: IconButton(
-                      tooltip: isZh ? '返回' : 'Back',
+                      tooltip: tr('返回', 'Back'),
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: Icon(Icons.arrow_back_rounded, color: p.text),
                     ),
@@ -1030,10 +993,9 @@ class _PasswordPromptDialogState extends State<_PasswordPromptDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final isZh = context.isZh;
     return AlertDialog(
       title: Text(
-        isZh ? 'WebDAV 密码' : 'WebDAV password',
+        tr('WebDAV 密码', 'WebDAV password'),
         style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
       ),
       content: SizedBox(
@@ -1043,7 +1005,7 @@ class _PasswordPromptDialogState extends State<_PasswordPromptDialog> {
           obscureText: _obscure,
           autofocus: true,
           decoration: InputDecoration(
-            labelText: isZh ? '密码（仅保存在本机）' : 'Password (stored locally only)',
+            labelText: tr('密码（仅保存在本机）', 'Password (stored locally only)'),
             suffixIcon: IconButton(
               onPressed: () => setState(() => _obscure = !_obscure),
               icon: Icon(
@@ -1059,11 +1021,11 @@ class _PasswordPromptDialogState extends State<_PasswordPromptDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(isZh ? '取消' : 'Cancel'),
+          child: Text(tr('取消', 'Cancel')),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_ctrl.text),
-          child: Text(isZh ? '保存' : 'Save'),
+          child: Text(tr('保存', 'Save')),
         ),
       ],
     );
@@ -1076,7 +1038,6 @@ class _LanShareSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isZh = context.isZh;
     final p = context.palette;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
@@ -1089,14 +1050,14 @@ class _LanShareSheet extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    isZh ? '局域网分享配置' : 'Share over LAN',
+                    tr('局域网分享配置', 'Share over LAN'),
                     style: context.texts.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
                 IconButton(
-                  tooltip: isZh ? '关闭' : 'Close',
+                  tooltip: tr('关闭', 'Close'),
                   onPressed: () => Navigator.of(context).pop(),
                   icon: Icon(Icons.close_rounded, color: p.muted),
                 ),
@@ -1104,7 +1065,7 @@ class _LanShareSheet extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              isZh ? '用另一台设备在「备份与同步 → 从另一台设备导入」扫码或粘贴下面的链接：' : 'On the other device use Backup & sync → Import from device to scan or paste this link:',
+              tr('用另一台设备在「备份与同步 → 从另一台设备导入」扫码或粘贴下面的链接：', 'On the other device use Backup & sync → Import from device to scan or paste this link:'),
               style: TextStyle(
                 fontSize: 12,
                 height: 1.4,
@@ -1147,14 +1108,14 @@ class _LanShareSheet extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: isZh ? '复制链接' : 'Copy link',
+                    tooltip: tr('复制链接', 'Copy link'),
                     visualDensity: VisualDensity.compact,
                     onPressed: () async {
                       await Clipboard.setData(ClipboardData(text: session.url));
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text(isZh ? '已复制链接' : 'Link copied'),
+                            content: Text(tr('已复制链接', 'Link copied')),
                           ),
                         );
                       }
@@ -1181,12 +1142,8 @@ class _LanShareSheet extends StatelessWidget {
                     Expanded(
                       child: Text(
                         fetched
-                            ? (isZh
-                                  ? '对方已获取备份，等待其确认恢复。'
-                                  : 'The other device fetched the backup and will ask to restore.')
-                            : (isZh
-                                  ? '等待连接… 链接 5 分钟内有效且只能使用一次。'
-                                  : 'Waiting… Link is valid for 5 minutes and single-use.'),
+                            ? (tr('对方已获取备份，等待其确认恢复。', 'The other device fetched the backup and will ask to restore.'))
+                            : (tr('等待连接… 链接 5 分钟内有效且只能使用一次。', 'Waiting… Link is valid for 5 minutes and single-use.')),
                         style: TextStyle(
                           fontSize: 12,
                           color: fetched ? p.success : p.muted,
@@ -1223,16 +1180,15 @@ class _LanImportSheetState extends State<_LanImportSheet> {
 
   void _submit() {
     final url = _ctrl.text.trim();
-    final isZh = context.isZh;
     if (url.isEmpty) {
-      setState(() => _error = isZh ? '请输入分享链接' : 'Enter the share link');
+      setState(() => _error = tr('请输入分享链接', 'Enter the share link'));
       return;
     }
     final uri = Uri.tryParse(url);
     if (uri == null ||
         !(uri.scheme == 'http' || uri.scheme == 'https') ||
         uri.host.isEmpty) {
-      setState(() => _error = isZh ? '链接格式无效' : 'Invalid link');
+      setState(() => _error = tr('链接格式无效', 'Invalid link'));
       return;
     }
     Navigator.of(context).pop(url);
@@ -1240,7 +1196,6 @@ class _LanImportSheetState extends State<_LanImportSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final isZh = context.isZh;
     final p = context.palette;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return Padding(
@@ -1254,14 +1209,14 @@ class _LanImportSheetState extends State<_LanImportSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    isZh ? '从另一台设备导入' : 'Import from another device',
+                    tr('从另一台设备导入', 'Import from another device'),
                     style: context.texts.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
                 IconButton(
-                  tooltip: isZh ? '关闭' : 'Close',
+                  tooltip: tr('关闭', 'Close'),
                   onPressed: () => Navigator.of(context).pop(),
                   icon: Icon(Icons.close_rounded, color: p.muted),
                 ),
@@ -1270,7 +1225,7 @@ class _LanImportSheetState extends State<_LanImportSheet> {
             const SizedBox(height: 6),
             if (Platform.isAndroid) ...[
               RoutaButton(
-                label: isZh ? '扫描二维码' : 'Scan QR code',
+                label: tr('扫描二维码', 'Scan QR code'),
                 icon: Icons.qr_code_scanner_rounded,
                 expand: true,
                 onPressed: () async {
@@ -1284,7 +1239,7 @@ class _LanImportSheetState extends State<_LanImportSheet> {
               ),
               const SizedBox(height: 12),
               Text(
-                isZh ? '或粘贴分享链接' : 'Or paste the share link',
+                tr('或粘贴分享链接', 'Or paste the share link'),
                 style: TextStyle(fontSize: 12, color: p.muted),
               ),
               const SizedBox(height: 8),
@@ -1294,7 +1249,7 @@ class _LanImportSheetState extends State<_LanImportSheet> {
               keyboardType: TextInputType.url,
               style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
               decoration: InputDecoration(
-                labelText: isZh ? '分享链接' : 'Share link',
+                labelText: tr('分享链接', 'Share link'),
                 hintText: 'http://192.168.x.x:port/routa/...',
               ),
               onSubmitted: (_) => _submit(),
@@ -1308,14 +1263,14 @@ class _LanImportSheetState extends State<_LanImportSheet> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 RoutaButton(
-                  label: isZh ? '取消' : 'Cancel',
+                  label: tr('取消', 'Cancel'),
                   variant: RoutaButtonVariant.ghost,
                   compact: true,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
                 const SizedBox(width: 8),
                 RoutaButton(
-                  label: isZh ? '导入' : 'Import',
+                  label: tr('导入', 'Import'),
                   compact: true,
                   onPressed: _submit,
                 ),

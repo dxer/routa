@@ -20,7 +20,6 @@ Future<bool> showConfirmDialog(
   String? confirmLabel,
   bool danger = false,
 }) async {
-  final isZh = context.isZh;
   final p = context.palette;
   final result = await showDialog<bool>(
     context: context,
@@ -35,14 +34,14 @@ Future<bool> showConfirmDialog(
       ),
       actions: [
         RoutaButton(
-          label: isZh ? '取消' : 'Cancel',
+          label: tr('取消', 'Cancel'),
           variant: RoutaButtonVariant.ghost,
           compact: true,
           onPressed: () => Navigator.of(ctx).pop(false),
         ),
         const SizedBox(width: 6),
         RoutaButton(
-          label: confirmLabel ?? (isZh ? '确认' : 'Confirm'),
+          label: confirmLabel ?? (tr('确认', 'Confirm')),
           variant: danger ? RoutaButtonVariant.danger : RoutaButtonVariant.primary,
           compact: true,
           onPressed: () => Navigator.of(ctx).pop(true),
@@ -61,7 +60,6 @@ Future<String?> showTextPromptDialog(
   String? hint,
   String? confirmLabel,
 }) {
-  final isZh = context.isZh;
   return showDialog<String>(
     context: context,
     builder: (ctx) => _TextPromptDialog(
@@ -69,8 +67,8 @@ Future<String?> showTextPromptDialog(
       label: label,
       initial: initial ?? '',
       hint: hint,
-      confirmLabel: confirmLabel ?? (isZh ? '确定' : 'OK'),
-      cancelLabel: isZh ? '取消' : 'Cancel',
+      confirmLabel: confirmLabel ?? (tr('确定', 'OK')),
+      cancelLabel: tr('取消', 'Cancel'),
     ),
   );
 }
@@ -263,26 +261,24 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
     }
 
     if (q.isEmpty) {
-      builders.add(() => option(const RouteTarget(TargetKind.proxy), Icons.shield_outlined, p.accent, isZh ? '默认代理' : 'Default proxy', isZh ? '跟随首页当前选择的节点或自动优选' : 'Follow the currently selected node / auto'));
-      builders.add(() => option(const RouteTarget(TargetKind.auto), Icons.auto_awesome_rounded, p.accent, isZh ? '自动优选' : 'Auto select', isZh ? '由内核自动选择延迟最低的节点' : 'Core picks the lowest-latency node'));
-      builders.add(() => option(const RouteTarget(TargetKind.direct), Icons.link_off_rounded, p.success, isZh ? '直连' : 'Direct', isZh ? '不经过代理，直接访问' : 'Bypass the proxy'));
+      builders.add(() => option(const RouteTarget(TargetKind.proxy), Icons.shield_outlined, p.accent, tr('默认代理', 'Default proxy'), tr('跟随首页当前选择的节点或自动优选', 'Follow the currently selected node / auto')));
+      builders.add(() => option(const RouteTarget(TargetKind.auto), Icons.auto_awesome_rounded, p.accent, tr('自动优选', 'Auto select'), tr('由内核自动选择延迟最低的节点', 'Core picks the lowest-latency node')));
+      builders.add(() => option(const RouteTarget(TargetKind.direct), Icons.link_off_rounded, p.success, tr('直连', 'Direct'), tr('不经过代理，直接访问', 'Bypass the proxy')));
       if (widget.allowReject) {
-        builders.add(() => option(const RouteTarget(TargetKind.reject), Icons.block_rounded, p.danger, isZh ? '拦截' : 'Reject', isZh ? '直接拒绝连接' : 'Reject the connection'));
+        builders.add(() => option(const RouteTarget(TargetKind.reject), Icons.block_rounded, p.danger, tr('拦截', 'Reject'), tr('直接拒绝连接', 'Reject the connection')));
       }
     }
 
     final matchingGroups = state.customGroups.where((g) => q.isEmpty || g.name.toLowerCase().contains(q)).toList();
     if (matchingGroups.isNotEmpty) {
-      addSection(isZh ? '自定义节点组' : 'CUSTOM GROUPS');
+      addSection(tr('自定义节点组', 'CUSTOM GROUPS'));
       for (final g in matchingGroups) {
         builders.add(() => option(
               RouteTarget.group(g.id),
               g.kind == NodeGroupKind.urltest ? Icons.auto_awesome_rounded : Icons.workspaces_rounded,
               p.accent,
               g.name,
-              isZh
-                  ? '${g.kind == NodeGroupKind.urltest ? "自动优选" : "手动选择"} · ${g.resolveMembers(nodes).length} 个节点'
-                  : '${g.kind == NodeGroupKind.urltest ? "Auto select" : "Manual"} · ${g.resolveMembers(nodes).length} nodes',
+              tr('${g.kind == NodeGroupKind.urltest ? "自动优选" : "手动选择"} · ${g.resolveMembers(nodes).length} 个节点', '${g.kind == NodeGroupKind.urltest ? "Auto select" : "Manual"} · ${g.resolveMembers(nodes).length} nodes'),
             ));
       }
     }
@@ -291,12 +287,12 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
         ? regions.where((r) => q.isEmpty || r.label(isZh).toLowerCase().contains(q) || r.code.contains(q)).toList()
         : const <RegionInfo>[];
     if (matchingRegions.isNotEmpty) {
-      addSection(isZh ? '地区分组' : 'REGIONS');
+      addSection(tr('地区分组', 'REGIONS'));
       for (final r in matchingRegions) {
         builders.add(() => _PickerTile(
               leading: RegionBadge(code: r.code, size: 36),
               title: r.label(isZh),
-              subtitle: isZh ? '${nodes.where((n) => n.region.code == r.code).length} 个节点' : '${nodes.where((n) => n.region.code == r.code).length} nodes',
+              subtitle: tr('${nodes.where((n) => n.region.code == r.code).length} 个节点', '${nodes.where((n) => n.region.code == r.code).length} nodes'),
               selected: widget.current == RouteTarget.region(r.code),
               onTap: () => Navigator.of(context).pop(RouteTarget.region(r.code)),
             ));
@@ -308,7 +304,7 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
           ? nodes
           : nodes.where((n) => n.name.toLowerCase().contains(q) || n.server.toLowerCase().contains(q) || n.displayBadge().toLowerCase().contains(q)).toList();
       if (matchingNodes.isNotEmpty) {
-        addSection(isZh ? '指定节点 (${matchingNodes.length})' : 'SPECIFIC NODE (${matchingNodes.length})');
+        addSection(tr('指定节点 (${matchingNodes.length})', 'SPECIFIC NODE (${matchingNodes.length})'));
         for (final n in matchingNodes) {
           builders.add(() => _PickerTile(
                 leading: RegionBadge(code: n.region.code, size: 36),
@@ -326,8 +322,8 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
             padding: const EdgeInsets.all(24),
             child: Text(
               q.isNotEmpty
-                  ? (isZh ? '没有匹配的节点或节点组' : 'No matching node or group')
-                  : (isZh ? '导入订阅后即可绑定地区分组或具体节点。' : 'Import a subscription to bind region groups or specific nodes.'),
+                  ? (tr('没有匹配的节点或节点组', 'No matching node or group'))
+                  : (tr('导入订阅后即可绑定地区分组或具体节点。', 'Import a subscription to bind region groups or specific nodes.')),
               style: context.texts.bodySmall?.copyWith(color: p.muted),
               textAlign: TextAlign.center,
             ),
@@ -344,7 +340,7 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(isZh ? '选择出口' : 'Destination', style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                  child: Text(tr('选择出口', 'Destination'), style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
                 ),
                 IconButton(onPressed: () => Navigator.of(context).pop(), icon: Icon(Icons.close_rounded, color: p.muted)),
               ],
@@ -356,7 +352,7 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _query = v),
               decoration: InputDecoration(
-                hintText: isZh ? '搜索节点 / 地区 / 节点组' : 'Search nodes / regions / groups',
+                hintText: tr('搜索节点 / 地区 / 节点组', 'Search nodes / regions / groups'),
                 prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.muted),
                 suffixIcon: _query.isEmpty
                     ? null
@@ -518,7 +514,7 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    widget.rule == null ? (isZh ? '添加规则' : 'Add rule') : (isZh ? '编辑规则' : 'Edit rule'),
+                    widget.rule == null ? (tr('添加规则', 'Add rule')) : (tr('编辑规则', 'Edit rule')),
                     style: context.texts.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -534,7 +530,7 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
                   child: DropdownButtonFormField<MatchKind>(
                     initialValue: _kind,
                     isExpanded: true,
-                    decoration: InputDecoration(labelText: isZh ? '类型' : 'Type'),
+                    decoration: InputDecoration(labelText: tr('类型', 'Type')),
                     items: [
                       for (final kind in MatchKind.values)
                         DropdownMenuItem(
@@ -555,7 +551,7 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
                     onSubmitted: (_) => _save(),
                     style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 13),
                     decoration: InputDecoration(
-                      labelText: isZh ? '匹配值' : 'Value',
+                      labelText: tr('匹配值', 'Value'),
                       hintText: MatchKindLabels.placeholder(_kind, isZh),
                       errorText: _error,
                     ),
@@ -564,7 +560,7 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
               ],
             ),
             const SizedBox(height: 14),
-            Text(isZh ? '出口动作' : 'Destination', style: context.texts.labelMedium?.copyWith(color: p.muted, fontWeight: FontWeight.w600)),
+            Text(tr('出口动作', 'Destination'), style: context.texts.labelMedium?.copyWith(color: p.muted, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             InkWell(
               borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
@@ -593,15 +589,15 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
             const SizedBox(height: 14),
             TextField(
               controller: _noteCtrl,
-              decoration: InputDecoration(labelText: isZh ? '备注（可选）' : 'Note (optional)', hintText: isZh ? '例如：给工作软件固定走日本节点' : 'e.g. pin work apps to Japan'),
+              decoration: InputDecoration(labelText: tr('备注（可选）', 'Note (optional)'), hintText: tr('例如：给工作软件固定走日本节点', 'e.g. pin work apps to Japan')),
             ),
             const SizedBox(height: 18),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                RoutaButton(label: isZh ? '取消' : 'Cancel', variant: RoutaButtonVariant.ghost, onPressed: () => Navigator.of(context).pop()),
+                RoutaButton(label: tr('取消', 'Cancel'), variant: RoutaButtonVariant.ghost, onPressed: () => Navigator.of(context).pop()),
                 const SizedBox(width: 8),
-                RoutaButton(label: isZh ? '保存规则' : 'Save rule', icon: Icons.check_rounded, onPressed: _save),
+                RoutaButton(label: tr('保存规则', 'Save rule'), icon: Icons.check_rounded, onPressed: _save),
               ],
             ),
           ],
@@ -708,7 +704,7 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
     setState(() => _error = null);
     final title = _titleCtrl.text.trim();
     if (!_isBuiltin && title.isEmpty) {
-      setState(() => _error = isZh ? '请填写场景名称' : 'Please enter a scene name');
+      setState(() => _error = tr('请填写场景名称', 'Please enter a scene name'));
       return;
     }
     final ctrl = ref.read(appControllerProvider.notifier);
@@ -757,7 +753,7 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    widget.scene == null ? (isZh ? '新建场景卡片' : 'New scene card') : (isZh ? '编辑场景卡片' : 'Edit scene card'),
+                    widget.scene == null ? (tr('新建场景卡片', 'New scene card')) : (tr('编辑场景卡片', 'Edit scene card')),
                     style: context.texts.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -772,7 +768,7 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _isBuiltin ? (isZh ? widget.scene!.titleZh : widget.scene!.titleEn) : _titleCtrl.text,
+                      _isBuiltin ? (tr(widget.scene!.titleZh, widget.scene!.titleEn)) : _titleCtrl.text,
                       style: context.texts.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -798,7 +794,7 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
                   Expanded(
                     child: TextField(
                       controller: _titleCtrl,
-                      decoration: InputDecoration(labelText: isZh ? '场景名称' : 'Scene name', hintText: isZh ? '例如 游戏加速' : 'e.g. Gaming'),
+                      decoration: InputDecoration(labelText: tr('场景名称', 'Scene name'), hintText: tr('例如 游戏加速', 'e.g. Gaming')),
                     ),
                   ),
                 ],
@@ -833,7 +829,7 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
               Text(_error!, style: TextStyle(color: p.danger, fontSize: 12.5)),
             ],
             const SizedBox(height: 16),
-            Text(isZh ? '出口动作' : 'Destination', style: context.texts.labelMedium?.copyWith(color: p.muted, fontWeight: FontWeight.w600)),
+            Text(tr('出口动作', 'Destination'), style: context.texts.labelMedium?.copyWith(color: p.muted, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             InkWell(
               borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
@@ -862,7 +858,7 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
             const SizedBox(height: 16),
             Row(
               children: [
-                Text(isZh ? '内置域名（始终生效）' : 'Inline domains (always active)', style: context.texts.labelMedium?.copyWith(color: p.muted, fontWeight: FontWeight.w600)),
+                Text(tr('内置域名（始终生效）', 'Inline domains (always active)'), style: context.texts.labelMedium?.copyWith(color: p.muted, fontWeight: FontWeight.w600)),
                 const SizedBox(width: 6),
                 RoutaPill(label: '${_matchers.length}', color: p.muted, mono: true),
               ],
@@ -871,7 +867,7 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
             if (_matchers.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(isZh ? '还没有内置域名，可添加域名或 IP。' : 'No inline domains yet. Add a domain or IP below.', style: context.texts.bodySmall?.copyWith(color: p.muted)),
+                child: Text(tr('还没有内置域名，可添加域名或 IP。', 'No inline domains yet. Add a domain or IP below.'), style: context.texts.bodySmall?.copyWith(color: p.muted)),
               )
             else
               Wrap(
@@ -924,12 +920,12 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
                 IconButton.filledTonal(
                   onPressed: _addMatcher,
                   icon: const Icon(Icons.add_rounded, size: 19),
-                  tooltip: isZh ? '添加' : 'Add',
+                  tooltip: tr('添加', 'Add'),
                 ),
               ],
             ),
             const SizedBox(height: 14),
-            Text(isZh ? '规则集 (.srs) 绑定' : 'Rule-sets (.srs)', style: context.texts.labelMedium?.copyWith(color: p.muted, fontWeight: FontWeight.w600)),
+            Text(tr('规则集 (.srs) 绑定', 'Rule-sets (.srs)'), style: context.texts.labelMedium?.copyWith(color: p.muted, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
@@ -993,9 +989,9 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                RoutaButton(label: isZh ? '取消' : 'Cancel', variant: RoutaButtonVariant.ghost, onPressed: () => Navigator.of(context).pop()),
+                RoutaButton(label: tr('取消', 'Cancel'), variant: RoutaButtonVariant.ghost, onPressed: () => Navigator.of(context).pop()),
                 const SizedBox(width: 8),
-                RoutaButton(label: isZh ? '保存场景' : 'Save scene', icon: Icons.check_rounded, onPressed: _save),
+                RoutaButton(label: tr('保存场景', 'Save scene'), icon: Icons.check_rounded, onPressed: _save),
               ],
             ),
           ],
@@ -1007,19 +1003,19 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
   String _matcherLabel(MatchKind kind, bool isZh) {
     switch (kind) {
       case MatchKind.domainSuffix:
-        return isZh ? '后缀' : 'suffix';
+        return trForBool(isZh, '后缀', 'suffix');
       case MatchKind.domain:
-        return isZh ? '域名' : 'domain';
+        return trForBool(isZh, '域名', 'domain');
       case MatchKind.domainKeyword:
-        return isZh ? '关键词' : 'keyword';
+        return trForBool(isZh, '关键词', 'keyword');
       case MatchKind.ipCidr:
         return 'IP';
       case MatchKind.port:
-        return isZh ? '端口' : 'port';
+        return trForBool(isZh, '端口', 'port');
       case MatchKind.processName:
-        return isZh ? '进程' : 'process';
+        return trForBool(isZh, '进程', 'process');
       case MatchKind.packageName:
-        return isZh ? '应用' : 'app';
+        return trForBool(isZh, '应用', 'app');
     }
   }
 }
@@ -1127,8 +1123,8 @@ class _CustomGroupEditorSheetState extends ConsumerState<_CustomGroupEditorSheet
                 Expanded(
                   child: Text(
                     widget.group == null
-                        ? (isZh ? '新建自定义节点组' : 'New custom node group')
-                        : (isZh ? '编辑节点组' : 'Edit node group'),
+                        ? (tr('新建自定义节点组', 'New custom node group'))
+                        : (tr('编辑节点组', 'Edit node group')),
                     style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -1141,8 +1137,8 @@ class _CustomGroupEditorSheetState extends ConsumerState<_CustomGroupEditorSheet
               autofocus: widget.group == null,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: isZh ? '节点组名称' : 'Group name',
-                hintText: isZh ? '例如：AI 专线 / 低倍率 / 日美自动' : 'e.g. AI Fast / Low-rate / JP-US Auto',
+                labelText: tr('节点组名称', 'Group name'),
+                hintText: tr('例如：AI 专线 / 低倍率 / 日美自动', 'e.g. AI Fast / Low-rate / JP-US Auto'),
               ),
             ),
             const SizedBox(height: 12),
@@ -1150,12 +1146,12 @@ class _CustomGroupEditorSheetState extends ConsumerState<_CustomGroupEditorSheet
               spacing: 8,
               children: [
                 ChoiceChip(
-                  label: Text(isZh ? '手动选择 (Selector)' : 'Manual (Selector)'),
+                  label: Text(tr('手动选择 (Selector)', 'Manual (Selector)')),
                   selected: _kind == NodeGroupKind.selector,
                   onSelected: (_) => setState(() => _kind = NodeGroupKind.selector),
                 ),
                 ChoiceChip(
-                  label: Text(isZh ? '自动优选 (URLTest)' : 'Auto select (URLTest)'),
+                  label: Text(tr('自动优选 (URLTest)', 'Auto select (URLTest)')),
                   selected: _kind == NodeGroupKind.urltest,
                   onSelected: (_) => setState(() => _kind = NodeGroupKind.urltest),
                 ),
@@ -1166,13 +1162,13 @@ class _CustomGroupEditorSheetState extends ConsumerState<_CustomGroupEditorSheet
               controller: _kwCtrl,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: isZh ? '动态关键词筛选（可选）' : 'Dynamic keyword filter (optional)',
-                hintText: isZh ? '例如：IPLC 或 0.2x' : 'e.g. IPLC or 0.2x',
+                labelText: tr('动态关键词筛选（可选）', 'Dynamic keyword filter (optional)'),
+                hintText: tr('例如：IPLC 或 0.2x', 'e.g. IPLC or 0.2x'),
               ),
             ),
             if (availRegions.isNotEmpty) ...[
               const SizedBox(height: 12),
-              Text(isZh ? '按地区自动纳入' : 'Include regions dynamically', style: context.texts.bodySmall?.copyWith(color: p.muted, fontWeight: FontWeight.w600)),
+              Text(tr('按地区自动纳入', 'Include regions dynamically'), style: context.texts.bodySmall?.copyWith(color: p.muted, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
@@ -1199,12 +1195,12 @@ class _CustomGroupEditorSheetState extends ConsumerState<_CustomGroupEditorSheet
                 children: [
                   Expanded(
                     child: Text(
-                      isZh ? '从所有订阅勾选节点' : 'Pick nodes from all subscriptions',
+                      tr('从所有订阅勾选节点', 'Pick nodes from all subscriptions'),
                       style: context.texts.bodySmall?.copyWith(color: p.muted, fontWeight: FontWeight.w600),
                     ),
                   ),
                   Text(
-                    isZh ? '已选 ${_nodeTags.length}' : '${_nodeTags.length} selected',
+                    tr('已选 ${_nodeTags.length}', '${_nodeTags.length} selected'),
                     style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: p.accent, fontFeatures: RoutaTheme.tabular),
                   ),
                 ],
@@ -1214,7 +1210,7 @@ class _CustomGroupEditorSheetState extends ConsumerState<_CustomGroupEditorSheet
                 controller: _nodeSearchCtrl,
                 onChanged: (v) => setState(() => _nodeQuery = v),
                 decoration: InputDecoration(
-                  hintText: isZh ? '筛选节点或订阅名' : 'Filter nodes or subscription',
+                  hintText: tr('筛选节点或订阅名', 'Filter nodes or subscription'),
                   prefixIcon: Icon(Icons.search_rounded, size: 17, color: p.muted),
                 ),
               ),
@@ -1255,7 +1251,7 @@ class _CustomGroupEditorSheetState extends ConsumerState<_CustomGroupEditorSheet
                                     ),
                                     if (!sub.enabled) ...[
                                       const SizedBox(width: 6),
-                                      RoutaPill(label: isZh ? '已关闭' : 'Off', color: p.muted, fontSize: 9.5),
+                                      RoutaPill(label: tr('已关闭', 'Off'), color: p.muted, fontSize: 9.5),
                                     ],
                                   ],
                                 ),
@@ -1285,7 +1281,7 @@ class _CustomGroupEditorSheetState extends ConsumerState<_CustomGroupEditorSheet
             ],
             const SizedBox(height: 10),
             Text(
-              isZh ? '当前匹配到 ${preview.length} 个节点' : 'Matches ${preview.length} nodes right now',
+              tr('当前匹配到 ${preview.length} 个节点', 'Matches ${preview.length} nodes right now'),
               style: context.texts.bodySmall?.copyWith(color: preview.isEmpty ? p.warning : p.accent, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 16),
@@ -1293,13 +1289,13 @@ class _CustomGroupEditorSheetState extends ConsumerState<_CustomGroupEditorSheet
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 RoutaButton(
-                  label: isZh ? '取消' : 'Cancel',
+                  label: tr('取消', 'Cancel'),
                   variant: RoutaButtonVariant.ghost,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
                 const SizedBox(width: 8),
                 RoutaButton(
-                  label: isZh ? '保存节点组' : 'Save group',
+                  label: tr('保存节点组', 'Save group'),
                   icon: Icons.check_rounded,
                   onPressed: _nameCtrl.text.trim().isEmpty ? null : _save,
                 ),
@@ -1380,7 +1376,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
       return;
     }
     if (Platform.isAndroid && _sdkInt != null && _sdkInt! < 29) {
-      setState(() => _error = isZh ? '当前 Android 版本不支持应用分流（需要 Android 10+）' : 'Per-app routing requires Android 10+');
+      setState(() => _error = tr('当前 Android 版本不支持应用分流（需要 Android 10+）', 'Per-app routing requires Android 10+'));
       return;
     }
     ref.read(appControllerProvider.notifier).upsertAppRule(
@@ -1396,7 +1392,6 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
   Widget build(BuildContext context) {
     final state = ref.watch(appControllerProvider);
     final p = context.palette;
-    final isZh = context.isZh;
     final tv = targetVisual(context, _target, state);
     final q = _query.trim().toLowerCase();
     final filtered = _apps.where((app) {
@@ -1416,7 +1411,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
             Row(
               children: [
                 Expanded(
-                  child: Text(isZh ? '应用分流' : 'Per-app routing', style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                  child: Text(tr('应用分流', 'Per-app routing'), style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
                 ),
                 IconButton(onPressed: () => Navigator.of(context).pop(), icon: Icon(Icons.close_rounded, color: p.muted)),
               ],
@@ -1431,9 +1426,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
                   border: Border.all(color: p.warning.withValues(alpha: 0.35)),
                 ),
                 child: Text(
-                  isZh
-                      ? '当前 Android 版本低于 10，内核无法获取应用归属，应用分流规则不会生效。请升级系统或改用域名 / IP 规则。'
-                      : 'Per-app routing requires Android 10+. The bundled core cannot resolve app ownership on this device.',
+                  tr('当前 Android 版本低于 10，内核无法获取应用归属，应用分流规则不会生效。请升级系统或改用域名 / IP 规则。', 'Per-app routing requires Android 10+. The bundled core cannot resolve app ownership on this device.'),
                   style: TextStyle(fontSize: 11.5, color: p.warning, height: 1.4),
                 ),
               ),
@@ -1444,14 +1437,14 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
                 controller: _searchCtrl,
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
-                  hintText: isZh ? '搜索已安装应用或包名' : 'Search installed app or package',
+                  hintText: tr('搜索已安装应用或包名', 'Search installed app or package'),
                   prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.muted),
                 ),
               ),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
-                title: Text(isZh ? '显示系统应用' : 'Show system apps'),
+                title: Text(tr('显示系统应用', 'Show system apps')),
                 value: _showSystem,
                 onChanged: (v) => setState(() => _showSystem = v ?? false),
               ),
@@ -1462,7 +1455,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
                   child: _loadingApps
                       ? const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(strokeWidth: 2)))
                       : filtered.isEmpty
-                          ? Center(child: Padding(padding: const EdgeInsets.all(16), child: Text(isZh ? '没有匹配的应用' : 'No matching apps', style: TextStyle(color: p.muted))))
+                          ? Center(child: Padding(padding: const EdgeInsets.all(16), child: Text(tr('没有匹配的应用', 'No matching apps'), style: TextStyle(color: p.muted))))
                           : ListView.builder(
                               shrinkWrap: true,
                               itemCount: filtered.length,
@@ -1490,7 +1483,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
               controller: _idCtrl,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: Platform.isAndroid ? (isZh ? '应用包名' : 'Package name') : (isZh ? '进程名' : 'Process name'),
+                labelText: Platform.isAndroid ? (tr('应用包名', 'Package name')) : (tr('进程名', 'Process name')),
                 hintText: Platform.isAndroid ? 'com.tencent.mm' : 'chrome.exe',
               ),
             ),
@@ -1518,7 +1511,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
-                    Text(isZh ? '点击更换' : 'Change', style: TextStyle(fontSize: 12, color: p.accent, fontWeight: FontWeight.w600)),
+                    Text(tr('点击更换', 'Change'), style: TextStyle(fontSize: 12, color: p.accent, fontWeight: FontWeight.w600)),
                     Icon(Icons.chevron_right_rounded, size: 18, color: p.muted),
                   ],
                 ),
@@ -1537,14 +1530,14 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      isZh ? '冲突：该应用在「分应用代理黑名单」中，会被 VPN 完全绕过，应用分流规则不会生效。' : 'Conflict: this app bypasses the VPN via Per-app proxy, so this rule will have no effect.',
+                      tr('冲突：该应用在「分应用代理黑名单」中，会被 VPN 完全绕过，应用分流规则不会生效。', 'Conflict: this app bypasses the VPN via Per-app proxy, so this rule will have no effect.'),
                       style: TextStyle(fontSize: 11.5, color: p.warning, height: 1.4),
                     ),
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerRight,
                       child: RoutaButton(
-                        label: isZh ? '移出黑名单并保存' : 'Remove from bypass & save',
+                        label: tr('移出黑名单并保存', 'Remove from bypass & save'),
                         variant: RoutaButtonVariant.tonal,
                         compact: true,
                         onPressed: () {
@@ -1574,14 +1567,14 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      isZh ? '冲突：当前为「仅代理所选应用」白名单模式，该应用不在白名单中，不会经过 VPN。' : 'Conflict: Per-app proxy is in allow-list mode and this app is not included, so it will not use the VPN.',
+                      tr('冲突：当前为「仅代理所选应用」白名单模式，该应用不在白名单中，不会经过 VPN。', 'Conflict: Per-app proxy is in allow-list mode and this app is not included, so it will not use the VPN.'),
                       style: TextStyle(fontSize: 11.5, color: p.warning, height: 1.4),
                     ),
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerRight,
                       child: RoutaButton(
-                        label: isZh ? '加入白名单并保存' : 'Add to allow-list & save',
+                        label: tr('加入白名单并保存', 'Add to allow-list & save'),
                         variant: RoutaButtonVariant.tonal,
                         compact: true,
                         onPressed: () {
@@ -1607,13 +1600,13 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 RoutaButton(
-                  label: isZh ? '取消' : 'Cancel',
+                  label: tr('取消', 'Cancel'),
                   variant: RoutaButtonVariant.ghost,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
                 const SizedBox(width: 8),
                 RoutaButton(
-                  label: isZh ? '保存应用规则' : 'Save app rule',
+                  label: tr('保存应用规则', 'Save app rule'),
                   icon: Icons.check_rounded,
                   onPressed: _idCtrl.text.trim().isEmpty ? null : _save,
                 ),

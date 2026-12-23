@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../l10n.dart';
 class BackupException implements Exception {
   BackupException(this.code, [this.detail]);
   final String code;
@@ -511,35 +512,29 @@ String localizeBackupError(Object error, bool isZh) {
       : error.toString().split(':').first.trim();
   switch (code) {
     case 'invalid_url':
-      return isZh
-          ? '地址无效，请输入 http(s) 地址'
-          : 'Invalid URL, enter an http(s) address';
+      return trForBool(isZh, '地址无效，请输入 http(s) 地址', 'Invalid URL, enter an http(s) address');
     case 'auth_failed':
-      return isZh ? 'WebDAV 认证失败，请检查用户名与密码' : 'WebDAV authentication failed';
+      return trForBool(isZh, 'WebDAV 认证失败，请检查用户名与密码', 'WebDAV authentication failed');
     case 'timeout':
-      return isZh ? '连接超时，请检查网络或服务器地址' : 'Connection timed out';
+      return trForBool(isZh, '连接超时，请检查网络或服务器地址', 'Connection timed out');
     case 'network':
-      return isZh ? '网络错误，无法连接到服务器' : 'Network error: cannot reach the server';
+      return trForBool(isZh, '网络错误，无法连接到服务器', 'Network error: cannot reach the server');
     case 'missing_parent':
-      return isZh
-          ? '远端目录不存在，请先在 WebDAV 服务器上创建目录'
-          : 'Remote folder is missing; create it on the WebDAV server first';
+      return trForBool(isZh, '远端目录不存在，请先在 WebDAV 服务器上创建目录', 'Remote folder is missing; create it on the WebDAV server first');
     case 'file_too_large':
-      return isZh ? '备份文件超过大小限制' : 'Backup file exceeds the size limit';
+      return trForBool(isZh, '备份文件超过大小限制', 'Backup file exceeds the size limit');
     case 'lan_token_invalid':
-      return isZh ? '二维码/链接已失效或无效' : 'This transfer link is invalid or expired';
+      return trForBool(isZh, '二维码/链接已失效或无效', 'This transfer link is invalid or expired');
     case 'lan_unavailable':
-      return isZh
-          ? '分享端已关闭或已被使用，请重新发起分享'
-          : 'The share has ended or was already used';
+      return trForBool(isZh, '分享端已关闭或已被使用，请重新发起分享', 'The share has ended or was already used');
     case 'invalid_backup':
-      return isZh ? '备份内容无效或已损坏' : 'Backup content is invalid or corrupted';
+      return trForBool(isZh, '备份内容无效或已损坏', 'Backup content is invalid or corrupted');
     case 'not_configured':
-      return isZh ? '请先配置 WebDAV 地址' : 'Configure a WebDAV URL first';
+      return trForBool(isZh, '请先配置 WebDAV 地址', 'Configure a WebDAV URL first');
     default:
       if (code.startsWith('http_')) {
         final status = code.substring(5);
-        return isZh ? '服务器返回 HTTP $status' : 'Server returned HTTP $status';
+        return trForBool(isZh, '服务器返回 HTTP $status', 'Server returned HTTP $status');
       }
       return error is BackupException ? error.toString() : error.toString();
   }

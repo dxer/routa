@@ -1,6 +1,7 @@
 import '../models/app_settings.dart';
 import '../models/routing.dart';
 
+import '../l10n.dart';
 class RouteVerdict {
   const RouteVerdict({
     required this.input,
@@ -200,47 +201,47 @@ class RouteInspector {
   /// Returns a localized error message, or null when the value is usable.
   static String? validateMatcher(MatchKind kind, String raw, {required bool isZh}) {
     final v = raw.trim();
-    if (v.isEmpty) return isZh ? '请填写匹配内容' : 'Value is required';
+    if (v.isEmpty) return trForBool(isZh, '请填写匹配内容', 'Value is required');
     switch (kind) {
       case MatchKind.domainSuffix:
         final suffix = v.startsWith('.') ? v.substring(1) : v;
         if (!_validDomain(suffix)) {
-          return isZh ? '请输入有效域名后缀，如 openai.com' : 'Enter a valid domain suffix, e.g. openai.com';
+          return trForBool(isZh, '请输入有效域名后缀，如 openai.com', 'Enter a valid domain suffix, e.g. openai.com');
         }
       case MatchKind.domain:
         if (!_validDomain(v)) {
-          return isZh ? '请输入有效域名，如 api.example.com' : 'Enter a valid domain, e.g. api.example.com';
+          return trForBool(isZh, '请输入有效域名，如 api.example.com', 'Enter a valid domain, e.g. api.example.com');
         }
       case MatchKind.domainKeyword:
         if (v.contains(RegExp(r'[\s/:?#@]'))) {
-          return isZh ? '域名关键词不能包含空格或 / : ? # @' : 'Keywords cannot contain spaces or / : ? # @';
+          return trForBool(isZh, '域名关键词不能包含空格或 / : ? # @', 'Keywords cannot contain spaces or / : ? # @');
         }
       case MatchKind.ipCidr:
         if (!isValidCidr(v)) {
-          return isZh ? '请输入有效 IP/CIDR，如 10.0.0.0/8 或 1.1.1.1/32' : 'Enter a valid IP/CIDR, e.g. 10.0.0.0/8 or 1.1.1.1/32';
+          return trForBool(isZh, '请输入有效 IP/CIDR，如 10.0.0.0/8 或 1.1.1.1/32', 'Enter a valid IP/CIDR, e.g. 10.0.0.0/8 or 1.1.1.1/32');
         }
       case MatchKind.port:
         final normalized = v.replaceAll('-', ':');
         final single = int.tryParse(normalized);
         if (single != null) {
           if (single < 1 || single > 65535) {
-            return isZh ? '端口范围为 1–65535' : 'Port must be 1–65535';
+            return trForBool(isZh, '端口范围为 1–65535', 'Port must be 1–65535');
           }
         } else {
           final parts = normalized.split(':');
           final from = parts.length == 2 ? int.tryParse(parts[0]) : null;
           final to = parts.length == 2 ? int.tryParse(parts[1]) : null;
           if (from == null || to == null || from < 1 || to > 65535 || from > to) {
-            return isZh ? '端口格式应为 443 或 8000:9000' : 'Port must be 443 or 8000:9000';
+            return trForBool(isZh, '端口格式应为 443 或 8000:9000', 'Port must be 443 or 8000:9000');
           }
         }
       case MatchKind.packageName:
         if (!_validPackage(v)) {
-          return isZh ? '请输入有效应用包名，如 com.example.app' : 'Enter a valid package name, e.g. com.example.app';
+          return trForBool(isZh, '请输入有效应用包名，如 com.example.app', 'Enter a valid package name, e.g. com.example.app');
         }
       case MatchKind.processName:
         if (v.contains(RegExp(r'\s'))) {
-          return isZh ? '进程名不能包含空格' : 'Process name cannot contain spaces';
+          return trForBool(isZh, '进程名不能包含空格', 'Process name cannot contain spaces');
         }
     }
     return null;

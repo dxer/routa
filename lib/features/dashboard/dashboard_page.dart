@@ -169,7 +169,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> with WidgetsBindi
             children: [
               RoutaPageBar(
                 leading: wide ? null : const RoutaLogo(size: 26),
-                title: wide ? (isZh ? '首页' : 'Home') : 'Routa',
+                title: wide ? (tr('首页', 'Home')) : 'Routa',
               ),
               const SizedBox(height: 6),
               if (_clipCandidate != null) ...[
@@ -185,8 +185,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> with WidgetsBindi
                 _NoticeBanner(
                   color: p.warning,
                   icon: Icons.memory_rounded,
-                  title: isZh ? '未找到内核 routa-core.exe' : 'routa-core.exe not found',
-                  actionLabel: isZh ? '重试' : 'Retry',
+                  title: tr('未找到内核 routa-core.exe', 'routa-core.exe not found'),
+                  actionLabel: tr('重试', 'Retry'),
                   onAction: controller.redetectCore,
                 ),
                 const SizedBox(height: RoutaTheme.gap),
@@ -196,7 +196,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> with WidgetsBindi
                   color: p.danger,
                   icon: Icons.error_outline_rounded,
                   title: EngineService.humanizeError(state.engineError!, isZh: isZh),
-                  actionLabel: isZh ? '重试' : 'Retry',
+                  actionLabel: tr('重试', 'Retry'),
                   onAction: controller.connect,
                 ),
                 const SizedBox(height: RoutaTheme.gap),
@@ -275,7 +275,7 @@ class _ClipboardBanner extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              isZh ? '检测到剪贴板订阅 / 节点' : 'Clipboard subscription detected',
+              tr('检测到剪贴板订阅 / 节点', 'Clipboard subscription detected'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: p.text),
@@ -283,13 +283,13 @@ class _ClipboardBanner extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           RoutaButton(
-            label: isZh ? '导入' : 'Import',
+            label: tr('导入', 'Import'),
             compact: true,
             busy: busy,
             onPressed: busy ? null : onImport,
           ),
           IconButton(
-            tooltip: isZh ? '忽略' : 'Dismiss',
+            tooltip: tr('忽略', 'Dismiss'),
             visualDensity: VisualDensity.compact,
             onPressed: busy ? null : onDismiss,
             icon: Icon(Icons.close_rounded, size: 17, color: p.muted),
@@ -372,17 +372,16 @@ class _HeroStatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final isZh = context.isZh;
     final status = state.engineStatus;
     final active = status == EngineStatus.connected;
     final busy = status == EngineStatus.connecting || status == EngineStatus.disconnecting;
 
     final statusText = switch (status) {
-      EngineStatus.connected => isZh ? '已连接' : 'Connected',
-      EngineStatus.connecting => isZh ? '连接中' : 'Connecting',
-      EngineStatus.disconnecting => isZh ? '断开中' : 'Stopping',
-      EngineStatus.error => isZh ? '连接异常' : 'Error',
-      EngineStatus.disconnected => isZh ? '未连接' : 'Disconnected',
+      EngineStatus.connected => tr('已连接', 'Connected'),
+      EngineStatus.connecting => tr('连接中', 'Connecting'),
+      EngineStatus.disconnecting => tr('断开中', 'Stopping'),
+      EngineStatus.error => tr('连接异常', 'Error'),
+      EngineStatus.disconnected => tr('未连接', 'Disconnected'),
     };
     final statusColor = switch (status) {
       EngineStatus.connected => p.success,
@@ -448,7 +447,7 @@ class _HeroStatusCard extends StatelessWidget {
                           Icon(Icons.swap_horiz_rounded, size: 15, color: p.accent),
                         const SizedBox(width: 4),
                         Text(
-                          isZh ? '换线' : 'Switch',
+                          tr('换线', 'Switch'),
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.accent),
                         ),
                       ],
@@ -461,7 +460,7 @@ class _HeroStatusCard extends StatelessWidget {
           // Restrained precision power control (no neon ripples, low power)
           Semantics(
             button: true,
-            label: active ? (isZh ? '断开连接' : 'Disconnect') : (isZh ? '连接' : 'Connect'),
+            label: active ? (tr('断开连接', 'Disconnect')) : (tr('连接', 'Connect')),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: busy
@@ -540,9 +539,9 @@ class _HeroStatusCard extends StatelessWidget {
                 ? formatDuration(duration!)
                 : (busy
                     ? (status == EngineStatus.connecting
-                        ? (isZh ? '建立连接…' : 'Starting…')
-                        : (isZh ? '正在停止…' : 'Stopping…'))
-                    : (isZh ? '点击连接' : 'Tap to connect')),
+                        ? (tr('建立连接…', 'Starting…'))
+                        : (tr('正在停止…', 'Stopping…')))
+                    : (tr('点击连接', 'Tap to connect'))),
             style: TextStyle(
               fontSize: active ? (compact ? 25 : 29) : 14.5,
               fontWeight: active ? FontWeight.w700 : FontWeight.w600,
@@ -572,7 +571,7 @@ class _HeroStatusCard extends StatelessWidget {
                     else
                       Flexible(
                         child: Text(
-                          exitLine ?? (isZh ? '获取出口信息' : 'Detect exit IP'),
+                          exitLine ?? (tr('获取出口信息', 'Detect exit IP')),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -598,13 +597,13 @@ class _HeroStatusCard extends StatelessWidget {
               alignment: WrapAlignment.center,
               children: [
                 RoutaButton(
-                  label: isZh ? '导入订阅' : 'Import subscription',
+                  label: tr('导入订阅', 'Import subscription'),
                   icon: Icons.add_link_rounded,
                   compact: true,
                   onPressed: () => showAddSubscriptionSheet(context),
                 ),
                 RoutaButton(
-                  label: isZh ? '示例数据' : 'Demo data',
+                  label: tr('示例数据', 'Demo data'),
                   variant: RoutaButtonVariant.ghost,
                   compact: true,
                   onPressed: controller.loadDemoData,
@@ -645,7 +644,6 @@ class _NodeBarCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final isZh = context.isZh;
     final connected = state.engineStatus == EngineStatus.connected;
     final node = state.activeNode;
     final latency = node == null ? null : state.latencies[node.tag];
@@ -663,7 +661,7 @@ class _NodeBarCard extends StatelessWidget {
               children: [
                 Flexible(
                   child: Text(
-                    node?.name ?? (state.enabledNodes.isEmpty ? (isZh ? '未添加订阅' : 'No subscription') : (isZh ? '自动优选' : 'Auto select')),
+                    node?.name ?? (state.enabledNodes.isEmpty ? (tr('未添加订阅', 'No subscription')) : (tr('自动优选', 'Auto select'))),
                     style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: p.text),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -698,7 +696,7 @@ class _NodeBarCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
               ),
               child: Text(
-                latency == null ? (isZh ? '超时' : 'TO') : '${latency}ms',
+                latency == null ? (tr('超时', 'TO')) : '${latency}ms',
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -710,7 +708,7 @@ class _NodeBarCard extends StatelessWidget {
             ),
           if (connected && node != null)
             IconButton(
-              tooltip: isZh ? '测速' : 'Ping',
+              tooltip: tr('测速', 'Ping'),
               visualDensity: VisualDensity.compact,
               onPressed: () => controller.testNodeDelay(node.tag),
               icon: Icon(Icons.refresh_rounded, size: 18, color: p.muted),
@@ -733,11 +731,10 @@ class _ModeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isZh = context.isZh;
     final items = [
-      (ProxyMode.rule, isZh ? '规则' : 'Rule', Icons.alt_route_rounded),
-      (ProxyMode.global, isZh ? '全局' : 'Global', Icons.public_rounded),
-      (ProxyMode.direct, isZh ? '直连' : 'Direct', Icons.link_off_rounded),
+      (ProxyMode.rule, tr('规则', 'Rule'), Icons.alt_route_rounded),
+      (ProxyMode.global, tr('全局', 'Global'), Icons.public_rounded),
+      (ProxyMode.direct, tr('直连', 'Direct'), Icons.link_off_rounded),
     ];
     return SegmentedButton<ProxyMode>(
       segments: [
@@ -778,7 +775,6 @@ class _TrafficPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final isZh = context.isZh;
     final down = telemetry.traffic.isEmpty ? 0 : telemetry.traffic.last.down;
     final up = telemetry.traffic.isEmpty ? 0 : telemetry.traffic.last.up;
     const upColor = Color(0xFF4C8DFF);
@@ -795,7 +791,7 @@ class _TrafficPanel extends StatelessWidget {
               Expanded(
                 child: _SpeedStat(
                   icon: Icons.arrow_downward_rounded,
-                  label: isZh ? '下载' : 'Download',
+                  label: tr('下载', 'Download'),
                   value: '${formatBytes(down)}/s',
                   color: p.accent,
                 ),
@@ -805,7 +801,7 @@ class _TrafficPanel extends StatelessWidget {
               Expanded(
                 child: _SpeedStat(
                   icon: Icons.arrow_upward_rounded,
-                  label: isZh ? '上传' : 'Upload',
+                  label: tr('上传', 'Upload'),
                   value: '${formatBytes(up)}/s',
                   color: upColor,
                 ),
@@ -819,25 +815,25 @@ class _TrafficPanel extends StatelessWidget {
             children: [
               Expanded(
                 child: _InlineMetric(
-                  label: isZh ? '延迟' : 'Ping',
+                  label: tr('延迟', 'Ping'),
                   value: latency == null ? '—' : '$latency ms',
                 ),
               ),
               Expanded(
                 child: _InlineMetric(
-                  label: isZh ? '连接' : 'Conn',
+                  label: tr('连接', 'Conn'),
                   value: '${telemetry.connections.length}',
                 ),
               ),
               Expanded(
                 child: _InlineMetric(
-                  label: isZh ? '内核' : 'Core',
+                  label: tr('内核', 'Core'),
                   value: telemetry.coreMemoryBytes != null ? formatBytes(telemetry.coreMemoryBytes!) : '—',
                 ),
               ),
               Expanded(
                 child: _InlineMetric(
-                  label: isZh ? '应用' : 'App',
+                  label: tr('应用', 'App'),
                   value: telemetry.processRssBytes != null ? formatBytes(telemetry.processRssBytes!) : '—',
                 ),
               ),

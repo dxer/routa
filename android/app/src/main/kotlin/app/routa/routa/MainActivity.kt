@@ -139,7 +139,10 @@ class MainActivity : FlutterActivity() {
         vpnStateReceiver = null
         checkResultReceiver?.let { runCatching { unregisterReceiver(it) } }
         checkResultReceiver = null
-        pendingChecks.keys.toList().forEach { completeCheck(it, false, "Activity destroyed") }
+        val language = RoutaVpnState.readVpnOptions(this).language
+        pendingChecks.keys.toList().forEach {
+            completeCheck(it, false, RoutaStrings.activityDestroyed(language))
+        }
         super.onDestroy()
     }
 
@@ -262,7 +265,11 @@ class MainActivity : FlutterActivity() {
                 val id = checkSeq.incrementAndGet()
                 pendingChecks[id] = result
                 mainHandler.postDelayed({
-                    completeCheck(id, false, "Configuration check timed out")
+                    completeCheck(
+                        id,
+                        false,
+                        RoutaStrings.configCheckTimeout(RoutaVpnState.readVpnOptions(this).language),
+                    )
                 }, 20_000L)
                 thread(name = "routa-check-config") {
                     try {

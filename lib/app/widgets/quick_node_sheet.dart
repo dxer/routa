@@ -45,7 +45,6 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
     final state = ref.watch(appControllerProvider);
     final controller = ref.read(appControllerProvider.notifier);
     final p = context.palette;
-    final isZh = context.isZh;
     final connected = state.engineStatus == EngineStatus.connected;
     final nodes = state.enabledNodes;
     final currentProxy = connected
@@ -71,7 +70,7 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
     final matchingGroups = q.isEmpty
         ? state.customGroups
         : state.customGroups.where((g) => g.name.toLowerCase().contains(q)).toList();
-    final showAuto = q.isEmpty || (isZh ? '自动优选' : 'Auto select').toLowerCase().contains(q);
+    final showAuto = q.isEmpty || (tr('自动优选', 'Auto select')).toLowerCase().contains(q);
 
     void pick(String tag) {
       hapticSelect();
@@ -93,16 +92,16 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      isZh ? '切换节点' : 'Switch node',
+                      tr('切换节点', 'Switch node'),
                       style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                   Tooltip(
                     message: connected
-                        ? (isZh ? '测试全部节点延迟' : 'Test all node latencies')
-                        : (isZh ? '连接后可测速' : 'Connect to test latency'),
+                        ? (tr('测试全部节点延迟', 'Test all node latencies'))
+                        : (tr('连接后可测速', 'Connect to test latency')),
                     child: RoutaButton(
-                      label: isZh ? '测延迟' : 'Test',
+                      label: tr('测延迟', 'Test'),
                       icon: Icons.bolt_rounded,
                       variant: RoutaButtonVariant.tonal,
                       compact: true,
@@ -117,7 +116,7 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
                   ),
                   const SizedBox(width: 4),
                   IconButton(
-                    tooltip: isZh ? '关闭' : 'Close',
+                    tooltip: tr('关闭', 'Close'),
                     onPressed: () => Navigator.of(context).pop(),
                     icon: Icon(Icons.close_rounded, size: 20, color: p.muted),
                   ),
@@ -131,7 +130,7 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
                   controller: _searchCtrl,
                   onChanged: (v) => setState(() => _query = v),
                   decoration: InputDecoration(
-                    hintText: isZh ? '搜索节点名称 / 服务器 / 协议' : 'Search node / server / protocol',
+                    hintText: tr('搜索节点名称 / 服务器 / 协议', 'Search node / server / protocol'),
                     prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.muted),
                     suffixIcon: _query.isEmpty
                         ? null
@@ -148,8 +147,8 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
             if (nodes.isEmpty)
               EmptyState(
                 icon: Icons.hub_outlined,
-                title: isZh ? '暂无可切换节点' : 'No nodes yet',
-                description: isZh ? '导入订阅后即可快速切换线路' : 'Import a subscription to switch lines',
+                title: tr('暂无可切换节点', 'No nodes yet'),
+                description: tr('导入订阅后即可快速切换线路', 'Import a subscription to switch lines'),
                 compact: true,
               )
             else
@@ -160,23 +159,19 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
                     if (showAuto)
                       _QuickOption(
                         icon: Icons.auto_awesome_rounded,
-                        title: isZh ? '自动优选' : 'Auto select',
-                        subtitle: isZh
-                            ? '${nodes.length} 节点 · 自动选择最低延迟'
-                            : '${nodes.length} nodes · lowest latency',
+                        title: tr('自动优选', 'Auto select'),
+                        subtitle: tr('${nodes.length} 节点 · 自动选择最低延迟', '${nodes.length} nodes · lowest latency'),
                         selected: selectedTag == SingboxConfigCompiler.autoTag,
                         onTap: () => pick(SingboxConfigCompiler.autoTag),
                       ),
                     if (matchingGroups.isNotEmpty) ...[
                       if (showAuto) const SizedBox(height: 12),
-                      _SheetSectionLabel(label: isZh ? '节点组' : 'Groups'),
+                      _SheetSectionLabel(label: tr('节点组', 'Groups')),
                       for (final group in matchingGroups)
                         _QuickOption(
                           icon: Icons.workspaces_rounded,
                           title: group.name,
-                          subtitle: isZh
-                              ? '${group.resolveMembers(nodes).length} 节点 · ${group.kind == NodeGroupKind.urltest ? '自动优选' : '手动选择'}'
-                              : '${group.resolveMembers(nodes).length} nodes · ${group.kind == NodeGroupKind.urltest ? 'URLTest' : 'Selector'}',
+                          subtitle: tr('${group.resolveMembers(nodes).length} 节点 · ${group.kind == NodeGroupKind.urltest ? '自动优选' : '手动选择'}', '${group.resolveMembers(nodes).length} nodes · ${group.kind == NodeGroupKind.urltest ? 'URLTest' : 'Selector'}'),
                           selected: selectedTag == SingboxConfigCompiler.customGroupTag(group.id),
                           onTap: () => pick(SingboxConfigCompiler.customGroupTag(group.id)),
                         ),
@@ -185,8 +180,8 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
                       const SizedBox(height: 12),
                       _SheetSectionLabel(
                         label: q.isEmpty
-                            ? (isZh ? '节点（延迟最低前 12 个，可搜索全部）' : 'Nodes (top 12 by latency, search for all)')
-                            : (isZh ? '节点（匹配 ${filtered.length} 个）' : 'Nodes (${filtered.length} matches)'),
+                            ? (tr('节点（延迟最低前 12 个，可搜索全部）', 'Nodes (top 12 by latency, search for all)'))
+                            : (tr('节点（匹配 ${filtered.length} 个）', 'Nodes (${filtered.length} matches)')),
                       ),
                       for (final node in topNodes)
                         _QuickNodeRow(
@@ -201,7 +196,7 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
                         child: Text(
-                          isZh ? '没有匹配的节点或节点组' : 'No matching node or group',
+                          tr('没有匹配的节点或节点组', 'No matching node or group'),
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 12.5, color: p.muted),
                         ),
@@ -213,7 +208,7 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
                 child: RoutaButton(
-                  label: isZh ? '管理全部节点与订阅' : 'Manage all nodes & subscriptions',
+                  label: tr('管理全部节点与订阅', 'Manage all nodes & subscriptions'),
                   icon: Icons.tune_rounded,
                   variant: RoutaButtonVariant.ghost,
                   expand: true,

@@ -356,7 +356,6 @@ class LatencyPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final isZh = context.isZh;
     if (testing) {
       return SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: p.accent));
     }
@@ -365,7 +364,7 @@ class LatencyPill extends StatelessWidget {
     }
     final c = latencyColor(context, latency);
     return Text(
-      latency == null ? (isZh ? '超时' : 'Timeout') : '$latency ms',
+      latency == null ? (tr('超时', 'Timeout')) : '$latency ms',
       style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,

@@ -89,9 +89,8 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
     if (url == null || url.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
-    final isZh = context.isZh;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(isZh ? '已复制订阅链接' : 'Subscription link copied')),
+      SnackBar(content: Text(tr('已复制订阅链接', 'Subscription link copied'))),
     );
   }
 
@@ -133,12 +132,11 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
   }
 
   Future<void> _deleteSubscription(Subscription sub, AppController controller) async {
-    final isZh = context.isZh;
     final ok = await showConfirmDialog(
       context,
-      title: isZh ? '删除「${sub.name}」？' : 'Delete "${sub.name}"?',
-      message: isZh ? '将移除该订阅的 ${sub.nodes.length} 个节点。' : '${sub.nodes.length} nodes will be removed.',
-      confirmLabel: isZh ? '删除' : 'Delete',
+      title: tr('删除「${sub.name}」？', 'Delete "${sub.name}"?'),
+      message: tr('将移除该订阅的 ${sub.nodes.length} 个节点。', '${sub.nodes.length} nodes will be removed.'),
+      confirmLabel: tr('删除', 'Delete'),
       danger: true,
     );
     if (ok) await controller.removeSubscription(sub.id);
@@ -220,25 +218,25 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     RoutaPageBar(
-                      title: isZh ? '节点' : 'Proxies',
+                      title: tr('节点', 'Proxies'),
                       actions: [
                         IconButton(
-                          tooltip: isZh ? '扫码导入' : 'Scan QR',
+                          tooltip: tr('扫码导入', 'Scan QR'),
                           onPressed: () => scanAndImport(context, ref),
                           icon: Icon(Icons.qr_code_scanner_rounded, size: 20, color: p.textSecondary),
                         ),
                         IconButton(
-                          tooltip: isZh ? '添加订阅' : 'Add subscription',
+                          tooltip: tr('添加订阅', 'Add subscription'),
                           onPressed: () => showAddSubscriptionSheet(context),
                           icon: Icon(Icons.add_link_rounded, size: 21, color: p.textSecondary),
                         ),
                         IconButton(
-                          tooltip: isZh ? '新建节点组' : 'New group',
+                          tooltip: tr('新建节点组', 'New group'),
                           onPressed: () => showCustomGroupEditorSheet(context, ref),
                           icon: Icon(Icons.workspaces_outlined, size: 20, color: p.textSecondary),
                         ),
                         PopupMenuButton<String>(
-                          tooltip: isZh ? '更多' : 'More',
+                          tooltip: tr('更多', 'More'),
                           onSelected: (v) {
                             if (v == 'update_all') {
                               _updateAll(controller);
@@ -252,9 +250,9 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                               PopupMenuItem(
                                 value: 'update_all',
                                 enabled: !_updatingAll,
-                                child: Text(isZh ? '更新全部订阅' : 'Update all subscriptions'),
+                                child: Text(tr('更新全部订阅', 'Update all subscriptions')),
                               ),
-                            PopupMenuItem(value: 'node', child: Text(isZh ? '手动添加节点' : 'Add node manually')),
+                            PopupMenuItem(value: 'node', child: Text(tr('手动添加节点', 'Add node manually'))),
                           ],
                         ),
                       ],
@@ -264,20 +262,20 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                       RoutaCard(
                         child: EmptyState(
                           icon: Icons.hub_outlined,
-                          title: isZh ? '暂无订阅' : 'No subscriptions',
-                          description: isZh ? '导入订阅或创建自定义节点组' : 'Import a subscription or create a group',
+                          title: tr('暂无订阅', 'No subscriptions'),
+                          description: tr('导入订阅或创建自定义节点组', 'Import a subscription or create a group'),
                           action: Wrap(
                             spacing: 8,
                             runSpacing: 8,
                             alignment: WrapAlignment.center,
                             children: [
                               RoutaButton(
-                                label: isZh ? '导入订阅' : 'Import',
+                                label: tr('导入订阅', 'Import'),
                                 icon: Icons.add_link_rounded,
                                 onPressed: () => showAddSubscriptionSheet(context),
                               ),
                               RoutaButton(
-                                label: isZh ? '示例数据' : 'Demo',
+                                label: tr('示例数据', 'Demo'),
                                 variant: RoutaButtonVariant.ghost,
                                 onPressed: controller.loadDemoData,
                               ),
@@ -291,7 +289,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                         controller: _searchCtrl,
                         onChanged: (v) => setState(() => _query = v),
                         decoration: InputDecoration(
-                          hintText: isZh ? '搜索订阅 / 节点组 / 节点' : 'Search subscriptions / groups / nodes',
+                          hintText: tr('搜索订阅 / 节点组 / 节点', 'Search subscriptions / groups / nodes'),
                           prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.muted),
                           suffixIcon: _query.isEmpty
                               ? null
@@ -310,7 +308,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                         child: Row(
                           children: [
                             _FilterChipButton(
-                              label: isZh ? '隐藏超时' : 'Hide timeout',
+                              label: tr('隐藏超时', 'Hide timeout'),
                               icon: Icons.timer_off_outlined,
                               active: _hideTimeout,
                               onTap: () {
@@ -320,7 +318,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                             ),
                             const SizedBox(width: 6),
                             _FilterChipButton(
-                              label: isZh ? '仅看可用' : 'Available only',
+                              label: tr('仅看可用', 'Available only'),
                               icon: Icons.check_circle_outline_rounded,
                               active: _onlyAvailable,
                               onTap: () {
@@ -408,9 +406,9 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                               onDelete: () async {
                                 final ok = await showConfirmDialog(
                                   context,
-                                  title: isZh ? '删除「${group.name}」？' : 'Delete "${group.name}"?',
-                                  message: isZh ? '引用该组的场景与规则将回退至默认代理。' : 'References will fall back to default proxy.',
-                                  confirmLabel: isZh ? '删除' : 'Delete',
+                                  title: tr('删除「${group.name}」？', 'Delete "${group.name}"?'),
+                                  message: tr('引用该组的场景与规则将回退至默认代理。', 'References will fall back to default proxy.'),
+                                  confirmLabel: tr('删除', 'Delete'),
                                   danger: true,
                                 );
                                 if (ok) {
@@ -548,12 +546,12 @@ class _SortMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final label = switch (sort) {
-      _NodeSort.order => isZh ? '默认排序' : 'Default',
-      _NodeSort.latency => isZh ? '延迟升序' : 'Latency',
-      _NodeSort.name => isZh ? '名称排序' : 'Name',
+      _NodeSort.order => tr('默认排序', 'Default'),
+      _NodeSort.latency => tr('延迟升序', 'Latency'),
+      _NodeSort.name => tr('名称排序', 'Name'),
     };
     return PopupMenuButton<_NodeSort>(
-      tooltip: isZh ? '排序方式' : 'Sort',
+      tooltip: tr('排序方式', 'Sort'),
       onSelected: onChanged,
       itemBuilder: (_) => [
         for (final mode in _NodeSort.values)
@@ -568,9 +566,9 @@ class _SortMenu extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(switch (mode) {
-                  _NodeSort.order => isZh ? '默认顺序' : 'Default order',
-                  _NodeSort.latency => isZh ? '延迟升序' : 'Lowest latency',
-                  _NodeSort.name => isZh ? '名称排序' : 'Name',
+                  _NodeSort.order => tr('默认顺序', 'Default order'),
+                  _NodeSort.latency => tr('延迟升序', 'Lowest latency'),
+                  _NodeSort.name => tr('名称排序', 'Name'),
                 }),
               ],
             ),
@@ -606,7 +604,6 @@ class _AutoTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final isZh = context.isZh;
     return RoutaCard(
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
       borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
@@ -624,7 +621,7 @@ class _AutoTile extends StatelessWidget {
           const SizedBox(width: 11),
           Expanded(
             child: Text(
-              isZh ? '自动优选' : 'Auto select',
+              tr('自动优选', 'Auto select'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: selected ? p.accent : p.text),
@@ -632,7 +629,7 @@ class _AutoTile extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Text(
-            isZh ? '$nodeCount 节点' : '$nodeCount nodes',
+            tr('$nodeCount 节点', '$nodeCount nodes'),
             style: TextStyle(fontSize: 11.5, color: p.muted, fontFeatures: RoutaTheme.tabular),
           ),
           const SizedBox(width: 6),
@@ -655,7 +652,6 @@ class _GroupExitChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final isZh = context.isZh;
     return Material(
       color: selected ? p.accent : p.accentSoft,
       borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
@@ -674,7 +670,7 @@ class _GroupExitChip extends StatelessWidget {
               ),
               const SizedBox(width: 3),
               Text(
-                selected ? (isZh ? '当前出口' : 'Exit') : (isZh ? '设为出口' : 'Use'),
+                selected ? (tr('当前出口', 'Exit')) : (tr('设为出口', 'Use')),
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
@@ -735,7 +731,6 @@ class _GroupSectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final isZh = context.isZh;
     final isAuto = group.kind == NodeGroupKind.urltest;
 
     return RoutaCard(
@@ -776,7 +771,7 @@ class _GroupSectionCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 6),
                               RoutaPill(
-                                label: isZh ? '节点组' : 'Group',
+                                label: tr('节点组', 'Group'),
                                 color: p.accent,
                                 fontSize: 10,
                               ),
@@ -784,9 +779,7 @@ class _GroupSectionCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            isZh
-                                ? '${isAuto ? "自动优选" : "手动选择"} · $totalCount 节点${activeNodeTag != null ? " · 当前 $activeNodeTag" : ""}'
-                                : '${isAuto ? "URLTest" : "Selector"} · $totalCount nodes${activeNodeTag != null ? " · $activeNodeTag" : ""}',
+                            tr('${isAuto ? "自动优选" : "手动选择"} · $totalCount 节点${activeNodeTag != null ? " · 当前 $activeNodeTag" : ""}', '${isAuto ? "URLTest" : "Selector"} · $totalCount nodes${activeNodeTag != null ? " · $activeNodeTag" : ""}'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 11.5, color: p.muted, fontFeatures: RoutaTheme.tabular),
@@ -797,7 +790,7 @@ class _GroupSectionCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     _GroupExitChip(selected: selectedAsExit, onTap: onSetExit),
                     IconButton(
-                      tooltip: isZh ? '测延迟' : 'Test delay',
+                      tooltip: tr('测延迟', 'Test delay'),
                       visualDensity: VisualDensity.compact,
                       onPressed: canTest && !testing ? onTestAll : null,
                       icon: testing
@@ -814,8 +807,8 @@ class _GroupSectionCard extends StatelessWidget {
                         }
                       },
                       itemBuilder: (_) => [
-                        PopupMenuItem(value: 'edit', child: Text(isZh ? '编辑节点组' : 'Edit group')),
-                        PopupMenuItem(value: 'delete', child: Text(isZh ? '删除' : 'Delete', style: TextStyle(color: p.danger))),
+                        PopupMenuItem(value: 'edit', child: Text(tr('编辑节点组', 'Edit group'))),
+                        PopupMenuItem(value: 'delete', child: Text(tr('删除', 'Delete'), style: TextStyle(color: p.danger))),
                       ],
                     ),
                   ],
@@ -829,7 +822,7 @@ class _GroupSectionCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 child: Text(
-                  isZh ? '暂无匹配节点，点击右上角编辑添加' : 'No matching nodes',
+                  tr('暂无匹配节点，点击右上角编辑添加', 'No matching nodes'),
                   style: TextStyle(fontSize: 12.5, color: p.muted),
                 ),
               )
@@ -897,7 +890,6 @@ class _SubscriptionSectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final isZh = context.isZh;
     final sub = subscription;
     final traffic = sub.traffic;
     final updated = sub.updatedAt;
@@ -961,7 +953,7 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                     if (updateFailed) ...[
                                       const SizedBox(width: 6),
                                       Tooltip(
-                                        message: isZh ? '上次更新失败：$updateError' : 'Last update failed: $updateError',
+                                        message: tr('上次更新失败：$updateError', 'Last update failed: $updateError'),
                                         child: Icon(Icons.error_outline_rounded, size: 15, color: p.danger),
                                       ),
                                     ],
@@ -970,10 +962,8 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                 const SizedBox(height: 2),
                                 Text(
                                   sub.enabled
-                                      ? (isZh
-                                          ? '${sub.nodes.length} 节点$quotaText · 更新 $stamp${updateFailed ? ' · 上次失败' : ''}'
-                                          : '${sub.nodes.length} nodes$quotaText · $stamp${updateFailed ? ' · last failed' : ''}')
-                                      : (isZh ? '已关闭 · ${sub.nodes.length} 节点' : 'Disabled · ${sub.nodes.length} nodes'),
+                                      ? (tr('${sub.nodes.length} 节点$quotaText · 更新 $stamp${updateFailed ? ' · 上次失败' : ''}', '${sub.nodes.length} nodes$quotaText · $stamp${updateFailed ? ' · last failed' : ''}'))
+                                      : (tr('已关闭 · ${sub.nodes.length} 节点', 'Disabled · ${sub.nodes.length} nodes')),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(fontSize: 11.5, color: p.muted, fontFeatures: RoutaTheme.tabular),
@@ -982,7 +972,7 @@ class _SubscriptionSectionCard extends StatelessWidget {
                             ),
                           ),
                           IconButton(
-                            tooltip: isZh ? '测延迟' : 'Test delay',
+                            tooltip: tr('测延迟', 'Test delay'),
                             visualDensity: VisualDensity.compact,
                             onPressed: canTest && !testing ? onTestAll : null,
                             icon: testing
@@ -1019,19 +1009,19 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                       else
                                         Icon(Icons.refresh_rounded, size: 16, color: p.textSecondary),
                                       const SizedBox(width: 8),
-                                      Text(isZh ? '更新订阅' : 'Update'),
+                                      Text(tr('更新订阅', 'Update')),
                                     ],
                                   ),
                                 ),
                               PopupMenuItem(
                                 value: 'edit',
-                                child: Text(isZh ? '编辑名称与链接' : 'Edit name & URL'),
+                                child: Text(tr('编辑名称与链接', 'Edit name & URL')),
                               ),
                               if (onCopy != null)
-                                PopupMenuItem(value: 'copy', child: Text(isZh ? '复制订阅链接' : 'Copy URL')),
+                                PopupMenuItem(value: 'copy', child: Text(tr('复制订阅链接', 'Copy URL'))),
                               PopupMenuItem(
                                 value: 'delete',
-                                child: Text(isZh ? '删除' : 'Delete', style: TextStyle(color: p.danger)),
+                                child: Text(tr('删除', 'Delete'), style: TextStyle(color: p.danger)),
                               ),
                             ],
                           ),
@@ -1052,7 +1042,7 @@ class _SubscriptionSectionCard extends StatelessWidget {
               if (nodes.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  child: Text(isZh ? '无匹配节点' : 'No matching nodes', style: TextStyle(fontSize: 12.5, color: p.muted)),
+                  child: Text(tr('无匹配节点', 'No matching nodes'), style: TextStyle(fontSize: 12.5, color: p.muted)),
                 )
               else
                 _NodeListBody(
@@ -1080,17 +1070,14 @@ class _TrafficStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final isZh = context.isZh;
     final ratio = traffic.ratio;
     final color = ratio >= 0.9 ? p.danger : ratio >= 0.7 ? p.warning : p.accent;
     final expire = traffic.expireAt;
     final expireText = expire == null
-        ? (isZh ? '长期有效' : 'No expiry')
+        ? (tr('长期有效', 'No expiry'))
         : traffic.expired
-            ? (isZh ? '已过期' : 'Expired')
-            : (isZh
-                ? '${expire.difference(DateTime.now()).inDays} 天后到期'
-                : '${expire.difference(DateTime.now()).inDays}d left');
+            ? (tr('已过期', 'Expired'))
+            : (tr('${expire.difference(DateTime.now()).inDays} 天后到期', '${expire.difference(DateTime.now()).inDays}d left'));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1162,7 +1149,6 @@ class _NodeListBodyState extends State<_NodeListBody> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final isZh = context.isZh;
     final nodes = widget.nodes;
     final visibleCount = nodes.length > _limit ? _limit : nodes.length;
     return Column(
@@ -1191,9 +1177,7 @@ class _NodeListBodyState extends State<_NodeListBody> {
             child: TextButton(
               onPressed: () => setState(() => _limit += _pageSize),
               child: Text(
-                isZh
-                    ? '显示更多（剩余 ${nodes.length - visibleCount} 个）'
-                    : 'Show more (${nodes.length - visibleCount} left)',
+                tr('显示更多（剩余 ${nodes.length - visibleCount} 个）', 'Show more (${nodes.length - visibleCount} left)'),
                 style: TextStyle(fontSize: 12, color: p.accent, fontWeight: FontWeight.w600),
               ),
             ),
@@ -1325,22 +1309,19 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
   }
 
   void _submit() {
-    final isZh = context.isZh;
     final url = _urlCtrl.text.trim();
     final editableUrl = widget.subscription.kind == SubscriptionKind.remote || widget.subscription.url != null;
     var headers = widget.subscription.extraHeaders;
     if (editableUrl) {
       final uri = Uri.tryParse(url);
       if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https') || uri.host.isEmpty) {
-        setState(() => _error = isZh ? '请输入有效的 http(s) 订阅链接' : 'Enter a valid http(s) subscription URL');
+        setState(() => _error = tr('请输入有效的 http(s) 订阅链接', 'Enter a valid http(s) subscription URL'));
         return;
       }
       final parsed = SubscriptionFetcher.parseHeaders(_headersCtrl.text);
       if (parsed.badLine != null) {
         setState(() {
-          _error = isZh
-              ? '请求头第 ${parsed.badLine} 行格式应为 Key: Value'
-              : 'Header line ${parsed.badLine} must be Key: Value';
+          _error = tr('请求头第 ${parsed.badLine} 行格式应为 Key: Value', 'Header line ${parsed.badLine} must be Key: Value');
         });
         return;
       }
@@ -1366,12 +1347,12 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
 
   String _intervalLabel(int minutes, bool isZh) {
     return switch (minutes) {
-      0 => isZh ? '关闭' : 'Off',
-      360 => isZh ? '每 6 小时' : 'Every 6 h',
-      720 => isZh ? '每 12 小时' : 'Every 12 h',
-      1440 => isZh ? '每 24 小时' : 'Every 24 h',
-      4320 => isZh ? '每 3 天' : 'Every 3 days',
-      _ => isZh ? '每 ${minutes ~/ 60} 小时' : 'Every ${minutes ~/ 60} h',
+      0 => tr('关闭', 'Off'),
+      360 => tr('每 6 小时', 'Every 6 h'),
+      720 => tr('每 12 小时', 'Every 12 h'),
+      1440 => tr('每 24 小时', 'Every 24 h'),
+      4320 => tr('每 3 天', 'Every 3 days'),
+      _ => tr('每 ${minutes ~/ 60} 小时', 'Every ${minutes ~/ 60} h'),
     };
   }
 
@@ -1387,7 +1368,7 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
     }
     return AlertDialog(
       scrollable: true,
-      title: Text(isZh ? '编辑订阅' : 'Edit subscription', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+      title: Text(tr('编辑订阅', 'Edit subscription'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
       content: SizedBox(
         width: 340,
         child: Column(
@@ -1397,7 +1378,7 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
             TextField(
               controller: _nameCtrl,
               autofocus: true,
-              decoration: InputDecoration(labelText: isZh ? '名称' : 'Name'),
+              decoration: InputDecoration(labelText: tr('名称', 'Name')),
             ),
             if (editableUrl) ...[
               const SizedBox(height: 10),
@@ -1407,14 +1388,14 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
                 maxLines: 3,
                 minLines: 1,
                 style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
-                decoration: InputDecoration(labelText: isZh ? '订阅链接' : 'Subscription URL'),
+                decoration: InputDecoration(labelText: tr('订阅链接', 'Subscription URL')),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: _uaCtrl,
                 decoration: InputDecoration(
                   labelText: 'User-Agent',
-                  hintText: isZh ? '留空则自动尝试常见客户端' : 'Auto-detect when empty',
+                  hintText: tr('留空则自动尝试常见客户端', 'Auto-detect when empty'),
                 ),
               ),
               const SizedBox(height: 10),
@@ -1424,14 +1405,14 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
                 minLines: 2,
                 style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
                 decoration: InputDecoration(
-                  labelText: isZh ? '请求头（每行 Key: Value）' : 'Headers (Key: Value per line)',
+                  labelText: tr('请求头（每行 Key: Value）', 'Headers (Key: Value per line)'),
                   hintText: 'X-Token: ...\nReferer: https://...',
                 ),
               ),
             ],
             const SizedBox(height: 10),
             InputDecorator(
-              decoration: InputDecoration(labelText: isZh ? '订阅自动更新' : 'Subscription auto-update'),
+              decoration: InputDecoration(labelText: tr('订阅自动更新', 'Subscription auto-update')),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<int>(
                   value: _autoUpdateMinutes,
@@ -1457,7 +1438,7 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
             ],
             const SizedBox(height: 8),
             Text(
-              isZh ? '修改链接或抓取设置后会自动重新拉取节点' : 'Changing URL or fetch settings re-fetches nodes automatically',
+              tr('修改链接或抓取设置后会自动重新拉取节点', 'Changing URL or fetch settings re-fetches nodes automatically'),
               style: TextStyle(fontSize: 11.5, color: p.muted),
             ),
           ],
@@ -1466,11 +1447,11 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(isZh ? '取消' : 'Cancel'),
+          child: Text(tr('取消', 'Cancel')),
         ),
         FilledButton(
           onPressed: _submit,
-          child: Text(isZh ? '保存' : 'Save'),
+          child: Text(tr('保存', 'Save')),
         ),
       ],
     );

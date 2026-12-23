@@ -26,7 +26,7 @@ class _NavItem {
   final IconData activeIcon;
   final String zh;
   final String en;
-  String label(bool isZh) => isZh ? zh : en;
+  String label(bool isZh) => trForBool(isZh, zh, en);
 }
 
 const _navItems = <_NavItem>[

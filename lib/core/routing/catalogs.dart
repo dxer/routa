@@ -1,5 +1,6 @@
 import '../models/routing.dart';
 
+import '../l10n.dart';
 class RuleSetEntry {
   const RuleSetEntry({
     required this.id,
@@ -13,7 +14,7 @@ class RuleSetEntry {
   final String nameEn;
   final String category; // scene | dns
 
-  String name(bool isZh) => isZh ? nameZh : nameEn;
+  String name(bool isZh) => trForBool(isZh, nameZh, nameEn);
 
   String get repo => id.startsWith('geoip-') ? 'sing-geoip' : 'sing-geosite';
   String get fileName => '$id.srs';
@@ -240,16 +241,16 @@ class MatchKindLabels {
         MatchKind.packageName => 'Package name',
       };
 
-  static String label(MatchKind kind, bool isZh) => isZh ? zh(kind) : en(kind);
+  static String label(MatchKind kind, bool isZh) => trForBool(isZh, zh(kind), en(kind));
 
   static String placeholder(MatchKind kind, bool isZh) => switch (kind) {
-        MatchKind.domainSuffix => isZh ? '例如 openai.com' : 'e.g. openai.com',
-        MatchKind.domain => isZh ? '例如 api.example.com' : 'e.g. api.example.com',
-        MatchKind.domainKeyword => isZh ? '例如 google' : 'e.g. google',
-        MatchKind.ipCidr => isZh ? '例如 10.0.0.0/8' : 'e.g. 10.0.0.0/8',
-        MatchKind.port => isZh ? '例如 443 或 8000:9000' : 'e.g. 443 or 8000:9000',
-        MatchKind.processName => isZh ? '例如 chrome.exe' : 'e.g. chrome.exe',
-        MatchKind.packageName => isZh ? '例如 com.tencent.mm' : 'e.g. com.tencent.mm',
+        MatchKind.domainSuffix => trForBool(isZh, '例如 openai.com', 'e.g. openai.com'),
+        MatchKind.domain => trForBool(isZh, '例如 api.example.com', 'e.g. api.example.com'),
+        MatchKind.domainKeyword => trForBool(isZh, '例如 google', 'e.g. google'),
+        MatchKind.ipCidr => trForBool(isZh, '例如 10.0.0.0/8', 'e.g. 10.0.0.0/8'),
+        MatchKind.port => trForBool(isZh, '例如 443 或 8000:9000', 'e.g. 443 or 8000:9000'),
+        MatchKind.processName => trForBool(isZh, '例如 chrome.exe', 'e.g. chrome.exe'),
+        MatchKind.packageName => trForBool(isZh, '例如 com.tencent.mm', 'e.g. com.tencent.mm'),
       };
 
   static String targetLabel(
@@ -260,23 +261,23 @@ class MatchKindLabels {
   }) {
     switch (target.kind) {
       case TargetKind.direct:
-        return isZh ? '直连' : 'Direct';
+        return trForBool(isZh, '直连', 'Direct');
       case TargetKind.proxy:
-        return isZh ? '默认代理' : 'Default proxy';
+        return trForBool(isZh, '默认代理', 'Default proxy');
       case TargetKind.auto:
-        return isZh ? '自动优选' : 'Auto select';
+        return trForBool(isZh, '自动优选', 'Auto select');
       case TargetKind.reject:
-        return isZh ? '拦截' : 'Reject';
+        return trForBool(isZh, '拦截', 'Reject');
       case TargetKind.region:
         final code = target.value ?? 'other';
         final label = regionLabel?.call(code) ?? code.toUpperCase();
-        return isZh ? '地区 · $label' : 'Region · $label';
+        return trForBool(isZh, '地区 · $label', 'Region · $label');
       case TargetKind.group:
         final id = target.value ?? '';
         final label = groupLabel?.call(id) ?? id;
-        return isZh ? '节点组 · $label' : 'Group · $label';
+        return trForBool(isZh, '节点组 · $label', 'Group · $label');
       case TargetKind.node:
-        return target.value ?? (isZh ? '指定节点' : 'Specific node');
+        return target.value ?? (trForBool(isZh, '指定节点', 'Specific node'));
     }
   }
 }

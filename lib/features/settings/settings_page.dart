@@ -36,20 +36,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     required ValueChanged<int> onSaved,
     int? mustDifferFrom,
   }) async {
-    final isZh = context.isZh;
     final value = await showTextPromptDialog(
       context,
       title: title,
-      label: isZh ? '端口 ($min–$max)' : 'Port ($min–$max)',
+      label: tr('端口 ($min–$max)', 'Port ($min–$max)'),
       initial: '$current',
-      confirmLabel: isZh ? '保存' : 'Save',
+      confirmLabel: tr('保存', 'Save'),
     );
     if (value == null) return;
     final parsed = int.tryParse(value.trim());
     if (parsed == null || parsed < min || parsed > max) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isZh ? '端口范围 $min–$max' : 'Range: $min–$max')),
+        SnackBar(content: Text(tr('端口范围 $min–$max', 'Range: $min–$max'))),
       );
       return;
     }
@@ -57,7 +56,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isZh ? '不能与另一个端口相同' : 'Ports must be different'),
+          content: Text(tr('不能与另一个端口相同', 'Ports must be different')),
         ),
       );
       return;
@@ -66,14 +65,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Future<void> _editDelayUrl(AppSettings settings) async {
-    final isZh = context.isZh;
     final value = await showTextPromptDialog(
       context,
-      title: isZh ? '测速地址' : 'Latency URL',
+      title: tr('测速地址', 'Latency URL'),
       label: 'URL',
       initial: settings.delayTestUrl,
       hint: 'https://www.gstatic.com/generate_204',
-      confirmLabel: isZh ? '保存' : 'Save',
+      confirmLabel: tr('保存', 'Save'),
     );
     if (value == null) return;
     final url = value.trim();
@@ -81,7 +79,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isZh ? '请输入 http(s) 地址' : 'Enter an http(s) URL'),
+          content: Text(tr('请输入 http(s) 地址', 'Enter an http(s) URL')),
         ),
       );
       return;
@@ -90,16 +88,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Future<void> _editUpdateFeed(AppSettings settings) async {
-    final isZh = context.isZh;
     final value = await showTextPromptDialog(
       context,
-      title: isZh ? '更新源地址' : 'Update feed URL',
-      label: isZh
-          ? 'GitHub Releases API 或 JSON 清单（留空禁用）'
-          : 'GitHub Releases API or manifest JSON (empty to disable)',
+      title: tr('更新源地址', 'Update feed URL'),
+      label: tr('GitHub Releases API 或 JSON 清单（留空禁用）', 'GitHub Releases API or manifest JSON (empty to disable)'),
       initial: settings.updateFeedUrl,
       hint: 'https://api.github.com/repos/<owner>/<repo>/releases/latest',
-      confirmLabel: isZh ? '保存' : 'Save',
+      confirmLabel: tr('保存', 'Save'),
     );
     if (value == null) return;
     final trimmed = value.trim();
@@ -112,7 +107,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              isZh ? '请输入有效的 http(s) 地址' : 'Enter a valid http(s) URL',
+              tr('请输入有效的 http(s) 地址', 'Enter a valid http(s) URL'),
             ),
           ),
         );
@@ -134,7 +129,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
     final message = state.checkError != null
         ? localizeUpdateError(state.checkError!, isZh)
-        : (isZh ? '已是最新版本' : 'You are up to date');
+        : (tr('已是最新版本', 'You are up to date'));
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
@@ -143,30 +138,27 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     required bool remote,
     required AppSettings settings,
   }) async {
-    final isZh = context.isZh;
     final current = remote
         ? settings.remoteDnsCustom
         : settings.directDnsCustom;
     final value = await showTextPromptDialog(
       context,
       title: remote
-          ? (isZh ? '自定义远程 DNS' : 'Custom remote DNS')
-          : (isZh ? '自定义直连 DNS' : 'Custom direct DNS'),
-      label: isZh
-          ? 'DNS 地址（https:// / tls:// / udp:// / 纯 IP）'
-          : 'DNS URL (https:// / tls:// / udp:// / IP)',
+          ? (tr('自定义远程 DNS', 'Custom remote DNS'))
+          : (tr('自定义直连 DNS', 'Custom direct DNS')),
+      label: tr('DNS 地址（https:// / tls:// / udp:// / 纯 IP）', 'DNS URL (https:// / tls:// / udp:// / IP)'),
       initial: current,
       hint: remote
           ? 'https://1.1.1.1/dns-query'
           : '223.5.5.5 或 udp://223.5.5.5',
-      confirmLabel: isZh ? '保存' : 'Save',
+      confirmLabel: tr('保存', 'Save'),
     );
     if (value == null) return;
     final trimmed = value.trim();
     if (trimmed.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isZh ? '请输入 DNS 地址' : 'Enter a DNS address')),
+        SnackBar(content: Text(tr('请输入 DNS 地址', 'Enter a DNS address'))),
       );
       return;
     }
@@ -175,9 +167,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            isZh
-                ? 'DNS 格式无效，请输入 https:// / tls:// / quic:// / udp:// / tcp:// / 纯 IP（可带端口）或 system'
-                : 'Invalid DNS. Use https:// / tls:// / quic:// / udp:// / tcp:// / IP[:port] / system',
+            tr('DNS 格式无效，请输入 https:// / tls:// / quic:// / udp:// / tcp:// / 纯 IP（可带端口）或 system', 'Invalid DNS. Use https:// / tls:// / quic:// / udp:// / tcp:// / IP[:port] / system'),
           ),
         ),
       );
@@ -203,21 +193,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     required AppSettings Function(String value) apply,
     bool allowEmpty = false,
   }) async {
-    final isZh = context.isZh;
     final value = await showTextPromptDialog(
       context,
       title: title,
       label: label,
       initial: current,
       hint: hint,
-      confirmLabel: isZh ? '保存' : 'Save',
+      confirmLabel: tr('保存', 'Save'),
     );
     if (value == null) return;
     final trimmed = value.trim();
     if (!allowEmpty && trimmed.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isZh ? '不能为空' : 'Cannot be empty')),
+        SnackBar(content: Text(tr('不能为空', 'Cannot be empty'))),
       );
       return;
     }
@@ -255,49 +244,47 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Future<void> _exportBackup() async {
-    final isZh = context.isZh;
     final ctrl = ref.read(appControllerProvider.notifier);
     final content = ctrl.buildBackupJson();
     try {
       final saved = await LocalDialog.saveTextFile(
         suggestedName: 'routa-backup.json',
         content: content,
-        title: isZh ? '导出备份' : 'Export backup',
+        title: tr('导出备份', 'Export backup'),
       );
       if (saved != null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(isZh ? '已导出备份' : 'Backup exported')),
+          SnackBar(content: Text(tr('已导出备份', 'Backup exported'))),
         );
       }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isZh ? '导出失败：$e' : 'Export failed: $e')),
+        SnackBar(content: Text(tr('导出失败：$e', 'Export failed: $e'))),
       );
     }
   }
 
   Future<void> _importBackup() async {
-    final isZh = context.isZh;
     if (!LocalDialog.supportsFilePicker) {
       await _showPasteBackupSheet(context);
       return;
     }
     final text = await LocalDialog.pickTextFileContent(
-      title: isZh ? '选择备份文件' : 'Select backup',
+      title: tr('选择备份文件', 'Select backup'),
     );
     if (!mounted || text == null) return;
     if (text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isZh ? '文件内容为空' : 'The selected file is empty')),
+        SnackBar(content: Text(tr('文件内容为空', 'The selected file is empty'))),
       );
       return;
     }
     final ok = await showConfirmDialog(
       context,
-      title: isZh ? '恢复备份？' : 'Restore backup?',
-      message: isZh ? '当前配置将被覆盖。' : 'Current configuration will be replaced.',
-      confirmLabel: isZh ? '恢复' : 'Restore',
+      title: tr('恢复备份？', 'Restore backup?'),
+      message: tr('当前配置将被覆盖。', 'Current configuration will be replaced.'),
+      confirmLabel: tr('恢复', 'Restore'),
       danger: true,
     );
     if (ok) {
@@ -327,32 +314,32 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final appearance = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(title: isZh ? '外观' : 'Appearance'),
+        SectionHeader(title: tr('外观', 'Appearance')),
         SettingsGroup(
           children: [
             SettingRow(
               icon: Icons.brightness_6_outlined,
-              title: isZh ? '主题' : 'Theme',
+              title: tr('主题', 'Theme'),
               bottom: _Segmented<String>(
                 expand: true,
                 value: settings.themeMode,
                 options: [
-                  ('system', isZh ? '跟随系统' : 'System'),
-                  ('light', isZh ? '浅色' : 'Light'),
-                  ('dark', isZh ? '深色' : 'Dark'),
+                  ('system', tr('跟随系统', 'System')),
+                  ('light', tr('浅色', 'Light')),
+                  ('dark', tr('深色', 'Dark')),
                 ],
                 onChanged: (v) => _update(settings.copyWith(themeMode: v)),
               ),
             ),
             SettingRow(
               icon: Icons.palette_outlined,
-              title: isZh ? '强调色' : 'Accent',
+              title: tr('强调色', 'Accent'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final option in RoutaPalette.accentOptions)
                     Tooltip(
-                      message: isZh ? option.labelZh : option.labelEn,
+                      message: tr(option.labelZh, option.labelEn),
                       child: InkWell(
                         customBorder: const CircleBorder(),
                         onTap: () =>
@@ -388,10 +375,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             SettingRow(
               icon: Icons.translate_rounded,
-              title: isZh ? '语言' : 'Language',
+              title: tr('语言', 'Language'),
               trailing: _Segmented<String>(
                 value: settings.language,
-                options: const [('zh', '中文'), ('en', 'EN')],
+                options: [
+                  for (final language in AppLanguage.values)
+                    (language.code, language.code == 'zh' ? '中文' : language.nativeName),
+                ],
                 onChanged: (v) => controller.setLanguage(v),
               ),
             ),
@@ -403,13 +393,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final network = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(title: isZh ? '网络' : 'Network'),
+        SectionHeader(title: tr('网络', 'Network')),
         SettingsGroup(
           children: [
             if (!Platform.isAndroid)
               SettingRow(
                 icon: Icons.settings_ethernet_rounded,
-                title: isZh ? '系统代理' : 'System proxy',
+                title: tr('系统代理', 'System proxy'),
                 trailing: Switch(
                   value: settings.systemProxy,
                   onChanged: (v) => _update(settings.copyWith(systemProxy: v)),
@@ -418,7 +408,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             if (!Platform.isAndroid)
               SettingRow(
                 icon: Icons.lan_outlined,
-                title: isZh ? 'TUN 模式' : 'TUN mode',
+                title: tr('TUN 模式', 'TUN mode'),
                 trailing: Switch(
                   value: settings.tunEnabled,
                   onChanged: (v) => _update(settings.copyWith(tunEnabled: v)),
@@ -427,7 +417,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             if (Platform.isWindows) ...[
               SettingRow(
                 icon: Icons.minimize_rounded,
-                title: isZh ? '关闭时最小化到托盘' : 'Minimize to tray on close',
+                title: tr('关闭时最小化到托盘', 'Minimize to tray on close'),
                 trailing: Switch(
                   value: settings.minimizeToTray,
                   onChanged: (v) =>
@@ -436,7 +426,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
               SettingRow(
                 icon: Icons.rocket_launch_outlined,
-                title: isZh ? '开机自启' : 'Launch at startup',
+                title: tr('开机自启', 'Launch at startup'),
                 trailing: Switch(
                   value: settings.launchAtStartup,
                   onChanged: (v) {
@@ -449,31 +439,27 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             if (Platform.isAndroid) ...[
               SettingRow(
                 icon: Icons.apps_rounded,
-                title: isZh ? '分应用代理' : 'Per-app proxy',
+                title: tr('分应用代理', 'Per-app proxy'),
                 trailing: _MenuValue(
                   label: switch (settings.perAppMode) {
                     'exclude' =>
-                      isZh
-                          ? '黑名单 (${settings.perAppList.length})'
-                          : 'Bypass (${settings.perAppList.length})',
+                      tr('黑名单 (${settings.perAppList.length})', 'Bypass (${settings.perAppList.length})'),
                     'include' =>
-                      isZh
-                          ? '白名单 (${settings.perAppList.length})'
-                          : 'Only (${settings.perAppList.length})',
-                    _ => isZh ? '关闭' : 'Off',
+                      tr('白名单 (${settings.perAppList.length})', 'Only (${settings.perAppList.length})'),
+                    _ => tr('关闭', 'Off'),
                   },
                   items: [
                     PopupMenuItem(
                       value: 'off',
-                      child: Text(isZh ? '关闭' : 'Off'),
+                      child: Text(tr('关闭', 'Off')),
                     ),
                     PopupMenuItem(
                       value: 'exclude',
-                      child: Text(isZh ? '黑名单（绕过所选）' : 'Bypass selected'),
+                      child: Text(tr('黑名单（绕过所选）', 'Bypass selected')),
                     ),
                     PopupMenuItem(
                       value: 'include',
-                      child: Text(isZh ? '白名单（仅代理所选）' : 'Proxy selected only'),
+                      child: Text(tr('白名单（仅代理所选）', 'Proxy selected only')),
                     ),
                   ],
                   onSelected: (mode) =>
@@ -483,7 +469,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               if (settings.perAppMode != 'off')
                 SettingRow(
                   icon: Icons.checklist_rounded,
-                  title: isZh ? '已选应用' : 'Selected apps',
+                  title: tr('已选应用', 'Selected apps'),
                   subtitle: '${settings.perAppList.length}',
                   onTap: () => _pickAndroidApps(settings),
                   trailing: Icon(
@@ -494,10 +480,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
               SettingRow(
                 icon: Icons.notifications_active_outlined,
-                title: isZh ? '通知栏实时速率' : 'Live speed in notification',
-                subtitle: isZh
-                    ? '仅亮屏时刷新，息屏自动暂停'
-                    : 'Updates only while the screen is on',
+                title: tr('通知栏实时速率', 'Live speed in notification'),
+                subtitle: tr('仅亮屏时刷新，息屏自动暂停', 'Updates only while the screen is on'),
                 trailing: Switch(
                   value: settings.notifyShowSpeed,
                   onChanged: (v) =>
@@ -506,10 +490,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
               SettingRow(
                 icon: Icons.visibility_outlined,
-                title: isZh ? '通知栏显示节点名称' : 'Show node name in notification',
-                subtitle: isZh
-                    ? '关闭后锁屏与通知栏不显示节点'
-                    : 'Hide node on lock screen and notification',
+                title: tr('通知栏显示节点名称', 'Show node name in notification'),
+                subtitle: tr('关闭后锁屏与通知栏不显示节点', 'Hide node on lock screen and notification'),
                 trailing: Switch(
                   value: settings.notifyShowNode,
                   onChanged: (v) =>
@@ -518,17 +500,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
               SettingRow(
                 icon: Icons.vpn_lock_outlined,
-                title: isZh ? '系统 VPN 设置' : 'System VPN settings',
-                subtitle: isZh ? '在系统设置中开启 Always-on VPN 或管理权限' : 'Enable Always-on VPN or manage permissions in system settings',
+                title: tr('系统 VPN 设置', 'System VPN settings'),
+                subtitle: tr('在系统设置中开启 Always-on VPN 或管理权限', 'Enable Always-on VPN or manage permissions in system settings'),
                 onTap: () async {
                   final opened = await AndroidVpnChannel.openVpnSettings();
                   if (!opened && context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          isZh
-                              ? '无法打开系统 VPN 设置'
-                              : 'Unable to open system VPN settings',
+                          tr('无法打开系统 VPN 设置', 'Unable to open system VPN settings'),
                         ),
                       ),
                     );
@@ -543,7 +523,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ],
             SettingRow(
               icon: Icons.device_hub_rounded,
-              title: isZh ? '允许局域网' : 'Allow LAN',
+              title: tr('允许局域网', 'Allow LAN'),
               trailing: Switch(
                 value: settings.allowLan,
                 onChanged: (v) => _update(settings.copyWith(allowLan: v)),
@@ -551,9 +531,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             SettingRow(
               icon: Icons.swap_horiz_rounded,
-              title: isZh ? '混合端口' : 'Mixed port',
+              title: tr('混合端口', 'Mixed port'),
               onTap: () => _editNumber(
-                title: isZh ? '混合端口' : 'Mixed port',
+                title: tr('混合端口', 'Mixed port'),
                 current: settings.mixedPort,
                 min: 1024,
                 max: 65535,
@@ -593,7 +573,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             SettingRow(
               icon: Icons.dataset_outlined,
-              title: isZh ? '规则集 (.srs)' : 'Rule-sets (.srs)',
+              title: tr('规则集 (.srs)', 'Rule-sets (.srs)'),
               trailing: Switch(
                 value: settings.useRuleSets,
                 onChanged: (v) => _update(settings.copyWith(useRuleSets: v)),
@@ -601,7 +581,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             SettingRow(
               icon: Icons.speed_rounded,
-              title: isZh ? '测速地址' : 'Test URL',
+              title: tr('测速地址', 'Test URL'),
               subtitle: settings.delayTestUrl,
               monoSubtitle: true,
               onTap: () => _editDelayUrl(settings),
@@ -619,7 +599,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           children: [
             SettingRow(
               icon: Icons.dns_outlined,
-              title: isZh ? '远程 DNS' : 'Remote DNS',
+              title: tr('远程 DNS', 'Remote DNS'),
               subtitle: settings.remoteDnsId == 'custom'
                   ? settings.remoteDnsCustom
                   : null,
@@ -634,7 +614,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   for (final preset in DnsPresets.remote)
                     PopupMenuItem(
                       value: preset.id,
-                      child: Text(isZh ? preset.labelZh : preset.labelEn),
+                      child: Text(tr(preset.labelZh, preset.labelEn)),
                     ),
                 ],
                 onSelected: (id) {
@@ -648,7 +628,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             SettingRow(
               icon: Icons.lan_rounded,
-              title: isZh ? '直连 DNS' : 'Direct DNS',
+              title: tr('直连 DNS', 'Direct DNS'),
               subtitle: settings.directDnsId == 'custom'
                   ? settings.directDnsCustom
                   : null,
@@ -663,7 +643,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   for (final preset in DnsPresets.direct)
                     PopupMenuItem(
                       value: preset.id,
-                      child: Text(isZh ? preset.labelZh : preset.labelEn),
+                      child: Text(tr(preset.labelZh, preset.labelEn)),
                     ),
                 ],
                 onSelected: (id) {
@@ -684,16 +664,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(
-          title: isZh ? '扩展网络 · Tailscale' : 'Extended network · Tailscale',
+          title: tr('扩展网络 · Tailscale', 'Extended network · Tailscale'),
         ),
         SettingsGroup(
           children: [
             SettingRow(
               icon: Icons.vpn_lock_outlined,
               title: 'Tailscale',
-              subtitle: isZh
-                  ? '连接尾网设备 / 接受子网路由 / 使用 Exit Node'
-                  : 'Reach tailnet devices, accept routes, use an exit node',
+              subtitle: tr('连接尾网设备 / 接受子网路由 / 使用 Exit Node', 'Reach tailnet devices, accept routes, use an exit node'),
               trailing: Switch(
                 value: settings.tailscaleEnabled,
                 onChanged: (v) =>
@@ -705,16 +683,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 icon: Icons.key_outlined,
                 title: 'Auth Key',
                 subtitle: settings.tailscaleAuthKey.isEmpty
-                    ? (isZh
-                          ? '未设置（首次连接需切换日志级别为 Info 查看登录链接）'
-                          : 'Not set (switch Logs level to Info to see the login URL)')
+                    ? (tr('未设置（首次连接需切换日志级别为 Info 查看登录链接）', 'Not set (switch Logs level to Info to see the login URL)'))
                     : '••••••${settings.tailscaleAuthKey.length > 4 ? settings.tailscaleAuthKey.substring(settings.tailscaleAuthKey.length - 4) : ''}',
                 onTap: () => _editTailscaleField(
                   settings: settings,
                   title: 'Tailscale Auth Key',
-                  label: isZh
-                      ? 'Auth Key（tskey-…，留空清除）'
-                      : 'Auth Key (tskey-…, empty to clear)',
+                  label: tr('Auth Key（tskey-…，留空清除）', 'Auth Key (tskey-…, empty to clear)'),
                   current: settings.tailscaleAuthKey,
                   hint: 'tskey-auth-…',
                   allowEmpty: true,
@@ -730,7 +704,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 icon: Icons.cloud_outlined,
                 title: 'Control URL',
                 subtitle: settings.tailscaleControlUrl.isEmpty
-                    ? (isZh ? '默认官方控制面' : 'Official control plane (default)')
+                    ? (tr('默认官方控制面', 'Official control plane (default)'))
                     : settings.tailscaleControlUrl,
                 monoSubtitle: true,
                 onTap: () => _editTailscaleField(
@@ -752,13 +726,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 icon: Icons.dns_outlined,
                 title: 'Hostname',
                 subtitle: settings.tailscaleHostname.isEmpty
-                    ? (isZh ? '默认设备名' : 'System hostname')
+                    ? (tr('默认设备名', 'System hostname'))
                     : settings.tailscaleHostname,
                 monoSubtitle: true,
                 onTap: () => _editTailscaleField(
                   settings: settings,
                   title: 'Tailscale Hostname',
-                  label: isZh ? '此设备在尾网中的名称' : 'Node hostname in tailnet',
+                  label: tr('此设备在尾网中的名称', 'Node hostname in tailnet'),
                   current: settings.tailscaleHostname,
                   hint: 'routa-phone',
                   allowEmpty: true,
@@ -774,15 +748,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 icon: Icons.exit_to_app_rounded,
                 title: 'Exit Node',
                 subtitle: settings.tailscaleExitNode.isEmpty
-                    ? (isZh ? '不使用' : 'None')
+                    ? (tr('不使用', 'None'))
                     : settings.tailscaleExitNode,
                 monoSubtitle: true,
                 onTap: () => _editTailscaleField(
                   settings: settings,
                   title: 'Tailscale Exit Node',
-                  label: isZh
-                      ? 'Exit Node 名称或 IP（留空关闭）'
-                      : 'Exit node name or IP (empty to disable)',
+                  label: tr('Exit Node 名称或 IP（留空关闭）', 'Exit node name or IP (empty to disable)'),
                   current: settings.tailscaleExitNode,
                   hint: 'exit-node-name',
                   allowEmpty: true,
@@ -796,10 +768,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
               SettingRow(
                 icon: Icons.route_outlined,
-                title: isZh ? '接受子网路由' : 'Accept routes',
-                subtitle: isZh
-                    ? '接受尾网其他节点广播的子网路由'
-                    : 'Accept subnet routes advertised by tailnet peers',
+                title: tr('接受子网路由', 'Accept routes'),
+                subtitle: tr('接受尾网其他节点广播的子网路由', 'Accept subnet routes advertised by tailnet peers'),
                 trailing: Switch(
                   value: settings.tailscaleAcceptRoutes,
                   onChanged: (v) =>
@@ -815,12 +785,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final integration = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(title: isZh ? '自动化' : 'Automation'),
+        SectionHeader(title: tr('自动化', 'Automation')),
         SettingsGroup(
           children: [
             SettingRow(
               icon: Icons.bolt_rounded,
-              title: isZh ? '启动时自动连接' : 'Connect on launch',
+              title: tr('启动时自动连接', 'Connect on launch'),
               trailing: Switch(
                 value: settings.autoConnect,
                 onChanged: (v) => _update(settings.copyWith(autoConnect: v)),
@@ -828,7 +798,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             SettingRow(
               icon: Icons.update_rounded,
-              title: isZh ? '自动更新订阅' : 'Auto-update subscriptions',
+              title: tr('自动更新订阅', 'Auto-update subscriptions'),
               trailing: Switch(
                 value: settings.subAutoUpdate,
                 onChanged: (v) => _update(settings.copyWith(subAutoUpdate: v)),
@@ -842,21 +812,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final updates = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(title: isZh ? '更新' : 'Updates'),
+        SectionHeader(title: tr('更新', 'Updates')),
         SettingsGroup(
           children: [
             SettingRow(
               icon: Icons.system_update_alt_rounded,
-              title: isZh ? '检查更新' : 'Check for updates',
+              title: tr('检查更新', 'Check for updates'),
               subtitle: updateChecking
-                  ? (isZh ? '正在检查…' : 'Checking…')
+                  ? (tr('正在检查…', 'Checking…'))
                   : offeredVersion != null
-                  ? (isZh
-                        ? '发现新版本 v$offeredVersion'
-                        : 'New version v$offeredVersion available')
-                  : (isZh
-                        ? '当前 v${appVersionName ?? '1.0.0'} · 点按检查'
-                        : 'Current v${appVersionName ?? '1.0.0'} · tap to check'),
+                  ? (tr('发现新版本 v$offeredVersion', 'New version v$offeredVersion available'))
+                  : (tr('当前 v${appVersionName ?? '1.0.0'} · 点按检查', 'Current v${appVersionName ?? '1.0.0'} · tap to check')),
               onTap: updateChecking ? null : _checkUpdate,
               trailing: updateChecking
                   ? const SizedBox(
@@ -868,10 +834,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             SettingRow(
               icon: Icons.sync_rounded,
-              title: isZh ? '自动检查更新' : 'Auto check for updates',
-              subtitle: isZh
-                  ? '每 24 小时最多一次，需先配置更新源'
-                  : 'At most once per 24 h, requires a feed URL',
+              title: tr('自动检查更新', 'Auto check for updates'),
+              subtitle: tr('每 24 小时最多一次，需先配置更新源', 'At most once per 24 h, requires a feed URL'),
               trailing: Switch(
                 value: settings.autoCheckUpdate,
                 onChanged: (v) =>
@@ -880,9 +844,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             SettingRow(
               icon: Icons.link_rounded,
-              title: isZh ? '更新源地址' : 'Update feed URL',
+              title: tr('更新源地址', 'Update feed URL'),
               subtitle: settings.updateFeedUrl.trim().isEmpty
-                  ? (isZh ? '未配置' : 'Not configured')
+                  ? (tr('未配置', 'Not configured'))
                   : settings.updateFeedUrl.trim(),
               monoSubtitle: true,
               onTap: () => _editUpdateFeed(settings),
@@ -900,18 +864,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final diagnostics = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(title: isZh ? '内核与诊断' : 'Core & diagnostics'),
+        SectionHeader(title: tr('内核与诊断', 'Core & diagnostics')),
         SettingsGroup(
           children: [
             SettingRow(
               icon: Icons.memory_rounded,
-              title: isZh ? '内核' : 'Core',
+              title: tr('内核', 'Core'),
               subtitle:
                   state.corePath ??
                   (Platform.isAndroid ? 'libbox.aar' : 'routa-core.exe'),
               monoSubtitle: true,
               trailing: RoutaPill(
-                label: state.coreVersion ?? (isZh ? '缺失' : 'Missing'),
+                label: state.coreVersion ?? (tr('缺失', 'Missing')),
                 color: state.corePath == null ? p.danger : p.success,
                 mono: true,
                 maxWidth: 110,
@@ -920,7 +884,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             if (!Platform.isAndroid)
               SettingRow(
                 icon: Icons.refresh_rounded,
-                title: isZh ? '重新检测内核' : 'Re-detect core',
+                title: tr('重新检测内核', 'Re-detect core'),
                 onTap: controller.redetectCore,
                 trailing: Icon(
                   Icons.chevron_right_rounded,
@@ -930,7 +894,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             SettingRow(
               icon: Icons.fact_check_outlined,
-              title: isZh ? '校验配置' : 'Validate config',
+              title: tr('校验配置', 'Validate config'),
               onTap: _validating ? null : _validateConfig,
               trailing: _validating
                   ? const SizedBox(
@@ -942,7 +906,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             SettingRow(
               icon: Icons.code_rounded,
-              title: isZh ? '查看配置' : 'View config',
+              title: tr('查看配置', 'View config'),
               onTap: () => _showConfigPreview(context),
               trailing: Icon(
                 Icons.chevron_right_rounded,
@@ -958,15 +922,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final backup = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(title: isZh ? '备份' : 'Backup'),
+        SectionHeader(title: tr('备份', 'Backup')),
         SettingsGroup(
           children: [
             SettingRow(
               icon: Icons.cloud_sync_outlined,
-              title: isZh ? '备份与同步' : 'Backup & sync',
-              subtitle: isZh
-                  ? 'WebDAV · 局域网互传 · 自动快照'
-                  : 'WebDAV · LAN transfer · auto snapshots',
+              title: tr('备份与同步', 'Backup & sync'),
+              subtitle: tr('WebDAV · 局域网互传 · 自动快照', 'WebDAV · LAN transfer · auto snapshots'),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const BackupSyncPage()),
               ),
@@ -978,7 +940,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             SettingRow(
               icon: Icons.file_download_outlined,
-              title: isZh ? '导出配置' : 'Export',
+              title: tr('导出配置', 'Export'),
               onTap: _exportBackup,
               trailing: Icon(
                 Icons.chevron_right_rounded,
@@ -988,7 +950,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             SettingRow(
               icon: Icons.file_upload_outlined,
-              title: isZh ? '导入备份' : 'Import',
+              title: tr('导入备份', 'Import'),
               onTap: _importBackup,
               trailing: Icon(
                 Icons.chevron_right_rounded,
@@ -998,7 +960,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             SettingRow(
               icon: Icons.content_paste_go_rounded,
-              title: isZh ? '粘贴备份文本' : 'Paste backup JSON',
+              title: tr('粘贴备份文本', 'Paste backup JSON'),
               onTap: () => _showPasteBackupSheet(context),
               trailing: Icon(
                 Icons.chevron_right_rounded,
@@ -1009,7 +971,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ],
         ),
         const SizedBox(height: 18),
-        SectionHeader(title: isZh ? '关于' : 'About'),
+        SectionHeader(title: tr('关于', 'About')),
         RoutaCard(
           padding: const EdgeInsets.all(15),
           child: Row(
@@ -1040,9 +1002,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      isZh
-                          ? 'GPLv3 · 基于 hiddify-sing-box · 零遥测'
-                          : 'GPLv3 · hiddify-sing-box · No telemetry',
+                      tr('GPLv3 · 基于 hiddify-sing-box · 零遥测', 'GPLv3 · hiddify-sing-box · No telemetry'),
                       style: TextStyle(fontSize: 12, color: p.muted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1064,7 +1024,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              RoutaPageBar(title: isZh ? '设置' : 'Settings'),
+              RoutaPageBar(title: tr('设置', 'Settings')),
               const SizedBox(height: 4),
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -1131,7 +1091,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   String _presetLabel(List<DnsPreset> presets, String id, bool isZh) {
     for (final p in presets) {
-      if (p.id == id) return isZh ? p.labelZh : p.labelEn;
+      if (p.id == id) return tr(p.labelZh, p.labelEn);
     }
     return presets.first.id;
   }
@@ -1139,7 +1099,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Future<void> _showConfigPreview(BuildContext context) async {
     final controller = ref.read(appControllerProvider.notifier);
     final json = controller.previewConfig();
-    final isZh = context.isZh;
     if (!mounted) return;
     await showDialog<void>(
       context: context,
@@ -1158,14 +1117,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     children: [
                       Expanded(
                         child: Text(
-                          isZh ? 'sing-box 配置' : 'sing-box config',
+                          tr('sing-box 配置', 'sing-box config'),
                           style: ctx.texts.titleLarge?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
                       IconButton(
-                        tooltip: isZh ? '复制' : 'Copy',
+                        tooltip: tr('复制', 'Copy'),
                         onPressed: () async {
                           await Clipboard.setData(ClipboardData(text: json));
                           if (ctx.mounted) Navigator.of(ctx).pop();
@@ -1349,7 +1308,6 @@ Future<void> _showValidationDialog(
   BuildContext context,
   ValidationOutcome outcome,
 ) {
-  final isZh = context.isZh;
   return showDialog<void>(
     context: context,
     builder: (ctx) {
@@ -1369,7 +1327,7 @@ Future<void> _showValidationDialog(
             ),
             const SizedBox(width: 8),
             Text(
-              isZh ? '配置校验' : 'Config validation',
+              tr('配置校验', 'Config validation'),
               style: ctx.texts.titleLarge?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -1385,8 +1343,8 @@ Future<void> _showValidationDialog(
               children: [
                 Text(
                   outcome.ok
-                      ? (isZh ? '校验通过' : 'Validation passed')
-                      : (isZh ? '校验失败' : 'Validation failed'),
+                      ? (tr('校验通过', 'Validation passed'))
+                      : (tr('校验失败', 'Validation failed')),
                   style: TextStyle(color: p.textSecondary, fontSize: 13.5),
                 ),
                 if (outcome.warnings.isNotEmpty) ...[
@@ -1426,7 +1384,7 @@ Future<void> _showValidationDialog(
         ),
         actions: [
           RoutaButton(
-            label: isZh ? '关闭' : 'Close',
+            label: tr('关闭', 'Close'),
             variant: RoutaButtonVariant.ghost,
             compact: true,
             onPressed: () => Navigator.of(ctx).pop(),
@@ -1467,7 +1425,6 @@ class _PasteBackupSheetState extends ConsumerState<_PasteBackupSheet> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final isZh = context.isZh;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 18 + bottomInset),
@@ -1479,7 +1436,7 @@ class _PasteBackupSheetState extends ConsumerState<_PasteBackupSheet> {
             children: [
               Expanded(
                 child: Text(
-                  isZh ? '导入备份文本' : 'Paste backup JSON',
+                  tr('导入备份文本', 'Paste backup JSON'),
                   style: context.texts.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -1498,14 +1455,14 @@ class _PasteBackupSheetState extends ConsumerState<_PasteBackupSheet> {
             minLines: 5,
             style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
             decoration: InputDecoration(
-              hintText: isZh ? '粘贴 JSON 备份…' : 'Paste JSON backup…',
+              hintText: tr('粘贴 JSON 备份…', 'Paste JSON backup…'),
             ),
           ),
           const SizedBox(height: 12),
           Row(
             children: [
               RoutaButton(
-                label: isZh ? '粘贴' : 'Paste',
+                label: tr('粘贴', 'Paste'),
                 icon: Icons.content_paste_rounded,
                 variant: RoutaButtonVariant.tonal,
                 compact: true,
@@ -1516,7 +1473,7 @@ class _PasteBackupSheetState extends ConsumerState<_PasteBackupSheet> {
               ),
               const Spacer(),
               RoutaButton(
-                label: isZh ? '恢复' : 'Restore',
+                label: tr('恢复', 'Restore'),
                 busy: _busy,
                 onPressed: _busy
                     ? null
@@ -1524,11 +1481,9 @@ class _PasteBackupSheetState extends ConsumerState<_PasteBackupSheet> {
                         if (_ctrl.text.trim().isEmpty) return;
                         final ok = await showConfirmDialog(
                           context,
-                          title: isZh ? '恢复备份？' : 'Restore backup?',
-                          message: isZh
-                              ? '当前配置将被覆盖。'
-                              : 'Current configuration will be replaced.',
-                          confirmLabel: isZh ? '恢复' : 'Restore',
+                          title: tr('恢复备份？', 'Restore backup?'),
+                          message: tr('当前配置将被覆盖。', 'Current configuration will be replaced.'),
+                          confirmLabel: tr('恢复', 'Restore'),
                           danger: true,
                         );
                         if (!ok || !mounted) return;
@@ -1571,7 +1526,6 @@ class _AndroidAppPickerDialogState extends State<_AndroidAppPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final isZh = context.isZh;
     final q = _query.trim().toLowerCase();
     final filtered = widget.apps.where((app) {
       if (!_showSystem && app.isSystem && !_selected.contains(app.packageName)) {
@@ -1584,9 +1538,7 @@ class _AndroidAppPickerDialogState extends State<_AndroidAppPickerDialog> {
 
     return AlertDialog(
       title: Text(
-        isZh
-            ? '选择应用 (${_selected.length})'
-            : 'Select apps (${_selected.length})',
+        tr('选择应用 (${_selected.length})', 'Select apps (${_selected.length})'),
       ),
       content: SizedBox(
         width: double.maxFinite,
@@ -1596,7 +1548,7 @@ class _AndroidAppPickerDialogState extends State<_AndroidAppPickerDialog> {
             TextField(
               onChanged: (v) => setState(() => _query = v),
               decoration: InputDecoration(
-                hintText: isZh ? '搜索应用或包名' : 'Search app or package',
+                hintText: tr('搜索应用或包名', 'Search app or package'),
                 prefixIcon: const Icon(Icons.search_rounded, size: 18),
               ),
             ),
@@ -1604,14 +1556,14 @@ class _AndroidAppPickerDialogState extends State<_AndroidAppPickerDialog> {
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: Text(isZh ? '显示系统应用' : 'Show system apps'),
+              title: Text(tr('显示系统应用', 'Show system apps')),
               value: _showSystem,
               onChanged: (v) => setState(() => _showSystem = v ?? false),
             ),
             const Divider(height: 1),
             Expanded(
               child: filtered.isEmpty
-                  ? Center(child: Text(isZh ? '无匹配应用' : 'No matching apps'))
+                  ? Center(child: Text(tr('无匹配应用', 'No matching apps')))
                   : ListView.builder(
                       itemCount: filtered.length,
                       itemBuilder: (context, index) {
@@ -1649,12 +1601,12 @@ class _AndroidAppPickerDialogState extends State<_AndroidAppPickerDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(isZh ? '取消' : 'Cancel'),
+          child: Text(tr('取消', 'Cancel')),
         ),
         FilledButton(
           onPressed: () =>
               Navigator.of(context).pop(_selected.toList()..sort()),
-          child: Text(isZh ? '保存' : 'Save'),
+          child: Text(tr('保存', 'Save')),
         ),
       ],
     );

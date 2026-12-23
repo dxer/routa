@@ -4,6 +4,7 @@ import 'package:yaml/yaml.dart';
 
 import '../models/proxy_node.dart';
 
+import '../l10n.dart';
 enum SubscriptionFormat {
   unknown,
   shareLinks,
@@ -18,11 +19,11 @@ extension SubscriptionFormatLabel on SubscriptionFormat {
   String label(bool isZh) => switch (this) {
         SubscriptionFormat.base64 => 'Base64',
         SubscriptionFormat.singbox => 'sing-box',
-        SubscriptionFormat.singboxOutbounds => isZh ? 'sing-box 出站列表' : 'sing-box outbounds',
+        SubscriptionFormat.singboxOutbounds => trForBool(isZh, 'sing-box 出站列表', 'sing-box outbounds'),
         SubscriptionFormat.clash => 'Clash',
         SubscriptionFormat.clashProvider => 'Clash Provider',
-        SubscriptionFormat.shareLinks => isZh ? '分享链接' : 'Share links',
-        SubscriptionFormat.unknown => isZh ? '未知格式' : 'Unknown',
+        SubscriptionFormat.shareLinks => trForBool(isZh, '分享链接', 'Share links'),
+        SubscriptionFormat.unknown => trForBool(isZh, '未知格式', 'Unknown'),
       };
 }
 

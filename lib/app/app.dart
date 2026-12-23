@@ -67,21 +67,20 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
     if (!Platform.isWindows || !_desktopReady) return;
     try {
       final s = ref.read(appControllerProvider);
-      final isZh = s.settings.language == 'zh';
       final connected = s.engineStatus == EngineStatus.connected;
       final busy = s.engineStatus == EngineStatus.connecting || s.engineStatus == EngineStatus.disconnecting;
       final menu = Menu(items: [
-        MenuItem(key: 'show', label: isZh ? '显示主窗口' : 'Show Routa'),
+        MenuItem(key: 'show', label: tr('显示主窗口', 'Show Routa')),
         MenuItem.separator(),
         MenuItem(
           key: 'toggle',
           label: connected
-              ? (isZh ? '断开连接' : 'Disconnect')
-              : (busy ? (isZh ? '处理中…' : 'Working…') : (isZh ? '连接' : 'Connect')),
+              ? (tr('断开连接', 'Disconnect'))
+              : (busy ? (tr('处理中…', 'Working…')) : (tr('连接', 'Connect'))),
           disabled: busy,
         ),
         MenuItem.separator(),
-        MenuItem(key: 'exit', label: isZh ? '退出 Routa' : 'Quit Routa'),
+        MenuItem(key: 'exit', label: tr('退出 Routa', 'Quit Routa')),
       ]);
       await trayManager.setContextMenu(menu);
     } catch (_) {}
@@ -175,6 +174,8 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
       );
     }
     final settings = ref.watch(appControllerProvider.select((s) => s.settings));
+    final language = AppLanguage.fromCode(settings.language);
+    L10n.setLanguage(language);
     final accent = RoutaPalette.accentColor(settings.accent);
     final themeMode = switch (settings.themeMode) {
       'light' => ThemeMode.light,
@@ -188,7 +189,7 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
       theme: RoutaTheme.light(accent),
       darkTheme: RoutaTheme.dark(accent),
       home: L10nScope(
-        text: AppText(settings.language == 'zh'),
+        text: AppText(language),
         child: const AppShell(),
       ),
     );
@@ -199,10 +200,10 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
 String proxyModeLabel(ProxyMode mode, bool isZh) {
   switch (mode) {
     case ProxyMode.rule:
-      return isZh ? '规则' : 'Rule';
+      return trForBool(isZh, '规则', 'Rule');
     case ProxyMode.global:
-      return isZh ? '全局' : 'Global';
+      return trForBool(isZh, '全局', 'Global');
     case ProxyMode.direct:
-      return isZh ? '直连' : 'Direct';
+      return trForBool(isZh, '直连', 'Direct');
   }
 }

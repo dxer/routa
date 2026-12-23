@@ -9,6 +9,7 @@ import 'android_vpn_channel.dart';
 import 'clash_api.dart';
 import 'system_proxy.dart';
 
+import '../l10n.dart';
 enum EngineStatus { disconnected, connecting, connected, disconnecting, error }
 
 class EngineStatusInfo {
@@ -852,45 +853,29 @@ class EngineService {
     final lower = raw.toLowerCase();
     if (lower.contains('vpn permission was denied') ||
         lower.contains('missing vpn permission')) {
-      return isZh
-          ? '未授予 VPN 权限，请在系统弹窗中点击「确定」允许连接。'
-          : 'VPN permission denied. Please approve the system prompt to connect.';
+      return trForBool(isZh, '未授予 VPN 权限，请在系统弹窗中点击「确定」允许连接。', 'VPN permission denied. Please approve the system prompt to connect.');
     }
     if (lower.contains('address already in use') ||
         lower.contains('only one usage of each socket')) {
-      return isZh
-          ? '本地端口已被占用，请在「设置 → 混合端口 / Clash API 端口」更换端口后重试。'
-          : 'Local port is already in use. Change the mixed or Clash API port in Settings.';
+      return trForBool(isZh, '本地端口已被占用，请在「设置 → 混合端口 / Clash API 端口」更换端口后重试。', 'Local port is already in use. Change the mixed or Clash API port in Settings.');
     }
     if (lower.contains('core binary not found')) {
-      return isZh
-          ? '未找到内核文件 routa-core.exe，请检查安装目录或 ROUTA_CORE_PATH。'
-          : 'Core binary routa-core.exe not found.';
+      return trForBool(isZh, '未找到内核文件 routa-core.exe，请检查安装目录或 ROUTA_CORE_PATH。', 'Core binary routa-core.exe not found.');
     }
     if (lower.contains('bad certificate') || lower.contains('x509:')) {
-      return isZh
-          ? 'TLS 证书校验失败，请检查节点 SNI / 证书配置或系统时间。'
-          : 'TLS certificate verification failed. Check node SNI or system clock.';
+      return trForBool(isZh, 'TLS 证书校验失败，请检查节点 SNI / 证书配置或系统时间。', 'TLS certificate verification failed. Check node SNI or system clock.');
     }
     if (lower.contains('no such host')) {
-      return isZh
-          ? '域名解析失败，请检查网络连接或更换 DNS 预设。'
-          : 'DNS lookup failed. Check network or DNS preset.';
+      return trForBool(isZh, '域名解析失败，请检查网络连接或更换 DNS 预设。', 'DNS lookup failed. Check network or DNS preset.');
     }
     if (lower.contains('did not become ready in time')) {
-      return isZh
-          ? '内核启动超时，请在「监控 → 日志」查看详细错误原因。'
-          : 'Core startup timed out. Check Activity → Logs for details.';
+      return trForBool(isZh, '内核启动超时，请在「监控 → 日志」查看详细错误原因。', 'Core startup timed out. Check Activity → Logs for details.');
     }
     if (lower.contains('configuration check failed')) {
-      return isZh
-          ? '生成的配置未通过内核校验，请点击「设置 → 校验当前配置」查看细节。'
-          : 'Config validation failed. Open Settings → Validate config for details.';
+      return trForBool(isZh, '生成的配置未通过内核校验，请点击「设置 → 校验当前配置」查看细节。', 'Config validation failed. Open Settings → Validate config for details.');
     }
     if (lower.contains('allow-list mode has no selected applications')) {
-      return isZh
-          ? '分应用代理处于白名单模式但未选择任何应用，请先选择应用。'
-          : 'Per-app allow-list mode has no apps selected. Pick at least one app first.';
+      return trForBool(isZh, '分应用代理处于白名单模式但未选择任何应用，请先选择应用。', 'Per-app allow-list mode has no apps selected. Pick at least one app first.');
     }
     return raw;
   }

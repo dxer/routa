@@ -57,7 +57,7 @@ class _NodeDetailSheet extends ConsumerWidget {
       Clipboard.setData(ClipboardData(text: text));
       hapticSelect();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isZh ? '已复制$label' : 'Copied $label')),
+        SnackBar(content: Text(tr('已复制$label', 'Copied $label'))),
       );
     }
 
@@ -119,18 +119,18 @@ class _NodeDetailSheet extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
                 child: Column(
                   children: [
-                    _InfoRow(label: isZh ? '协议' : 'Protocol', value: node.type),
-                    _InfoRow(label: isZh ? '传输' : 'Transport', value: transportLabel),
+                    _InfoRow(label: tr('协议', 'Protocol'), value: node.type),
+                    _InfoRow(label: tr('传输', 'Transport'), value: transportLabel),
                     _InfoRow(label: 'TLS', value: tlsLabel),
                     _InfoRow(label: 'SNI', value: sni),
-                    _InfoRow(label: isZh ? '服务器' : 'Server', value: node.server),
-                    _InfoRow(label: isZh ? '端口' : 'Port', value: '${node.port}'),
+                    _InfoRow(label: tr('服务器', 'Server'), value: node.server),
+                    _InfoRow(label: tr('端口', 'Port'), value: '${node.port}'),
                   ],
                 ),
               ),
               const SizedBox(height: 12),
               Text(
-                isZh ? 'Outbound JSON' : 'Outbound JSON',
+                tr('Outbound JSON', 'Outbound JSON'),
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.muted),
               ),
               const SizedBox(height: 6),
@@ -159,7 +159,7 @@ class _NodeDetailSheet extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: RoutaButton(
-                      label: isZh ? '设为当前出口' : 'Set as exit',
+                      label: tr('设为当前出口', 'Set as exit'),
                       icon: Icons.check_circle_outline_rounded,
                       expand: true,
                       onPressed: () {
@@ -171,7 +171,7 @@ class _NodeDetailSheet extends ConsumerWidget {
                   ),
                   const SizedBox(width: 8),
                   RoutaButton(
-                    label: isZh ? '测速' : 'Ping',
+                    label: tr('测速', 'Ping'),
                     icon: Icons.bolt_rounded,
                     variant: RoutaButtonVariant.tonal,
                     onPressed: () {
@@ -188,7 +188,7 @@ class _NodeDetailSheet extends ConsumerWidget {
                 children: [
                   if (onEdit != null)
                     RoutaButton(
-                      label: isZh ? '编辑节点' : 'Edit node',
+                      label: tr('编辑节点', 'Edit node'),
                       icon: Icons.edit_outlined,
                       variant: RoutaButtonVariant.outline,
                       compact: true,
@@ -198,7 +198,7 @@ class _NodeDetailSheet extends ConsumerWidget {
                       },
                     ),
                   RoutaButton(
-                    label: isZh ? '二维码分享' : 'QR code',
+                    label: tr('二维码分享', 'QR code'),
                     icon: Icons.qr_code_2_rounded,
                     variant: RoutaButtonVariant.outline,
                     compact: true,
@@ -206,38 +206,38 @@ class _NodeDetailSheet extends ConsumerWidget {
                   ),
                   if (node.rawLink != null && node.rawLink!.isNotEmpty)
                     RoutaButton(
-                      label: isZh ? '复制分享链接' : 'Copy link',
+                      label: tr('复制分享链接', 'Copy link'),
                       icon: Icons.link_rounded,
                       variant: RoutaButtonVariant.outline,
                       compact: true,
-                      onPressed: () => copy(node.rawLink!, isZh ? '分享链接' : 'link'),
+                      onPressed: () => copy(node.rawLink!, tr('分享链接', 'link')),
                     ),
                   RoutaButton(
-                    label: isZh ? '复制节点名称' : 'Copy name',
+                    label: tr('复制节点名称', 'Copy name'),
                     icon: Icons.copy_rounded,
                     variant: RoutaButtonVariant.outline,
                     compact: true,
-                    onPressed: () => copy(node.name, isZh ? '节点名称' : 'name'),
+                    onPressed: () => copy(node.name, tr('节点名称', 'name')),
                   ),
                   RoutaButton(
-                    label: isZh ? '复制服务器' : 'Copy server',
+                    label: tr('复制服务器', 'Copy server'),
                     icon: Icons.dns_outlined,
                     variant: RoutaButtonVariant.outline,
                     compact: true,
-                    onPressed: () => copy('${node.server}:${node.port}', isZh ? '服务器地址' : 'server'),
+                    onPressed: () => copy('${node.server}:${node.port}', tr('服务器地址', 'server')),
                   ),
                   if (isManual)
                     RoutaButton(
-                      label: isZh ? '删除节点' : 'Delete node',
+                      label: tr('删除节点', 'Delete node'),
                       icon: Icons.delete_outline_rounded,
                       variant: RoutaButtonVariant.danger,
                       compact: true,
                       onPressed: () async {
                         final ok = await showConfirmDialog(
                           context,
-                          title: isZh ? '删除「${node.name}」？' : 'Delete "${node.name}"?',
-                          message: isZh ? '引用了该节点的规则、场景与节点组会自动回退。' : 'Rules, scenes and groups referencing this node will fall back.',
-                          confirmLabel: isZh ? '删除' : 'Delete',
+                          title: tr('删除「${node.name}」？', 'Delete "${node.name}"?'),
+                          message: tr('引用了该节点的规则、场景与节点组会自动回退。', 'Rules, scenes and groups referencing this node will fall back.'),
+                          confirmLabel: tr('删除', 'Delete'),
                           danger: true,
                         );
                         if (ok && context.mounted) {
@@ -262,7 +262,7 @@ class _NodeDetailSheet extends ConsumerWidget {
       builder: (ctx) {
         final p = ctx.palette;
         return AlertDialog(
-          title: Text(isZh ? '扫码分享节点' : 'Share node', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          title: Text(tr('扫码分享节点', 'Share node'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -288,7 +288,7 @@ class _NodeDetailSheet extends ConsumerWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                isZh ? '在 Routa 首页点「扫码」即可导入' : 'Scan from Routa Home to import',
+                tr('在 Routa 首页点「扫码」即可导入', 'Scan from Routa Home to import'),
                 style: TextStyle(fontSize: 11.5, color: p.muted),
               ),
             ],
@@ -299,11 +299,11 @@ class _NodeDetailSheet extends ConsumerWidget {
                 await Clipboard.setData(ClipboardData(text: data));
                 if (ctx.mounted) Navigator.of(ctx).pop();
               },
-              child: Text(isZh ? '复制内容' : 'Copy'),
+              child: Text(tr('复制内容', 'Copy')),
             ),
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: Text(isZh ? '关闭' : 'Close'),
+              child: Text(tr('关闭', 'Close')),
             ),
           ],
         );

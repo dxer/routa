@@ -138,6 +138,16 @@ test/                     # 单元与 Widget 测试（解析器、编译器、�
 
 状态管理使用 **Riverpod 3**，持久化为单个 `store.json`（写入时保留 `.bak`），不依赖数据库。
 
+### 多语言（i18n）
+
+本地化抽象位于 `lib/core/l10n.dart`（`lib/app/l10n.dart` 保留兼容导出）：
+
+- `AppLanguage` 枚举维护支持的语言（当前 `zh` / `en`）；设置页语言选项由枚举自动生成。
+- 文案统一通过 `tr(zh, en)`（或 Widget 内的 `context.tr(zh, en)`）解析，不再在调用点写 `isZh ? ... : ...` 分支。
+- 新增语言：在 `AppLanguage` 添加枚举值，并通过 `L10n.registerCatalog(language, {...})` 注册以中文源串（或英文源串）为 key 的翻译表即可；纯函数里历史遗留的 `bool isZh` 参数由 `trForBool` 兼容（扩展语言激活时优先走 catalog）。
+- 原生 Android 层通过 `RoutaStrings.kt` 做同样的「中文源串 / English」解析，通知、磁贴与校验错误均已接入。
+- 含运行时插值的动态文案目前仍保留中英双源字符串；若新增语言需要覆盖动态文案，可逐步迁移为带占位符的 key。
+
 ## 本地数据位置
 
 | 平台 | 配置与缓存目录 |

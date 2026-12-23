@@ -71,10 +71,9 @@ bool _looksLikeEncodedImport(String compact) {
 
 /// Opens the QR scanner (Android) and imports the decoded result after confirm.
 Future<void> scanAndImport(BuildContext context, WidgetRef ref) async {
-  final isZh = context.isZh;
   if (!Platform.isAndroid) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(isZh ? '扫码导入当前仅支持 Android' : 'QR scanning is Android-only for now')),
+      SnackBar(content: Text(tr('扫码导入当前仅支持 Android', 'QR scanning is Android-only for now'))),
     );
     return;
   }
@@ -84,7 +83,7 @@ Future<void> scanAndImport(BuildContext context, WidgetRef ref) async {
     context,
     ref,
     text,
-    sourceLabel: isZh ? '扫码' : 'QR scan',
+    sourceLabel: tr('扫码', 'QR scan'),
   );
 }
 
@@ -99,19 +98,18 @@ Future<bool> confirmAndImportText(
 }) async {
   final text = rawText.trim();
   if (text.isEmpty) return false;
-  final isZh = context.isZh;
   final isSub = isSubscriptionText(text);
   if (confirm) {
     final preview = text.length > 220 ? '${text.substring(0, 220)}…' : text;
     final label = sourceLabel == null || sourceLabel.isEmpty
         ? ''
-        : (isZh ? '来源：$sourceLabel\n' : 'Source: $sourceLabel\n');
-    final nameLine = name == null || name.isEmpty ? '' : (isZh ? '名称：$name\n' : 'Name: $name\n');
+        : (tr('来源：$sourceLabel\n', 'Source: $sourceLabel\n'));
+    final nameLine = name == null || name.isEmpty ? '' : (tr('名称：$name\n', 'Name: $name\n'));
     final ok = await showConfirmDialog(
       context,
-      title: isSub ? (isZh ? '导入订阅' : 'Import subscription') : (isZh ? '导入节点 / 配置' : 'Import nodes / config'),
+      title: isSub ? (tr('导入订阅', 'Import subscription')) : (tr('导入节点 / 配置', 'Import nodes / config')),
       message: '$label$nameLine$preview',
-      confirmLabel: isZh ? '导入' : 'Import',
+      confirmLabel: tr('导入', 'Import'),
     );
     if (!ok) return false;
   }

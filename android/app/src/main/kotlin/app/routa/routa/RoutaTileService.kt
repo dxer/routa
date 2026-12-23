@@ -79,11 +79,12 @@ class RoutaTileService : TileService() {
         }
         tile.label = "Routa"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val language = RoutaVpnState.readVpnOptions(this).language
             tile.subtitle = when (RoutaVpnState.status) {
-                "connected" -> RoutaVpnState.activeNodeName.ifEmpty { "Connected" }
-                "connecting" -> "Connecting..."
-                "disconnecting" -> "Stopping..."
-                else -> "Off"
+                "connected" -> RoutaStrings.tileConnected(language, RoutaVpnState.activeNodeName)
+                "connecting" -> RoutaStrings.tileConnecting(language)
+                "disconnecting" -> RoutaStrings.tileDisconnecting(language)
+                else -> RoutaStrings.tileOff(language)
             }
         }
         tile.updateTile()

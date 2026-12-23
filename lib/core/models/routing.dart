@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'proxy_node.dart';
 
+import '../l10n.dart';
 enum TargetKind { direct, proxy, auto, reject, region, group, node }
 
 /// Destination of a routing decision. Resolution to a sing-box outbound tag is
@@ -145,8 +146,8 @@ class SceneCard {
   final List<RuleMatcher> matchers;
   final List<String> ruleSetIds;
 
-  String title(bool isZh) => isZh ? titleZh : titleEn;
-  String description(bool isZh) => isZh ? descriptionZh : descriptionEn;
+  String title(bool isZh) => trForBool(isZh, titleZh, titleEn);
+  String description(bool isZh) => trForBool(isZh, descriptionZh, descriptionEn);
 
   SceneCard copyWith({
     String? titleZh,

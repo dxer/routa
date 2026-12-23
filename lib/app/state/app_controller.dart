@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/backup/backup_service.dart';
 import '../../core/compiler/singbox_config_compiler.dart';
+import '../../core/l10n.dart';
 import '../../core/engine/clash_api.dart';
 import '../../core/engine/engine_service.dart';
 import '../../core/models/app_settings.dart';
@@ -519,7 +520,8 @@ class AppController extends Notifier<AppState> {
   bool _updatingAllSubs = false;
 
   bool get _isZh => state.settings.language == 'zh';
-  String _t(String zh, String en) => _isZh ? zh : en;
+  String _t(String zh, String en) =>
+      L10n.trIn(AppLanguage.fromCode(state.settings.language), zh, en);
 
   @override
   AppState build() {
@@ -2700,7 +2702,7 @@ class AppController extends Notifier<AppState> {
     client.connectionTimeout = const Duration(seconds: 8);
     client.findProxy = (_) => 'PROXY 127.0.0.1:${state.settings.mixedPort}';
     try {
-      final lang = _isZh ? 'zh-CN' : 'en';
+      final lang = tr('zh-CN', 'en');
       final req = await client
           .getUrl(
             Uri.parse(

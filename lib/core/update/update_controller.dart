@@ -6,6 +6,7 @@ import '../../app/state/app_controller.dart';
 import '../engine/android_vpn_channel.dart';
 import 'update_service.dart';
 
+import '../l10n.dart';
 class UpdateState {
   const UpdateState({
     this.currentVersion,
@@ -429,50 +430,46 @@ String localizeUpdateError(String raw, bool isZh) {
   final code = raw.split(':').first.trim();
   switch (code) {
     case 'feed_not_configured':
-      return isZh ? '尚未配置更新源地址' : 'No update feed URL configured';
+      return trForBool(isZh, '尚未配置更新源地址', 'No update feed URL configured');
     case 'invalid_url':
-      return isZh ? '更新源地址无效' : 'Invalid update feed URL';
+      return trForBool(isZh, '更新源地址无效', 'Invalid update feed URL');
     case 'timeout':
-      return isZh ? '检查更新超时' : 'Update check timed out';
+      return trForBool(isZh, '检查更新超时', 'Update check timed out');
     case 'network_error':
     case 'download_failed':
-      return isZh ? '网络错误：$raw' : 'Network error: $raw';
+      return trForBool(isZh, '网络错误：$raw', 'Network error: $raw');
     case 'invalid_manifest':
-      return isZh ? '更新源返回的内容无法解析' : 'Update feed response is invalid';
+      return trForBool(isZh, '更新源返回的内容无法解析', 'Update feed response is invalid');
     case 'missing_version':
-      return isZh ? '更新源缺少版本信息' : 'Update feed has no version';
+      return trForBool(isZh, '更新源缺少版本信息', 'Update feed has no version');
     case 'manifest_too_large':
-      return isZh ? '更新源响应过大' : 'Update feed response too large';
+      return trForBool(isZh, '更新源响应过大', 'Update feed response too large');
     case 'sha256_mismatch':
-      return isZh ? '安装包校验失败（SHA-256 不一致）' : 'APK checksum mismatch';
+      return trForBool(isZh, '安装包校验失败（SHA-256 不一致）', 'APK checksum mismatch');
     case 'package_mismatch':
-      return isZh ? '安装包包名不一致，无法安装' : 'APK package name does not match';
+      return trForBool(isZh, '安装包包名不一致，无法安装', 'APK package name does not match');
     case 'signature_mismatch':
-      return isZh ? '安装包签名不一致，无法覆盖安装' : 'APK signature does not match this app';
+      return trForBool(isZh, '安装包签名不一致，无法覆盖安装', 'APK signature does not match this app');
     case 'invalid_apk':
-      return isZh ? '安装包无效或已损坏' : 'Invalid or corrupted APK';
+      return trForBool(isZh, '安装包无效或已损坏', 'Invalid or corrupted APK');
     case 'file_missing':
-      return isZh ? '安装包文件不存在' : 'APK file is missing';
+      return trForBool(isZh, '安装包文件不存在', 'APK file is missing');
     case 'storage_unavailable':
-      return isZh ? '无法访问应用存储目录' : 'App storage is unavailable';
+      return trForBool(isZh, '无法访问应用存储目录', 'App storage is unavailable');
     case 'file_too_large':
-      return isZh ? '安装包体积超过上限' : 'APK exceeds size limit';
+      return trForBool(isZh, '安装包体积超过上限', 'APK exceeds size limit');
     case 'verify_error':
-      return isZh ? '校验安装包时出错' : 'Failed to verify APK';
+      return trForBool(isZh, '校验安装包时出错', 'Failed to verify APK');
     case 'install_failed':
-      return isZh ? '无法调起系统安装器' : 'Could not launch the system installer';
+      return trForBool(isZh, '无法调起系统安装器', 'Could not launch the system installer');
     case 'unsupported':
-      return isZh
-          ? '当前平台不支持应用内安装'
-          : 'In-app install is not supported on this platform';
+      return trForBool(isZh, '当前平台不支持应用内安装', 'In-app install is not supported on this platform');
     case 'cancelled':
-      return isZh ? '已取消下载' : 'Download cancelled';
+      return trForBool(isZh, '已取消下载', 'Download cancelled');
     default:
       if (code.startsWith('http_')) {
         final status = code.substring(5);
-        return isZh
-            ? '更新源返回 HTTP $status'
-            : 'Update feed returned HTTP $status';
+        return trForBool(isZh, '更新源返回 HTTP $status', 'Update feed returned HTTP $status');
       }
       return raw;
   }

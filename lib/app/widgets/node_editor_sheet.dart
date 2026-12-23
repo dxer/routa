@@ -170,7 +170,6 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
   }
 
   String get _credLabel {
-    final isZh = context.isZh;
     switch (_type) {
       case 'vless':
       case 'vmess':
@@ -178,33 +177,32 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
       case 'juicity':
         return 'UUID';
       case 'wireguard':
-        return isZh ? '私钥 (Private Key)' : 'Private key';
+        return tr('私钥 (Private Key)', 'Private key');
       case 'http':
       case 'socks':
       case 'mieru':
       case 'trusttunnel':
-        return isZh ? '用户名' : 'Username';
+        return tr('用户名', 'Username');
       default:
-        return isZh ? '密码' : 'Password';
+        return tr('密码', 'Password');
     }
   }
 
   String get _extraLabel {
-    final isZh = context.isZh;
     switch (_type) {
       case 'wireguard':
-        return isZh ? '公钥 (Public Key)' : 'Public key';
+        return tr('公钥 (Public Key)', 'Public key');
       case 'shadowsocks':
-        return isZh ? '加密方式' : 'Method';
+        return tr('加密方式', 'Method');
       case 'tuic':
       case 'juicity':
       case 'http':
       case 'socks':
       case 'mieru':
       case 'trusttunnel':
-        return isZh ? '密码' : 'Password';
+        return tr('密码', 'Password');
       default:
-        return isZh ? '附加参数（可选）' : 'Extra (optional)';
+        return tr('附加参数（可选）', 'Extra (optional)');
     }
   }
 
@@ -413,7 +411,6 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
   }
 
   void _save() {
-    final isZh = context.isZh;
     Map<String, dynamic> outbound;
     if (_jsonMode) {
       try {
@@ -422,31 +419,31 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
         outbound = _deepCopyMap(decoded);
         final type = (outbound['type'] ?? '').toString().trim().toLowerCase();
         if (!_nodeTypes.contains(type)) {
-          throw FormatException(isZh ? '不支持的协议类型' : 'unsupported type');
+          throw FormatException(tr('不支持的协议类型', 'unsupported type'));
         }
         outbound['type'] = type;
         final server = (outbound['server'] ?? '').toString().trim();
         if (server.isEmpty) {
-          throw FormatException(isZh ? '缺少 server' : 'missing server');
+          throw FormatException(tr('缺少 server', 'missing server'));
         }
         outbound['server'] = server;
         final rawPort = outbound['server_port'];
         final port = rawPort is num ? rawPort.toInt() : int.tryParse(rawPort?.toString() ?? '');
         if (port == null || port <= 0 || port > 65535) {
-          throw FormatException(isZh ? 'server_port 无效' : 'invalid server_port');
+          throw FormatException(tr('server_port 无效', 'invalid server_port'));
         }
         outbound['server_port'] = port;
         final name = _nameCtrl.text.trim();
         if (name.isNotEmpty) outbound['tag'] = name;
       } catch (e) {
-        setState(() => _error = isZh ? 'JSON 无效：$e' : 'Invalid JSON: $e');
+        setState(() => _error = tr('JSON 无效：$e', 'Invalid JSON: $e'));
         return;
       }
     } else {
       try {
         outbound = _buildOutboundFromForm();
       } catch (_) {
-        setState(() => _error = isZh ? '请填写有效的服务器与端口' : 'Enter a valid server and port');
+        setState(() => _error = tr('请填写有效的服务器与端口', 'Enter a valid server and port'));
         return;
       }
     }
@@ -476,7 +473,6 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final isZh = context.isZh;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 2, 20, 18 + bottomInset),
@@ -489,14 +485,14 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    _editing ? (isZh ? '编辑节点' : 'Edit node') : (isZh ? '手动添加节点' : 'Add node manually'),
+                    _editing ? (tr('编辑节点', 'Edit node')) : (tr('手动添加节点', 'Add node manually')),
                     style: context.texts.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
                 TextButton(
                   onPressed: _toggleJsonMode,
                   child: Text(
-                    _jsonMode ? (isZh ? '表单模式' : 'Form') : 'JSON',
+                    _jsonMode ? (tr('表单模式', 'Form')) : 'JSON',
                     style: TextStyle(fontWeight: FontWeight.w700, color: p.accent),
                   ),
                 ),
@@ -506,12 +502,12 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
             const SizedBox(height: 8),
             TextField(
               controller: _nameCtrl,
-              decoration: InputDecoration(labelText: isZh ? '节点名称' : 'Node name', hintText: isZh ? '例如 日本 IPLC 01' : 'e.g. Japan IPLC 01'),
+              decoration: InputDecoration(labelText: tr('节点名称', 'Node name'), hintText: tr('例如 日本 IPLC 01', 'e.g. Japan IPLC 01')),
             ),
             if (_jsonMode) ...[
               const SizedBox(height: 10),
               Text(
-                isZh ? '原始 sing-box Outbound JSON（可粘贴完整配置或编辑字段）' : 'Raw sing-box outbound JSON',
+                tr('原始 sing-box Outbound JSON（可粘贴完整配置或编辑字段）', 'Raw sing-box outbound JSON'),
                 style: TextStyle(fontSize: 11.5, color: p.muted),
               ),
               const SizedBox(height: 6),
@@ -531,7 +527,7 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
                     child: DropdownButtonFormField<String>(
                       initialValue: _type,
                       isExpanded: true,
-                      decoration: InputDecoration(labelText: isZh ? '协议类型' : 'Type'),
+                      decoration: InputDecoration(labelText: tr('协议类型', 'Type')),
                       items: [
                         for (final t in _nodeTypes)
                           DropdownMenuItem(value: t, child: Text(t.toUpperCase(), style: const TextStyle(fontSize: 12.5))),
@@ -552,7 +548,7 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
                     child: TextField(
                       controller: _serverCtrl,
                       style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12.5),
-                      decoration: InputDecoration(labelText: isZh ? '服务器' : 'Server', hintText: 'example.com'),
+                      decoration: InputDecoration(labelText: tr('服务器', 'Server'), hintText: 'example.com'),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -587,7 +583,7 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
                   controller: _addressCtrl,
                   style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12.5),
                   decoration: InputDecoration(
-                    labelText: isZh ? '本地地址 (Address)' : 'Local address',
+                    labelText: tr('本地地址 (Address)', 'Local address'),
                     hintText: '172.16.0.2/32',
                   ),
                 ),
@@ -602,7 +598,7 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
                         child: DropdownButtonFormField<String>(
                           initialValue: _transport,
                           isExpanded: true,
-                          decoration: InputDecoration(labelText: isZh ? '传输' : 'Transport'),
+                          decoration: InputDecoration(labelText: tr('传输', 'Transport')),
                           items: [
                             for (final t in const ['tcp', 'ws', 'grpc', 'xhttp', 'httpupgrade', 'http'])
                               DropdownMenuItem(
@@ -662,7 +658,7 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
                         child: SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           dense: true,
-                          title: Text(isZh ? '跳过校验' : 'Insecure', style: TextStyle(fontSize: 11.5, color: p.textSecondary)),
+                          title: Text(tr('跳过校验', 'Insecure'), style: TextStyle(fontSize: 11.5, color: p.textSecondary)),
                           value: _insecure,
                           onChanged: (v) => setState(() => _insecure = v),
                         ),
@@ -681,13 +677,13 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 RoutaButton(
-                  label: isZh ? '取消' : 'Cancel',
+                  label: tr('取消', 'Cancel'),
                   variant: RoutaButtonVariant.ghost,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
                 const SizedBox(width: 8),
                 RoutaButton(
-                  label: _editing ? (isZh ? '保存修改' : 'Save') : (isZh ? '添加节点' : 'Add node'),
+                  label: _editing ? (tr('保存修改', 'Save')) : (tr('添加节点', 'Add node')),
                   icon: Icons.check_rounded,
                   onPressed: _save,
                 ),

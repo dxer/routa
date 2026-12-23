@@ -72,25 +72,23 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
   }
 
   Future<void> _copyLogs(List<LogEntry> logs) async {
-    final isZh = context.isZh;
     final text = logs.map((e) => '[${_fmtTime(e.time)}] [${e.level.toUpperCase()}] [${e.source}] ${e.message}').join('\n');
     await Clipboard.setData(ClipboardData(text: text));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isZh ? '已复制 ${logs.length} 条日志' : 'Copied ${logs.length} lines')),
+        SnackBar(content: Text(tr('已复制 ${logs.length} 条日志', 'Copied ${logs.length} lines'))),
       );
     }
   }
 
   Future<void> _exportLogs(AppState state, List<LogEntry> logs) async {
-    final isZh = context.isZh;
     final text = _buildLogReport(context, state, logs);
     final now = DateTime.now();
     final name = 'routa-logs-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}.txt';
-    final saved = await LocalDialog.saveTextFile(suggestedName: name, content: text, title: isZh ? '导出日志' : 'Export logs');
+    final saved = await LocalDialog.saveTextFile(suggestedName: name, content: text, title: tr('导出日志', 'Export logs'));
     if (mounted && saved != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isZh ? '已导出：$saved' : 'Exported: $saved')),
+        SnackBar(content: Text(tr('已导出：$saved', 'Exported: $saved'))),
       );
     }
   }
@@ -136,13 +134,13 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               RoutaPageBar(
-                title: isZh ? '监控' : 'Activity',
+                title: tr('监控', 'Activity'),
                 actions: _tab == 0
                     ? [
                         IconButton(
                           tooltip: _paused
-                              ? (isZh ? '继续刷新' : 'Resume')
-                              : (isZh ? '暂停刷新' : 'Pause'),
+                              ? (tr('继续刷新', 'Resume'))
+                              : (tr('暂停刷新', 'Pause')),
                           onPressed: () {
                             hapticSelect();
                             setState(() {
@@ -158,24 +156,24 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                         ),
                         if (connected && telemetry.connections.isNotEmpty)
                           IconButton(
-                            tooltip: isZh ? '断开全部' : 'Close all',
+                            tooltip: tr('断开全部', 'Close all'),
                             onPressed: controller.closeAllConnections,
                             icon: Icon(Icons.link_off_rounded, size: 21, color: p.danger),
                           ),
                       ]
                     : [
                         IconButton(
-                          tooltip: isZh ? '复制' : 'Copy',
+                          tooltip: tr('复制', 'Copy'),
                           onPressed: visibleLogs.isEmpty ? null : () => _copyLogs(visibleLogs),
                           icon: Icon(Icons.copy_rounded, size: 19, color: p.textSecondary),
                         ),
                         IconButton(
-                          tooltip: isZh ? '导出' : 'Export',
+                          tooltip: tr('导出', 'Export'),
                           onPressed: visibleLogs.isEmpty ? null : () => _exportLogs(state, visibleLogs),
                           icon: Icon(Icons.file_download_outlined, size: 20, color: p.textSecondary),
                         ),
                         IconButton(
-                          tooltip: isZh ? '清空' : 'Clear',
+                          tooltip: tr('清空', 'Clear'),
                           onPressed: telemetry.logs.isEmpty ? null : controller.clearLogs,
                           icon: Icon(Icons.delete_sweep_outlined, size: 20, color: p.textSecondary),
                         ),
@@ -186,8 +184,8 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                 index: _tab,
                 onChanged: (i) => setState(() => _tab = i),
                 labels: [
-                  isZh ? '连接 (${telemetry.connections.length})' : 'Connections (${telemetry.connections.length})',
-                  isZh ? '日志 (${telemetry.logs.length})' : 'Logs (${telemetry.logs.length})',
+                  tr('连接 (${telemetry.connections.length})', 'Connections (${telemetry.connections.length})'),
+                  tr('日志 (${telemetry.logs.length})', 'Logs (${telemetry.logs.length})'),
                 ],
               ),
               const SizedBox(height: 10),
@@ -235,8 +233,8 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
             Expanded(
               child: _SubTabBar(
                 labels: [
-                  isZh ? '活跃 (${latestConnections.length})' : 'Active (${latestConnections.length})',
-                  isZh ? '最近历史 (${telemetry.connectionHistory.length})' : 'History (${telemetry.connectionHistory.length})',
+                  tr('活跃 (${latestConnections.length})', 'Active (${latestConnections.length})'),
+                  tr('最近历史 (${telemetry.connectionHistory.length})', 'History (${telemetry.connectionHistory.length})'),
                 ],
                 index: _showHistory ? 1 : 0,
                 onChanged: (i) => setState(() => _showHistory = i == 1),
@@ -245,7 +243,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
             if (_showHistory && telemetry.connectionHistory.isNotEmpty) ...[
               const SizedBox(width: 6),
               IconButton(
-                tooltip: isZh ? '清空历史' : 'Clear history',
+                tooltip: tr('清空历史', 'Clear history'),
                 visualDensity: VisualDensity.compact,
                 onPressed: controller.clearConnectionHistory,
                 icon: Icon(Icons.delete_sweep_outlined, size: 19, color: p.textSecondary),
@@ -258,7 +256,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           controller: _connSearchCtrl,
           onChanged: (v) => setState(() => _connQuery = v),
           decoration: InputDecoration(
-            hintText: isZh ? '筛选域名 / 规则 / 节点' : 'Filter host / rule / node',
+            hintText: tr('筛选域名 / 规则 / 节点', 'Filter host / rule / node'),
             prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.muted),
             suffixIcon: _connQuery.isEmpty
                 ? null
@@ -279,7 +277,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
-                  isZh ? '已暂停刷新，列表不会自动变化' : 'Refresh paused — the list is frozen',
+                  tr('已暂停刷新，列表不会自动变化', 'Refresh paused — the list is frozen'),
                   style: TextStyle(fontSize: 11.5, color: p.accent, fontWeight: FontWeight.w600),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -298,10 +296,10 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                         ? Icons.history_rounded
                         : (connected ? Icons.hourglass_empty_rounded : Icons.power_off_rounded),
                     title: _showHistory
-                        ? (isZh ? '暂无历史连接' : 'No connection history')
-                        : (connected ? (isZh ? '暂无活跃连接' : 'No connections') : (isZh ? '未连接' : 'Disconnected')),
+                        ? (tr('暂无历史连接', 'No connection history'))
+                        : (connected ? (tr('暂无活跃连接', 'No connections')) : (tr('未连接', 'Disconnected'))),
                     description: _showHistory
-                        ? (isZh ? '已关闭的连接会保留最近 200 条，可随时补建分流规则' : 'The last 200 closed connections stay here for quick rules')
+                        ? (tr('已关闭的连接会保留最近 200 条，可随时补建分流规则', 'The last 200 closed connections stay here for quick rules'))
                         : '',
                   ),
                 )
@@ -311,7 +309,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                           child: EmptyState(
                             compact: true,
                             icon: Icons.search_off_rounded,
-                            title: isZh ? '无匹配历史' : 'No matching history',
+                            title: tr('无匹配历史', 'No matching history'),
                           ),
                         )
                       : ListView.separated(
@@ -332,7 +330,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                           child: EmptyState(
                             compact: true,
                             icon: Icons.search_off_rounded,
-                            title: isZh ? '无匹配连接' : 'No matches',
+                            title: tr('无匹配连接', 'No matches'),
                           ),
                         )
                       : ListView.separated(
@@ -375,7 +373,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       children: [
         Row(
           children: [
-            Text(isZh ? '内核日志级别' : 'Core log level', style: TextStyle(fontSize: 11.5, color: p.muted, fontWeight: FontWeight.w600)),
+            Text(tr('内核日志级别', 'Core log level'), style: TextStyle(fontSize: 11.5, color: p.muted, fontWeight: FontWeight.w600)),
             const SizedBox(width: 8),
             Expanded(
               child: SingleChildScrollView(
@@ -396,7 +394,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           controller: _logSearchCtrl,
           onChanged: (v) => setState(() => _logQuery = v),
           decoration: InputDecoration(
-            hintText: isZh ? '搜索日志' : 'Search logs',
+            hintText: tr('搜索日志', 'Search logs'),
             prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.muted),
             suffixIcon: _logQuery.isEmpty
                 ? null
@@ -428,7 +426,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                     child: EmptyState(
                       compact: true,
                       icon: Icons.terminal_rounded,
-                      title: isZh ? '暂无日志' : 'No logs',
+                      title: tr('暂无日志', 'No logs'),
                     ),
                   )
                 : ListView.builder(
@@ -507,7 +505,7 @@ class _LevelFilter extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final levels = [
-      ('all', isZh ? '全部' : 'All'),
+      ('all', tr('全部', 'All')),
       ('info', 'Info'),
       ('warning', 'Warn'),
       ('error', 'Error'),
@@ -575,7 +573,7 @@ class _ConnectionTile extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      closedAt == null ? formatDuration(elapsed) : '${context.isZh ? '关闭于' : 'closed'} ${_fmtTime(closedAt!)}',
+                      closedAt == null ? formatDuration(elapsed) : '${context.tr('关闭于', 'closed')} ${_fmtTime(closedAt!)}',
                       style: TextStyle(fontSize: 11, color: p.muted, fontFamily: RoutaTheme.monoFont, fontFeatures: RoutaTheme.tabular),
                     ),
                   ],
@@ -610,7 +608,7 @@ class _ConnectionTile extends StatelessWidget {
           ),
           if (onClose != null)
             IconButton(
-              tooltip: context.isZh ? '断开' : 'Close',
+              tooltip: context.tr('断开', 'Close'),
               visualDensity: VisualDensity.compact,
               onPressed: onClose,
               icon: Icon(Icons.close_rounded, size: 17, color: p.muted),
@@ -683,7 +681,7 @@ class _ConnectionActionsSheet extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(isZh ? '快捷分流' : 'Quick rule', style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                      Text(tr('快捷分流', 'Quick rule'), style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
                       Text(
                         host.isEmpty ? '—' : '$host${c.destinationPort > 0 ? ':${c.destinationPort}' : ''}',
                         style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12, color: p.muted),
@@ -697,17 +695,17 @@ class _ConnectionActionsSheet extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 10),
-            action(Icons.link_off_rounded, p.success, isZh ? '始终直连' : 'Always direct',
+            action(Icons.link_off_rounded, p.success, tr('始终直连', 'Always direct'),
                 () => controller.addRuleForConnection(c, const RouteTarget(TargetKind.direct))),
-            action(Icons.shield_outlined, p.accent, isZh ? '始终代理' : 'Always proxy',
+            action(Icons.shield_outlined, p.accent, tr('始终代理', 'Always proxy'),
                 () => controller.addRuleForConnection(c, const RouteTarget(TargetKind.proxy))),
-            action(Icons.auto_awesome_rounded, p.accent, isZh ? '自动优选' : 'Auto select',
+            action(Icons.auto_awesome_rounded, p.accent, tr('自动优选', 'Auto select'),
                 () => controller.addRuleForConnection(c, const RouteTarget(TargetKind.auto))),
-            action(Icons.block_rounded, p.danger, isZh ? '始终拦截' : 'Always reject',
+            action(Icons.block_rounded, p.danger, tr('始终拦截', 'Always reject'),
                 () => controller.addRuleForConnection(c, const RouteTarget(TargetKind.reject))),
             _TargetPickerAction(
               icon: Icons.alt_route_rounded,
-              title: isZh ? '选择指定节点 / 节点组…' : 'Choose node / group…',
+              title: tr('选择指定节点 / 节点组…', 'Choose node / group…'),
               onPicked: (target) {
                 controller.addRuleForConnection(c, target);
                 Navigator.of(context).pop();
@@ -716,7 +714,7 @@ class _ConnectionActionsSheet extends ConsumerWidget {
             if (Platform.isAndroid && c.process.isNotEmpty && (androidSdk == null || androidSdk! >= 29))
               _TargetPickerAction(
                 icon: Icons.apps_rounded,
-                title: isZh ? '按应用分流：${c.processLabel}…' : 'Per-app rule: ${c.processLabel}…',
+                title: tr('按应用分流：${c.processLabel}…', 'Per-app rule: ${c.processLabel}…'),
                 onPicked: (target) {
                   controller.upsertAppRule(
                     identifier: c.process,
@@ -729,7 +727,7 @@ class _ConnectionActionsSheet extends ConsumerWidget {
               ),
             if (state.scenes.isNotEmpty) ...[
               const SizedBox(height: 10),
-              Text(isZh ? '归入场景' : 'Add to scene', style: TextStyle(fontSize: 12, color: p.muted, fontWeight: FontWeight.w600)),
+              Text(tr('归入场景', 'Add to scene'), style: TextStyle(fontSize: 12, color: p.muted, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 7,

@@ -868,13 +868,13 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val en = options().language == "en"
+            val language = options().language
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                if (en) "Routa VPN status" else "Routa VPN 状态",
+                RoutaStrings.channelName(language),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = if (en) "VPN connection status and live speed" else "VPN 连接状态与实时速率"
+                description = RoutaStrings.channelDescription(language)
                 setShowBadge(false)
                 enableVibration(false)
                 setSound(null, null)
@@ -907,21 +907,17 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
     private fun buildNotification(): Notification {
         val opts = options()
-        val en = opts.language == "en"
+        val language = opts.language
         val status = RoutaVpnState.status
         val connected = status == "connected"
         val node = opts.nodeName.trim()
         val showNode = opts.notifyShowNode && node.isNotEmpty()
         val showSpeed = connected && opts.notifyShowSpeed && isScreenOn && hasTrafficSample
-        val modeLabel = when (opts.proxyMode) {
-            "global" -> if (en) "Global" else "全局模式"
-            "direct" -> if (en) "Direct" else "直连模式"
-            else -> if (en) "Rule" else "规则模式"
-        }
+        val modeLabel = RoutaStrings.mode(language, opts.proxyMode)
         val stateLabel = when (status) {
-            "connected" -> if (en) "Connected" else "已连接"
-            "disconnecting" -> if (en) "Disconnecting" else "正在断开"
-            else -> if (en) "Connecting" else "正在连接"
+            "connected" -> RoutaStrings.stateConnected(language)
+            "disconnecting" -> RoutaStrings.stateDisconnecting(language)
+            else -> RoutaStrings.stateConnecting(language)
         }
         val contentParts = mutableListOf<String>()
         if (showNode) contentParts.add(node)
@@ -958,7 +954,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openPending)
-            .addAction(0, if (en) "Disconnect" else "断开连接", stopPending)
+            .addAction(0, RoutaStrings.actionDisconnect(language), stopPending)
         if (connected) {
             if (content != modeLabel) builder.setSubText(modeLabel)
             val since = RoutaVpnState.connectedAtEpochMs

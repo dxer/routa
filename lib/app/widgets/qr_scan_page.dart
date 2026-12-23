@@ -45,21 +45,20 @@ class _QrScanPageState extends State<QrScanPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isZh = context.isZh;
     final p = context.palette;
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: Text(isZh ? '扫码导入' : 'Scan to import'),
+        title: Text(tr('扫码导入', 'Scan to import')),
         actions: [
           ValueListenableBuilder<MobileScannerState>(
             valueListenable: _controller,
             builder: (context, state, _) {
               final on = state.torchState == TorchState.on;
               return IconButton(
-                tooltip: isZh ? '闪光灯' : 'Flashlight',
+                tooltip: tr('闪光灯', 'Flashlight'),
                 onPressed: () => _controller.toggleTorch(),
                 icon: Icon(on ? Icons.flash_on_rounded : Icons.flash_off_rounded),
               );
@@ -83,7 +82,7 @@ class _QrScanPageState extends State<QrScanPage> {
                       const Icon(Icons.no_photography_outlined, color: Colors.white70, size: 42),
                       const SizedBox(height: 12),
                       Text(
-                        isZh ? '无法打开相机，请检查相机权限' : 'Unable to open camera. Check camera permission.',
+                        tr('无法打开相机，请检查相机权限', 'Unable to open camera. Check camera permission.'),
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: Colors.white70, fontSize: 13.5),
                       ),
@@ -115,7 +114,7 @@ class _QrScanPageState extends State<QrScanPage> {
             right: 24,
             bottom: 48,
             child: Text(
-              isZh ? '对准订阅二维码或节点分享二维码' : 'Point at a subscription or node QR code',
+              tr('对准订阅二维码或节点分享二维码', 'Point at a subscription or node QR code'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white70, fontSize: 13),
             ),

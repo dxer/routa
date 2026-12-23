@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../l10n.dart';
 final Random _rng = Random();
 int _idCounter = 0;
 
@@ -17,7 +18,7 @@ class RegionInfo {
   final String labelZh;
   final String labelEn;
 
-  String label(bool isZh) => isZh ? labelZh : labelEn;
+  String label(bool isZh) => trForBool(isZh, labelZh, labelEn);
 }
 
 /// Regions are derived from node names (emoji, country codes and common aliases).
