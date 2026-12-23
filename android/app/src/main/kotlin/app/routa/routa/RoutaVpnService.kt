@@ -198,6 +198,43 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     private var trafficRetryRunnable: Runnable? = null
     private var trafficNotifyRunnable: Runnable? = null
     private var lastTrafficNotifyMs: Long = 0L
+    private var lastNotificationKey: String? = null
+
+    private val openPendingIntent: PendingIntent by lazy {
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        PendingIntent.getActivity(
+            this,
+            0,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private val stopPendingIntent: PendingIntent by lazy {
+        val stopIntent = Intent(this, RoutaVpnService::class.java).apply {
+            action = ACTION_STOP
+        }
+        PendingIntent.getService(
+            this,
+            1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private val cyclePendingIntent: PendingIntent by lazy {
+        val cycleIntent = Intent(this, RoutaVpnService::class.java).apply {
+            action = ACTION_CYCLE_MODE
+        }
+        PendingIntent.getService(
+            this,
+            2,
+            cycleIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
 
     @Volatile
     private var hasTrafficSample: Boolean = false
@@ -1144,34 +1181,6 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         if (contentParts.isEmpty()) contentParts.add(if (connected) modeLabel else stateLabel)
         val content = contentParts.joinToString(" · ")
 
-        val openIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val openPending = PendingIntent.getActivity(
-            this,
-            0,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val stopIntent = Intent(this, RoutaVpnService::class.java).apply {
-            action = ACTION_STOP
-        }
-        val stopPending = PendingIntent.getService(
-            this,
-            1,
-            stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val cycleIntent = Intent(this, RoutaVpnService::class.java).apply {
-            action = ACTION_CYCLE_MODE
-        }
-        val cyclePending = PendingIntent.getService(
-            this,
-            2,
-            cycleIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_routa)
             .setContentTitle("Routa · $stateLabel")
@@ -1181,9 +1190,9 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setContentIntent(openPending)
-            .addAction(0, RoutaStrings.actionCycleMode(language), cyclePending)
-            .addAction(0, RoutaStrings.actionDisconnect(language), stopPending)
+            .setContentIntent(openPendingIntent)
+            .addAction(0, RoutaStrings.actionCycleMode(language), cyclePendingIntent)
+            .addAction(0, RoutaStrings.actionDisconnect(language), stopPendingIntent)
         if (connected) {
             if (content != modeLabel) builder.setSubText(modeLabel)
             val since = RoutaVpnState.connectedAtEpochMs
@@ -1201,6 +1210,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
     private fun startForegroundCompat() {
         foregroundStarted = true
+        lastNotificationKey = null
         val notification = buildNotification()
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -1220,6 +1230,22 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
     private fun refreshNotification() {
         if (!foregroundStarted) return
+        val opts = options()
+        val status = RoutaVpnState.status
+        val connected = status == "connected"
+        val showSpeed = connected && opts.notifyShowSpeed && isScreenOn && hasTrafficSample
+        val key = buildString {
+            append(status).append('|')
+            append(opts.language).append('|')
+            append(opts.proxyMode).append('|')
+            append(opts.nodeName.trim()).append('|')
+            append(opts.notifyShowNode).append('|')
+            append(showSpeed).append('|')
+            if (showSpeed) append(formatRate(latestDown, latestUp))
+            append('|').append(RoutaVpnState.connectedAtEpochMs ?: 0L)
+        }
+        if (key == lastNotificationKey) return
+        lastNotificationKey = key
         try {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.notify(NOTIFICATION_ID, buildNotification())
@@ -1229,6 +1255,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
     private fun stopForegroundCompat() {
         foregroundStarted = false
+        lastNotificationKey = null
         try {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } catch (_: Throwable) {
@@ -1406,7 +1433,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         if (!foregroundStarted || !isScreenOn) return
         val now = SystemClock.elapsedRealtime()
         val elapsed = now - lastTrafficNotifyMs
-        if (elapsed >= 2000L && trafficNotifyRunnable == null) {
+        if (elapsed >= 3000L && trafficNotifyRunnable == null) {
             lastTrafficNotifyMs = now
             refreshNotification()
             return
@@ -1419,7 +1446,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 refreshNotification()
             }
             trafficNotifyRunnable = runnable
-            mainHandler.postDelayed(runnable, (2000L - elapsed).coerceAtLeast(100L))
+            mainHandler.postDelayed(runnable, (3000L - elapsed).coerceAtLeast(100L))
         }
     }
 

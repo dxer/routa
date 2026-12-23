@@ -836,10 +836,12 @@ class _HeroPowerZone extends ConsumerWidget {
             ],
           ),
           SizedBox(height: topGap),
-          _PowerDialButton(
-            status: status,
-            diameter: dial,
-            onTap: controller.toggleConnection,
+          RepaintBoundary(
+            child: _PowerDialButton(
+              status: status,
+              diameter: dial,
+              onTap: controller.toggleConnection,
+            ),
           ),
           SizedBox(height: bottomGap),
           // Fixed minimum height keeps lower controls steady across transitions.
@@ -1603,16 +1605,18 @@ class _TrafficPanel extends ConsumerWidget {
               ),
               const SizedBox(width: 12),
               ExcludeSemantics(
-                child: SizedBox(
-                  width: 64,
-                  height: 22,
-                  child: CustomPaint(
-                    painter: _TrafficSparklinePainter(
-                      values: [
-                        for (final point in telemetry.traffic)
-                          (point.down + point.up).toDouble(),
-                      ],
-                      color: p.success,
+                child: RepaintBoundary(
+                  child: SizedBox(
+                    width: 64,
+                    height: 22,
+                    child: CustomPaint(
+                      painter: _TrafficSparklinePainter(
+                        values: [
+                          for (final point in telemetry.traffic)
+                            (point.down + point.up).toDouble(),
+                        ],
+                        color: p.success,
+                      ),
                     ),
                   ),
                 ),
@@ -1735,9 +1739,19 @@ class _TrafficSparklinePainter extends CustomPainter {
     canvas.drawPath(path, stroke);
   }
 
+  bool _sameValues(List<double> a, List<double> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   @override
   bool shouldRepaint(covariant _TrafficSparklinePainter oldDelegate) {
-    return oldDelegate.values != values || oldDelegate.color != color;
+    return oldDelegate.color != color ||
+        !_sameValues(oldDelegate.values, values);
   }
 }
 

@@ -36,10 +36,13 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
   List<ConnectionInfo> _frozenConnections = const [];
   bool _wasVisible = true;
   int? _androidSdk;
+  AppController? _controller;
 
   @override
   void initState() {
     super.initState();
+    _controller = ref.read(appControllerProvider.notifier);
+    _controller!.setActivityPageOpen(true);
     if (Platform.isAndroid) {
       AndroidVpnChannel.getSdkInt().then((sdk) {
         if (mounted) setState(() => _androidSdk = sdk);
@@ -67,6 +70,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
 
   @override
   void dispose() {
+    _controller?.setActivityPageOpen(false);
     _connSearchCtrl.dispose();
     _logSearchCtrl.dispose();
     super.dispose();

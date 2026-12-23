@@ -182,7 +182,7 @@ class TelemetryNotifier extends Notifier<TelemetryState> {
 
   void addLog(LogEntry entry) {
     final next = List<LogEntry>.of(state.logs)..add(entry);
-    if (next.length > 800) next.removeRange(0, next.length - 800);
+    if (next.length > 500) next.removeRange(0, next.length - 500);
     state = state.copyWith(logs: next);
   }
 
@@ -574,6 +574,8 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   bool _startupTimersArmed = false;
   bool _prefetchPending = false;
   bool _subCheckPending = false;
+  int _activeTabIndex = 0;
+  bool _activityPageOpen = false;
   bool _updatingRuleSets = false;
   final Set<String> _pendingRuleSetUpdates = {};
   bool _autoUpdatingSubs = false;
@@ -801,15 +803,44 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   // Lifecycle / foreground monitoring
   // ---------------------------------------------------------------------------
 
+  /// Live telemetry (traffic/logs/connections) is only needed on the Connect
+  /// tab or while the Activity page is open. Other tabs drop all monitoring
+  /// sockets and timers instead of polling in the background of the UI.
+  void _syncMonitoringDesired() {
+    _engine.setMonitoringDesired(
+      state.appInForeground && (_activeTabIndex == 0 || _activityPageOpen),
+    );
+  }
+
+  void setActiveTab(int index) {
+    if (_activeTabIndex == index) return;
+    _activeTabIndex = index;
+    _syncMonitoringDesired();
+    if (index == 0 &&
+        state.appInForeground &&
+        state.engineStatus == EngineStatus.connected) {
+      unawaited(_syncSessionTraffic());
+    }
+  }
+
+  void setActivityPageOpen(bool open) {
+    if (_activityPageOpen == open) return;
+    _activityPageOpen = open;
+    _engine.setActivityPolling(open);
+    _syncMonitoringDesired();
+  }
+
   void setForeground(bool foreground) {
     if (state.appInForeground == foreground) return;
     state = state.copyWith(appInForeground: foreground);
-    _engine.setMonitoringDesired(foreground);
+    _syncMonitoringDesired();
     if (foreground) {
       if (Platform.isAndroid) unawaited(_engine.refreshAndroidStatus());
       if (state.engineStatus == EngineStatus.connected) {
-        _refreshProxies();
-        unawaited(_syncSessionTraffic());
+        if (_activeTabIndex == 1) _refreshProxies();
+        if (_activeTabIndex == 0 || _activityPageOpen) {
+          unawaited(_syncSessionTraffic());
+        }
       }
       _autoUpdateTimer ??= Timer.periodic(const Duration(hours: 6), (_) {
         if (state.appInForeground) unawaited(checkAutoUpdateSubscriptions());

@@ -17,6 +17,7 @@ import '../l10n.dart';
 /// Version compiled into the bundled Android libbox AAR. Keep in sync with
 /// RoutaVpnState.BUNDLED_CORE_VERSION and tools/core/README.md.
 const String bundledCoreVersion = '1.15.0-beta.1.h5';
+
 enum EngineStatus { disconnected, connecting, connected, disconnecting, error }
 
 class EngineStatusInfo {
@@ -100,9 +101,10 @@ class EngineService {
   int _mixedPort = 7890;
   final List<String> _tail = [];
   final List<LogEntry> _logRing = [];
-  static const int maxLogEntries = 1000;
+  static const int maxLogEntries = 500;
 
   bool _monitoringDesired = false;
+  bool _fastConnectionsPoll = false;
   String _logLevel = 'warn';
   StreamSubscription<TrafficSample>? _trafficSub;
   StreamSubscription<LogEntry>? _logSub;
@@ -143,7 +145,8 @@ class EngineService {
       return;
     }
     final status = await AndroidVpnChannel.getStatus();
-    if (_info.status == EngineStatus.connecting || _info.status == EngineStatus.disconnecting) {
+    if (_info.status == EngineStatus.connecting ||
+        _info.status == EngineStatus.disconnecting) {
       return;
     }
     _onAndroidVpnStatus(status);
@@ -248,9 +251,7 @@ class EngineService {
     } catch (_) {}
     final rng = Random.secure();
     final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
-    final secret = bytes
-        .map((b) => b.toRadixString(16).padLeft(2, '0'))
-        .join();
+    final secret = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
     try {
       file.parent.createSync(recursive: true);
       file.writeAsStringSync(secret, flush: true);
@@ -762,7 +763,29 @@ class EngineService {
     }
   }
 
+  Duration get _connectionsPollInterval => _fastConnectionsPoll
+      ? const Duration(milliseconds: 2500)
+      : const Duration(seconds: 5);
+
+  /// The activity page needs near-real-time connections; the home card only
+  /// shows a count, so it polls at half the rate.
+  void setActivityPolling(bool fast) {
+    if (_fastConnectionsPoll == fast) return;
+    _fastConnectionsPoll = fast;
+    if (_monitoringDesired &&
+        _info.status == EngineStatus.connected &&
+        _connectionsTimer != null) {
+      _connectionsTimer!.cancel();
+      _connectionsTimer = Timer.periodic(
+        _connectionsPollInterval,
+        (_) => _pollConnections(),
+      );
+      unawaited(_pollConnections());
+    }
+  }
+
   void setMonitoringDesired(bool desired) {
+    if (_monitoringDesired == desired) return;
     _monitoringDesired = desired;
     if (desired) {
       if (_info.status == EngineStatus.connected && _trafficSub == null) {
@@ -792,7 +815,7 @@ class EngineService {
     _connectionsTimer?.cancel();
     _pollConnections();
     _connectionsTimer = Timer.periodic(
-      const Duration(milliseconds: 2500),
+      _connectionsPollInterval,
       (_) => _pollConnections(),
     );
   }
@@ -899,7 +922,9 @@ class EngineService {
       final core = corePid == null
           ? null
           : WindowsNative.processWorkingSetBytes(corePid);
-      final total = (ui == null && core == null) ? null : (ui ?? 0) + (core ?? 0);
+      final total = (ui == null && core == null)
+          ? null
+          : (ui ?? 0) + (core ?? 0);
       return (total: total, ui: ui, vpn: core);
     }
     final total = await processRssBytes();
@@ -954,34 +979,70 @@ class EngineService {
     final lower = raw.toLowerCase();
     if (lower.contains('vpn permission was denied') ||
         lower.contains('missing vpn permission')) {
-      return trForBool(isZh, '未授予 VPN 权限，请在系统弹窗中点击「确定」允许连接。', 'VPN permission denied. Please approve the system prompt to connect.');
+      return trForBool(
+        isZh,
+        '未授予 VPN 权限，请在系统弹窗中点击「确定」允许连接。',
+        'VPN permission denied. Please approve the system prompt to connect.',
+      );
     }
     if (lower.contains('address already in use') ||
         lower.contains('only one usage of each socket')) {
-      return trForBool(isZh, '本地端口已被占用，请在「设置 → 混合端口 / Clash API 端口」更换端口后重试。', 'Local port is already in use. Change the mixed or Clash API port in Settings.');
+      return trForBool(
+        isZh,
+        '本地端口已被占用，请在「设置 → 混合端口 / Clash API 端口」更换端口后重试。',
+        'Local port is already in use. Change the mixed or Clash API port in Settings.',
+      );
     }
     if (lower.contains('core binary not found')) {
-      return trForBool(isZh, '未找到内核文件 routa-core.exe，请检查安装目录或 ROUTA_CORE_PATH。', 'Core binary routa-core.exe not found.');
+      return trForBool(
+        isZh,
+        '未找到内核文件 routa-core.exe，请检查安装目录或 ROUTA_CORE_PATH。',
+        'Core binary routa-core.exe not found.',
+      );
     }
     if (lower.contains('bad certificate') || lower.contains('x509:')) {
-      return trForBool(isZh, 'TLS 证书校验失败，请检查节点 SNI / 证书配置或系统时间。', 'TLS certificate verification failed. Check node SNI or system clock.');
+      return trForBool(
+        isZh,
+        'TLS 证书校验失败，请检查节点 SNI / 证书配置或系统时间。',
+        'TLS certificate verification failed. Check node SNI or system clock.',
+      );
     }
     if (lower.contains('no such host')) {
-      return trForBool(isZh, '域名解析失败，请检查网络连接或更换 DNS 预设。', 'DNS lookup failed. Check network or DNS preset.');
+      return trForBool(
+        isZh,
+        '域名解析失败，请检查网络连接或更换 DNS 预设。',
+        'DNS lookup failed. Check network or DNS preset.',
+      );
     }
     if (lower.contains('did not become ready in time')) {
-      return trForBool(isZh, '内核启动超时，请在「监控 → 日志」查看详细错误原因。', 'Core startup timed out. Check Activity → Logs for details.');
+      return trForBool(
+        isZh,
+        '内核启动超时，请在「监控 → 日志」查看详细错误原因。',
+        'Core startup timed out. Check Activity → Logs for details.',
+      );
     }
     if (lower.contains('configuration check failed')) {
-      return trForBool(isZh, '生成的配置未通过内核校验，请点击「设置 → 校验当前配置」查看细节。', 'Config validation failed. Open Settings → Validate config for details.');
+      return trForBool(
+        isZh,
+        '生成的配置未通过内核校验，请点击「设置 → 校验当前配置」查看细节。',
+        'Config validation failed. Open Settings → Validate config for details.',
+      );
     }
     if (lower.contains('allow-list mode has no selected applications')) {
-      return trForBool(isZh, '分应用代理处于白名单模式但未选择任何应用，请先选择应用。', 'Per-app allow-list mode has no apps selected. Pick at least one app first.');
+      return trForBool(
+        isZh,
+        '分应用代理处于白名单模式但未选择任何应用，请先选择应用。',
+        'Per-app allow-list mode has no apps selected. Pick at least one app first.',
+      );
     }
     if (lower.contains('requires administrator privileges') ||
         (lower.contains('wintun') && lower.contains('access is denied')) ||
         (lower.contains('tun') && lower.contains('access is denied'))) {
-      return trForBool(isZh, 'Windows TUN 模式需要管理员权限，请在「设置 → 高级连接」中以管理员身份重启。', 'TUN mode on Windows requires administrator privileges. Restart as administrator from Settings → Advanced connection.');
+      return trForBool(
+        isZh,
+        'Windows TUN 模式需要管理员权限，请在「设置 → 高级连接」中以管理员身份重启。',
+        'TUN mode on Windows requires administrator privileges. Restart as administrator from Settings → Advanced connection.',
+      );
     }
     return raw;
   }
