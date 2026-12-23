@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../l10n.dart';
+import '../utils/proxy_http.dart';
 class BackupException implements Exception {
   BackupException(this.code, [this.detail]);
   final String code;
@@ -92,7 +93,7 @@ class WebDavClient {
   /// Verifies server reachability and credentials without modifying anything.
   Future<void> testConnection() async {
     final uri = _uri();
-    final client = http.Client();
+    final client = ProxyHttp.createClient();
     try {
       final req = http.Request('PROPFIND', uri)
         ..followRedirects = true
@@ -141,7 +142,7 @@ class WebDavClient {
   /// Returns the remote backup JSON, or null when the file does not exist yet.
   Future<String?> download() async {
     final uri = _uri();
-    final client = http.Client();
+    final client = ProxyHttp.createClient();
     try {
       final resp = await client.get(uri, headers: _headers).timeout(timeout);
       if (resp.statusCode == 404) return null;
@@ -168,7 +169,7 @@ class WebDavClient {
 
   Future<void> upload(String payload) async {
     final uri = _uri();
-    final client = http.Client();
+    final client = ProxyHttp.createClient();
     try {
       final req = http.Request('PUT', uri)
         ..followRedirects = true
@@ -480,7 +481,7 @@ class BackupService {
         uri.host.isEmpty) {
       throw BackupException('invalid_url');
     }
-    final client = http.Client();
+    final client = ProxyHttp.createClient();
     try {
       final resp = await client.get(uri).timeout(const Duration(seconds: 15));
       if (resp.statusCode == 403) throw BackupException('lan_token_invalid');

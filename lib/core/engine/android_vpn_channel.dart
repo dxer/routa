@@ -176,6 +176,7 @@ class AndroidVpnChannel {
     bool notifyShowSpeed = true,
     bool notifyShowNode = true,
     int clashApiPort = 9090,
+    String clashApiSecret = '',
   }) async {
     if (!isSupported) return;
     await _method.invokeMethod<void>('startVpn', {
@@ -188,6 +189,7 @@ class AndroidVpnChannel {
       'notifyShowSpeed': notifyShowSpeed,
       'notifyShowNode': notifyShowNode,
       'clashApiPort': clashApiPort,
+      'clashApiSecret': clashApiSecret,
     });
   }
 
@@ -206,6 +208,7 @@ class AndroidVpnChannel {
     bool notifyShowSpeed = true,
     bool notifyShowNode = true,
     int clashApiPort = 9090,
+    String clashApiSecret = '',
   }) async {
     if (!isSupported) return;
     await _method.invokeMethod<void>('reloadVpn', {
@@ -218,6 +221,7 @@ class AndroidVpnChannel {
       'notifyShowSpeed': notifyShowSpeed,
       'notifyShowNode': notifyShowNode,
       'clashApiPort': clashApiPort,
+      'clashApiSecret': clashApiSecret,
     });
   }
 
@@ -231,6 +235,7 @@ class AndroidVpnChannel {
     required bool notifyShowSpeed,
     required bool notifyShowNode,
     required int clashApiPort,
+    String clashApiSecret = '',
   }) async {
     if (!isSupported) return;
     try {
@@ -241,6 +246,7 @@ class AndroidVpnChannel {
         'notifyShowSpeed': notifyShowSpeed,
         'notifyShowNode': notifyShowNode,
         'clashApiPort': clashApiPort,
+        'clashApiSecret': clashApiSecret,
       });
     } catch (_) {}
   }

@@ -97,7 +97,10 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         const val EXTRA_CHECK_OK = "check_ok"
         const val EXTRA_CHECK_OUTPUT = "check_output"
 
-        private const val OOM_MEMORY_LIMIT_BYTES = 36L * 1024L * 1024L
+        // Android has no iOS-style 50 MB extension cap; 64 MiB keeps memory
+        // tight with `with_low_memory` while avoiding aggressive GC thrashing
+        // during high-throughput streaming or large rule-set reloads.
+        private const val OOM_MEMORY_LIMIT_BYTES = 64L * 1024L * 1024L
 
         @Volatile
         private var libboxInitialized = false
@@ -159,6 +162,15 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
     @Volatile
     private var lastNetworkHandle: Long? = null
+
+    @Volatile
+    private var lastInterfaceName: String? = null
+
+    @Volatile
+    private var lastInterfaceIndex: Int = -1
+
+    @Volatile
+    private var lastInterfaceExpensive: Boolean = false
 
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
@@ -229,11 +241,16 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     current.notifyShowSpeed,
                     current.notifyShowNode,
                     current.clashApiPort,
+                    current.clashApiSecret,
                 )
                 if (RoutaVpnState.status == "connected") {
                     RoutaVpnState.update("connected")
                     mainHandler.post { onConnectedUi() }
                 }
+                return START_STICKY
+            }
+            ACTION_CYCLE_MODE -> {
+                handleCycleModeSilent()
                 return START_STICKY
             }
             ACTION_UPDATE_DISPLAY -> {
@@ -352,6 +369,8 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     throw IllegalStateException("Config file not found: $configPath")
                 }
                 val configJson = file.readText()
+                val opts = RoutaVpnState.readVpnOptions(this)
+                saveRuleRouteSnapshotIfNeeded(opts.proxyMode, configJson)
 
                 val (includePkgs, excludePkgs) = resolvePerAppPackages(perAppMode, perAppList)
 
@@ -394,6 +413,128 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         return Pair(includePkgs, excludePkgs)
     }
 
+    private fun saveRuleRouteSnapshotIfNeeded(proxyMode: String, configJson: String) {
+        if (proxyMode != "rule") return
+        try {
+            val root = JSONObject(configJson)
+            val route = root.optJSONObject("route") ?: return
+            val dns = root.optJSONObject("dns")
+            val snap = JSONObject()
+                .put("route", route)
+                .put("dnsFinal", dns?.optString("final", "dns-remote") ?: "dns-remote")
+            RoutaVpnState.ruleRouteSnapshotFile(this).writeText(snap.toString())
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun handleCycleModeSilent() {
+        val current = RoutaVpnState.readVpnOptions(this)
+        val nextMode = when (current.proxyMode) {
+            "rule" -> "global"
+            "global" -> "direct"
+            else -> "rule"
+        }
+        RoutaVpnState.saveVpnOptions(
+            this,
+            current.perAppMode,
+            current.perAppList,
+            current.nodeName,
+            current.language,
+            nextMode,
+            current.notifyShowSpeed,
+            current.notifyShowNode,
+            current.clashApiPort,
+            current.clashApiSecret,
+        )
+        mainHandler.post { refreshNotification() }
+
+        // If the Flutter UI process is alive (even in background), let it
+        // persist store.json and perform the authoritative recompile + reload.
+        // We also patch the running core immediately so cycling still works
+        // when the UI was swiped away.
+        val intent = Intent(RoutaVpnState.ACTION_MODE_CHANGED).apply {
+            setPackage(packageName)
+            putExtra(RoutaVpnState.EXTRA_PROXY_MODE, nextMode)
+        }
+        sendBroadcast(intent)
+
+        if (RoutaVpnState.status == "connected" && commandServer != null) {
+            executor.execute {
+                applySilentModePatch(nextMode, current.perAppMode, current.perAppList)
+            }
+        }
+    }
+
+    private fun applySilentModePatch(nextMode: String, perAppMode: String, perAppList: List<String>) {
+        try {
+            val cfgFile = RoutaVpnState.lastConfigFile(this)
+            if (!cfgFile.exists()) return
+            val root = JSONObject(cfgFile.readText())
+            val route = root.optJSONObject("route") ?: return
+            val dns = root.optJSONObject("dns")
+            when (nextMode) {
+                "rule" -> {
+                    val snapFile = RoutaVpnState.ruleRouteSnapshotFile(this)
+                    if (snapFile.exists()) {
+                        val snap = JSONObject(snapFile.readText())
+                        val savedRoute = snap.optJSONObject("route")
+                        if (savedRoute != null) {
+                            root.put("route", savedRoute)
+                        }
+                        dns?.put("final", snap.optString("dnsFinal", "dns-remote"))
+                    }
+                }
+                "global" -> {
+                    val rules = route.optJSONArray("rules")
+                    val minimal = org.json.JSONArray()
+                    if (rules != null) {
+                        for (i in 0 until rules.length()) {
+                            val r = rules.optJSONObject(i) ?: continue
+                            val action = r.optString("action")
+                            val outbound = r.optString("outbound")
+                            if (action == "sniff" || action == "hijack-dns" || outbound == "tailscale") {
+                                minimal.put(r)
+                            }
+                        }
+                    }
+                    route.put("rules", minimal)
+                    route.put("final", "proxy")
+                    dns?.put("final", "dns-remote")
+                }
+                "direct" -> {
+                    val rules = route.optJSONArray("rules")
+                    val minimal = org.json.JSONArray()
+                    if (rules != null) {
+                        for (i in 0 until rules.length()) {
+                            val r = rules.optJSONObject(i) ?: continue
+                            val action = r.optString("action")
+                            val outbound = r.optString("outbound")
+                            if (action == "sniff" || action == "hijack-dns" || outbound == "tailscale") {
+                                minimal.put(r)
+                            }
+                        }
+                    }
+                    route.put("rules", minimal)
+                    route.put("final", "direct")
+                    dns?.put("final", "dns-direct")
+                }
+            }
+            val patched = root.toString()
+            cfgFile.writeText(patched)
+            val (includePkgs, excludePkgs) = resolvePerAppPackages(perAppMode, perAppList)
+            commandServer?.startOrReloadService(
+                patched,
+                OverrideOptions(
+                    autoRedirect = false,
+                    includePackage = includePkgs,
+                    excludePackage = excludePkgs,
+                ),
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "Silent mode patch failed for $nextMode", t)
+        }
+    }
+
     private fun startVpnInternal(configPath: String, nodeName: String, perAppMode: String, perAppList: List<String>) {
         RoutaVpnState.update("connecting")
         mainHandler.post { refreshNotification() }
@@ -405,6 +546,8 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     throw IllegalStateException("Config file not found: $configPath")
                 }
                 val configJson = file.readText()
+                val opts = RoutaVpnState.readVpnOptions(this)
+                saveRuleRouteSnapshotIfNeeded(opts.proxyMode, configJson)
 
                 val (includePkgs, excludePkgs) = resolvePerAppPackages(perAppMode, perAppList)
 
@@ -642,32 +785,71 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             .build()
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                notifyDefaultInterface(network)
+                refreshBestUnderlyingNetwork()
             }
 
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                notifyDefaultInterface(network)
+                refreshBestUnderlyingNetwork()
             }
 
             override fun onLost(network: Network) {
-                val active = connectivity.activeNetwork
-                if (active != null) {
-                    notifyDefaultInterface(active)
-                } else {
-                    try {
-                        interfaceListener?.updateDefaultInterface("", -1, false, false)
-                    } catch (_: Throwable) {
-                    }
-                }
+                refreshBestUnderlyingNetwork()
             }
         }
         networkCallback = cb
         try {
             connectivity.registerNetworkCallback(request, cb)
-            connectivity.activeNetwork?.let(::notifyDefaultInterface)
+            refreshBestUnderlyingNetwork()
         } catch (t: Throwable) {
             Log.w(TAG, "registerNetworkCallback failed", t)
         }
+    }
+
+    private fun networkPriority(caps: NetworkCapabilities): Int {
+        var score = 0
+        if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) score += 100
+        score += when {
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> 30
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> 20
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> 10
+            else -> 1
+        }
+        return score
+    }
+
+    private fun pickBestUnderlyingNetwork(): Network? {
+        var best: Network? = null
+        var bestScore = -1
+        for (network in connectivity.allNetworks) {
+            val caps = connectivity.getNetworkCapabilities(network) ?: continue
+            if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) continue
+            if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) continue
+            val score = networkPriority(caps)
+            if (score > bestScore) {
+                bestScore = score
+                best = network
+            }
+        }
+        return best
+    }
+
+    private fun refreshBestUnderlyingNetwork() {
+        val listener = interfaceListener ?: return
+        val network = pickBestUnderlyingNetwork()
+        if (network == null) {
+            if (lastInterfaceName != null) {
+                lastInterfaceName = null
+                lastInterfaceIndex = -1
+                lastInterfaceExpensive = false
+                lastNetworkHandle = null
+                try {
+                    listener.updateDefaultInterface("", -1, false, false)
+                } catch (_: Throwable) {
+                }
+            }
+            return
+        }
+        notifyDefaultInterface(network)
     }
 
     private fun notifyDefaultInterface(network: Network) {
@@ -679,13 +861,25 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             val nif = NetworkInterface.getByName(ifName)
             val ifIndex = nif?.index ?: 0
             val isExpensive = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-            listener.updateDefaultInterface(ifName, ifIndex, isExpensive, false)
 
-            // Reset stalled sockets when transitioning between real networks (e.g. Wi-Fi <-> Cellular).
             val handle = network.networkHandle
-            val previous = lastNetworkHandle
+            val previousHandle = lastNetworkHandle
+            val interfaceChanged =
+                lastInterfaceName != ifName ||
+                    lastInterfaceIndex != ifIndex ||
+                    lastInterfaceExpensive != isExpensive
+
+            if (interfaceChanged) {
+                lastInterfaceName = ifName
+                lastInterfaceIndex = ifIndex
+                lastInterfaceExpensive = isExpensive
+                listener.updateDefaultInterface(ifName, ifIndex, isExpensive, false)
+            }
+
+            // Reset stalled sockets only when switching between distinct real networks
+            // (e.g. Wi-Fi <-> Cellular), ignoring RSSI/capability updates on the same link.
             lastNetworkHandle = handle
-            if (previous != null && previous != handle) {
+            if (previousHandle != null && previousHandle != handle) {
                 executor.execute {
                     try {
                         commandServer?.resetNetwork()
@@ -700,6 +894,9 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
     private fun unregisterNetworkMonitor() {
         lastNetworkHandle = null
+        lastInterfaceName = null
+        lastInterfaceIndex = -1
+        lastInterfaceExpensive = false
         val cb = networkCallback
         networkCallback = null
         if (cb != null) {
@@ -951,11 +1148,10 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val cycleIntent = Intent(this, MainActivity::class.java).apply {
+        val cycleIntent = Intent(this, RoutaVpnService::class.java).apply {
             action = ACTION_CYCLE_MODE
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-        val cyclePending = PendingIntent.getActivity(
+        val cyclePending = PendingIntent.getService(
             this,
             2,
             cycleIntent,
@@ -1085,7 +1281,11 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         val gen = ++trafficGeneration
         trafficConnecting = true
         val request = try {
-            Request.Builder().url("ws://127.0.0.1:${opts.clashApiPort}/traffic").build()
+            val builder = Request.Builder().url("ws://127.0.0.1:${opts.clashApiPort}/traffic")
+            if (opts.clashApiSecret.isNotEmpty()) {
+                builder.addHeader("Authorization", "Bearer ${opts.clashApiSecret}")
+            }
+            builder.build()
         } catch (_: Throwable) {
             trafficConnecting = false
             return

@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import '../models/app_settings.dart';
 import '../routing/rule_set_manager.dart';
 import '../storage/app_repository.dart';
+import '../utils/proxy_http.dart';
 import 'android_vpn_channel.dart';
 import 'clash_api.dart';
 import 'system_proxy.dart';
@@ -92,6 +94,7 @@ class EngineService {
   bool _intentionalStop = false;
   int _generation = 0;
   int _clashPort = 9090;
+  String _clashSecret = '';
   int _mixedPort = 7890;
   final List<String> _tail = [];
   final List<LogEntry> _logRing = [];
@@ -114,6 +117,7 @@ class EngineService {
     final stored = repo.loadStore().settings;
     _clashPort = stored.clashApiPort;
     _mixedPort = stored.mixedPort;
+    _clashSecret = _loadOrCreateClashSecret();
     if (Platform.isAndroid) {
       _androidStatusSub = AndroidVpnChannel.statusEvents().listen(
         _onAndroidVpnStatus,
@@ -230,7 +234,30 @@ class EngineService {
     return null;
   }
 
-  ClashApi get clashApi => ClashApi(port: _clashPort);
+  String _loadOrCreateClashSecret() {
+    final file = File(repo.clashSecretPath);
+    try {
+      if (file.existsSync()) {
+        final existing = file.readAsStringSync().trim();
+        if (RegExp(r'^[0-9a-f]{32,64}$').hasMatch(existing)) {
+          return existing;
+        }
+      }
+    } catch (_) {}
+    final rng = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+    final secret = bytes
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join();
+    try {
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(secret, flush: true);
+    } catch (_) {}
+    return secret;
+  }
+
+  ClashApi get clashApi => ClashApi(port: _clashPort, secret: _clashSecret);
+  String get clashApiSecret => _clashSecret;
   int get mixedPort => _mixedPort;
 
   bool get isConnected => _info.status == EngineStatus.connected;
@@ -246,8 +273,10 @@ class EngineService {
   }) {
     if (status == EngineStatus.connected) {
       _connectedAt = connectedAt ?? _connectedAt ?? DateTime.now();
+      ProxyHttp.setLocalProxyPort(_mixedPort);
     } else {
       _connectedAt = null;
+      ProxyHttp.setLocalProxyPort(null);
     }
     _info = EngineStatusInfo(
       status: status,
@@ -352,6 +381,7 @@ class EngineService {
           notifyShowSpeed: settings.notifyShowSpeed,
           notifyShowNode: settings.notifyShowNode,
           clashApiPort: settings.clashApiPort,
+          clashApiSecret: _clashSecret,
         );
         // Wait briefly for the service to reach connected state or Clash API readiness.
         final deadline = DateTime.now().add(const Duration(seconds: 12));
@@ -496,6 +526,7 @@ class EngineService {
       }
 
       _connectedAt = DateTime.now();
+      ProxyHttp.setLocalProxyPort(_mixedPort);
       _info = EngineStatusInfo(
         status: EngineStatus.connected,
         warning: warning,
@@ -605,6 +636,7 @@ class EngineService {
           notifyShowSpeed: settings.notifyShowSpeed,
           notifyShowNode: settings.notifyShowNode,
           clashApiPort: settings.clashApiPort,
+          clashApiSecret: _clashSecret,
         );
         appendLog('info', 'Routing configuration hot-reloaded', 'app');
         return;
@@ -635,6 +667,7 @@ class EngineService {
         notifyShowSpeed: settings.notifyShowSpeed,
         notifyShowNode: settings.notifyShowNode,
         clashApiPort: settings.clashApiPort,
+        clashApiSecret: _clashSecret,
       );
     }
   }
@@ -851,6 +884,7 @@ class EngineService {
   }
 
   Future<void> dispose() async {
+    ProxyHttp.setLocalProxyPort(null);
     await _androidStatusSub?.cancel();
     _androidStatusSub = null;
     await stop();

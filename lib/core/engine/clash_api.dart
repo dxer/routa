@@ -281,13 +281,19 @@ class ClashApi {
     }
   }
 
-  Uri _wsUri(String path, [Map<String, String>? query]) => Uri(
-        scheme: 'ws',
-        host: host,
-        port: port,
-        path: path,
-        queryParameters: query,
-      );
+  Uri _wsUri(String path, [Map<String, String>? query]) {
+    final params = <String, String>{
+      ...?query,
+      if (secret != null && secret!.isNotEmpty) 'token': secret!,
+    };
+    return Uri(
+      scheme: 'ws',
+      host: host,
+      port: port,
+      path: path,
+      queryParameters: params.isEmpty ? null : params,
+    );
+  }
 
   /// WebSocket stream of per-second traffic samples. Cancelling the subscription
   /// closes the underlying socket, which is what powers background battery savings.

@@ -73,6 +73,7 @@ class AppRepository {
   String get backupsDir => '${dataDir.path}${Platform.pathSeparator}backups';
   String get coreDir => '${dataDir.path}${Platform.pathSeparator}core';
   String get runtimeConfigPath => '$runtimeDir${Platform.pathSeparator}config.json';
+  String get clashSecretPath => '$runtimeDir${Platform.pathSeparator}clash_secret';
   String get systemProxyMarkerPath => '$runtimeDir${Platform.pathSeparator}system_proxy.marker';
 
   StoreData loadStore() {

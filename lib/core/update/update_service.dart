@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../engine/android_vpn_channel.dart';
+import '../utils/proxy_http.dart';
 
 class AppVersion {
   const AppVersion({required this.name, required this.code});
@@ -78,7 +79,7 @@ class UpdateService {
         uri.host.isEmpty) {
       throw UpdateException('invalid_url');
     }
-    final client = http.Client();
+    final client = ProxyHttp.createClient();
     try {
       final req = http.Request('GET', uri)
         ..followRedirects = true
@@ -278,7 +279,7 @@ class UpdateService {
     final tmp = File('${dest.path}.part');
     if (await tmp.exists()) await tmp.delete();
 
-    final client = http.Client();
+    final client = ProxyHttp.createClient();
     IOSink? sink;
     try {
       final req = http.Request('GET', uri)

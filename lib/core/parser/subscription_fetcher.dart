@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../models/subscription.dart';
+import '../utils/proxy_http.dart';
 
 class FetchedSubscription {
   const FetchedSubscription({required this.payload, this.traffic, this.title, this.userAgent});
@@ -99,7 +100,7 @@ class SubscriptionFetcher {
     String userAgent,
     Map<String, String>? headers,
   ) async {
-    final client = http.Client();
+    final client = ProxyHttp.createClient();
     try {
       final req = http.Request('GET', uri)
         ..headers.addAll({

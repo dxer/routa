@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../models/routing.dart';
+import '../utils/proxy_http.dart';
 import 'catalogs.dart';
 
 class RuleSetUpdateResult {
@@ -114,7 +115,7 @@ class RuleSetManager {
   Future<String?> _downloadOne(String id, List<String> urls) async {
     String? lastError;
     for (final url in urls) {
-      final client = http.Client();
+      final client = ProxyHttp.createClient();
       try {
         final req = http.Request('GET', Uri.parse(url))
           ..headers['User-Agent'] = 'routa/1.0 (rule-set updater)';

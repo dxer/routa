@@ -45,6 +45,7 @@ class SingboxConfigCompiler {
     List<CustomNodeGroup> customGroups = const [],
     Map<String, String> ruleSetPaths = const {},
     String? cacheFilePath,
+    String? clashApiSecret,
     bool forceTun = false,
   }) {
     final warnings = <String>[];
@@ -485,6 +486,8 @@ class SingboxConfigCompiler {
         },
         'clash_api': {
           'external_controller': '127.0.0.1:${settings.clashApiPort}',
+          if (clashApiSecret != null && clashApiSecret.isNotEmpty)
+            'secret': clashApiSecret,
         },
         'cache_file': {
           'enabled': true,

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/engine/android_vpn_channel.dart';
 import '../../core/engine/engine_service.dart';
 import '../../core/import/deep_link.dart';
+import '../../core/models/app_settings.dart';
 import '../../core/update/update_controller.dart';
 import '../../features/dashboard/dashboard_page.dart';
 import '../../features/proxies/proxies_page.dart';
@@ -84,9 +85,25 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   void _onAction(String action) {
-    if (action != 'cycleMode') return;
-    hapticSelect();
-    ref.read(appControllerProvider.notifier).cycleProxyMode();
+    final controller = ref.read(appControllerProvider.notifier);
+    if (action == 'cycleMode') {
+      hapticSelect();
+      controller.cycleProxyMode();
+      return;
+    }
+    if (action.startsWith('setMode:')) {
+      final raw = action.substring('setMode:'.length);
+      final mode = switch (raw) {
+        'global' => ProxyMode.global,
+        'direct' => ProxyMode.direct,
+        'rule' => ProxyMode.rule,
+        _ => null,
+      };
+      if (mode != null) {
+        hapticSelect();
+        controller.applyModeFromNotification(mode);
+      }
+    }
   }
 
   void _onDeepLink(String raw) {

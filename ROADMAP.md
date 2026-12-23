@@ -49,6 +49,15 @@
   - 回到前台时主动重读原生 VPN 状态（补收可能错过的广播/网络变化），并同步通知显示配置；
   - 后台不执行订阅自动更新与更新检查定时任务，仅在回到前台时补检查；
   - 设置页新增“系统 VPN 设置”跳转入口（用于开启系统 Always-on VPN，不新增客户端开关）；
+  - Android 自身请求（订阅/规则集/更新/网络自检/WebDAV）接入代理感知 HTTP 客户端，已连接时自动走本地混合端口（私网/回环直连）；
+  - 本地 Clash API 自动生成并持久化随机 `secret`，共享给 Dart 与 `:vpn` 通知栏 WebSocket（配置预览脱敏）；
+  - 收紧 Android 默认网络回调，仅在最优非 VPN 接口变化时更新与 `resetNetwork()`，避免 RSSI/副网抖动；
+  - Android OOM 限额由 36 MiB 调整为 64 MiB，原生应用图标加载改为 2 线程 `ExecutorService` + 4 MiB `LruCache`（`onTrimMemory` 释放）；
+  - 通知栏「切换模式」改为 Service 静默切换（不再把 App 拉回前台，UI 已杀时也能在 `:vpn` 进程内切换路由）；
+  - 首次连接成功后自动静默补齐缺失的核心规则集（`geosite-cn` / `geoip-cn`）并热重载；
+  - Release 包启用 R8 代码与资源压缩（APK 从 44.5 MB 降至 40.9 MB），移除未使用的 `cupertino_icons`；
+  - 首页各卡片改用 Riverpod `.select(...)` 收窄重建范围；`AppController` 按订阅/分流/诊断拆分为 mixin `part` 文件；
+  - CI 支持通过 `vars.ROUTA_UPDATE_URL` 自动注入更新源；
   - 真机验证步骤见 [`ANDROID_STABILITY_CHECKLIST.md`](ANDROID_STABILITY_CHECKLIST.md)。
 
 ### 2. [ ] 省电与内存实测专项

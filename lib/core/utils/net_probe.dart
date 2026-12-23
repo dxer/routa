@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'proxy_http.dart';
+
 /// Small connectivity probes used for DNS preset selection and diagnostics.
 class NetProbe {
   NetProbe._();
@@ -26,12 +28,16 @@ class NetProbe {
   static Future<(bool, int, String)> httpStatus(
     String url, {
     Duration timeout = const Duration(seconds: 6),
+    int? proxyPort,
   }) async {
     final uri = Uri.tryParse(url);
     if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
       return (false, 0, 'invalid_url');
     }
-    final client = HttpClient()..connectionTimeout = timeout;
+    final client = ProxyHttp.createIoClient(
+      connectionTimeout: timeout,
+      proxyPort: proxyPort,
+    );
     final sw = Stopwatch()..start();
     try {
       final req = await client.getUrl(uri).timeout(timeout);

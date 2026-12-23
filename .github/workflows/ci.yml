@@ -76,8 +76,14 @@ jobs:
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Build release APK
+        env:
+          ROUTA_UPDATE_URL: ${{ vars.ROUTA_UPDATE_URL }}
         run: |
-          flutter build apk --release
+          if [ -n "$ROUTA_UPDATE_URL" ]; then
+            flutter build apk --release --dart-define="ROUTA_UPDATE_URL=$ROUTA_UPDATE_URL"
+          else
+            flutter build apk --release
+          fi
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk \
             "dist/routa-${{ steps.version.outputs.version }}-arm64.apk"

@@ -111,10 +111,14 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(appControllerProvider);
-    final telemetry = widget.active
-        ? ref.watch(telemetryProvider)
-        : ref.read(telemetryProvider);
+    final hasCorePath = ref.watch(
+      appControllerProvider.select((s) => s.corePath != null),
+    );
+    final engineError = ref.watch(
+      appControllerProvider.select(
+        (s) => s.engineStatus == EngineStatus.error ? s.engineError : null,
+      ),
+    );
     final controller = ref.read(appControllerProvider.notifier);
     final p = context.palette;
     final isZh = context.isZh;
@@ -122,24 +126,15 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     final hPad = wide ? 32.0 : 16.0;
 
     final heroCard = _HeroStatusCard(
-      state: state,
-      controller: controller,
       pageActive: widget.active,
       compact: !wide,
     );
     final nodeBar = _NodeBarCard(
-      state: state,
-      controller: controller,
       onOpenProxies: widget.onOpenProxies,
     );
-    final modeBar = _ModeBar(
-      mode: state.settings.proxyMode,
-      onChanged: controller.setProxyMode,
-    );
+    const modeBar = _ModeBar();
     final trafficPanel = _TrafficPanel(
-      state: state,
-      telemetry: telemetry,
-      showActivityEntry: state.settings.showActivityLogEntry,
+      active: widget.active,
       onOpenActivity: _openActivity,
     );
 
@@ -160,7 +155,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                 ),
                 const SizedBox(height: 12),
               ],
-              if (state.corePath == null) ...[
+              if (!hasCorePath) ...[
                 _NoticeBanner(
                   color: p.warning,
                   icon: Icons.memory_rounded,
@@ -170,13 +165,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                 ),
                 const SizedBox(height: RoutaTheme.gap),
               ],
-              if (state.engineStatus == EngineStatus.error &&
-                  state.engineError != null) ...[
+              if (engineError != null) ...[
                 _NoticeBanner(
                   color: p.danger,
                   icon: Icons.error_outline_rounded,
                   title: EngineService.humanizeError(
-                    state.engineError!,
+                    engineError,
                     isZh: isZh,
                   ),
                   actionLabel: tr('重试', 'Retry'),
@@ -426,23 +420,41 @@ class _ConnectionDurationState extends State<_ConnectionDuration> {
   }
 }
 
-class _HeroStatusCard extends StatelessWidget {
+class _HeroStatusCard extends ConsumerWidget {
   const _HeroStatusCard({
-    required this.state,
-    required this.controller,
     required this.pageActive,
     required this.compact,
   });
 
-  final AppState state;
-  final AppController controller;
   final bool pageActive;
   final bool compact;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    final status = state.engineStatus;
+    final controller = ref.read(appControllerProvider.notifier);
+    final status = ref.watch(
+      appControllerProvider.select((s) => s.engineStatus),
+    );
+    final nodeCount = ref.watch(
+      appControllerProvider.select((s) => s.enabledNodes.length),
+    );
+    final switching = ref.watch(
+      appControllerProvider.select((s) => s.switching),
+    );
+    final exit = ref.watch(appControllerProvider.select((s) => s.exitIp));
+    final checkingExitIp = ref.watch(
+      appControllerProvider.select((s) => s.checkingExitIp),
+    );
+    final connectedAt = ref.watch(
+      appControllerProvider.select((s) => s.connectedAt),
+    );
+    final appInForeground = ref.watch(
+      appControllerProvider.select((s) => s.appInForeground),
+    );
+    final engineWarning = ref.watch(
+      appControllerProvider.select((s) => s.engineWarning),
+    );
     final active = status == EngineStatus.connected;
     final busy =
         status == EngineStatus.connecting ||
@@ -462,7 +474,6 @@ class _HeroStatusCard extends StatelessWidget {
       EngineStatus.disconnected => p.muted,
     };
 
-    final exit = state.exitIp;
     final exitLine = exit == null ? null : _formatExitLine(exit);
 
     return RoutaCard(
@@ -523,11 +534,11 @@ class _HeroStatusCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (active && state.enabledNodes.length > 1) ...[
+              if (active && nodeCount > 1) ...[
                 const SizedBox(width: 8),
                 TextButton.icon(
-                  onPressed: state.switching ? null : controller.smartSwitch,
-                  icon: state.switching
+                  onPressed: switching ? null : controller.smartSwitch,
+                  icon: switching
                       ? SizedBox(
                           width: 14,
                           height: 14,
@@ -622,8 +633,8 @@ class _HeroStatusCard extends StatelessWidget {
           SizedBox(height: compact ? 14 : 18),
           if (active) ...[
             _ConnectionDuration(
-              connectedAt: state.connectedAt,
-              running: pageActive && state.appInForeground,
+              connectedAt: connectedAt,
+              running: pageActive && appInForeground,
               compact: compact,
             ),
             const SizedBox(height: 12),
@@ -633,7 +644,7 @@ class _HeroStatusCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(999),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(999),
-                  onTap: state.checkingExitIp
+                  onTap: checkingExitIp
                       ? null
                       : () => controller.detectExitIp(),
                   child: Padding(
@@ -644,7 +655,7 @@ class _HeroStatusCard extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (state.checkingExitIp)
+                        if (checkingExitIp)
                           SizedBox(
                             width: 14,
                             height: 14,
@@ -672,7 +683,7 @@ class _HeroStatusCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (!state.checkingExitIp) ...[
+                        if (!checkingExitIp) ...[
                           const SizedBox(width: 6),
                           Icon(
                             Icons.refresh_rounded,
@@ -695,7 +706,7 @@ class _HeroStatusCard extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: p.textSecondary),
               )
-            else if (state.enabledNodes.isEmpty)
+            else if (nodeCount == 0)
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
@@ -727,10 +738,10 @@ class _HeroStatusCard extends StatelessWidget {
                 ),
               ),
           ],
-          if (state.engineWarning != null) ...[
+          if (engineWarning != null) ...[
             const SizedBox(height: 10),
             Text(
-              state.engineWarning!,
+              engineWarning,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
@@ -747,24 +758,34 @@ class _HeroStatusCard extends StatelessWidget {
 // Section 2: Standalone active node strip (tap to browse, icon to ping)
 // -----------------------------------------------------------------------------
 
-class _NodeBarCard extends StatelessWidget {
-  const _NodeBarCard({
-    required this.state,
-    required this.controller,
-    required this.onOpenProxies,
-  });
+class _NodeBarCard extends ConsumerWidget {
+  const _NodeBarCard({required this.onOpenProxies});
 
-  final AppState state;
-  final AppController controller;
   final VoidCallback onOpenProxies;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    final connected = state.engineStatus == EngineStatus.connected;
-    final node = state.activeNode;
-    final latency = node == null ? null : state.latencies[node.tag];
-    final tested = node != null && state.latencies.containsKey(node.tag);
+    final controller = ref.read(appControllerProvider.notifier);
+    final connected = ref.watch(
+      appControllerProvider.select(
+        (s) => s.engineStatus == EngineStatus.connected,
+      ),
+    );
+    final node = ref.watch(appControllerProvider.select((s) => s.activeNode));
+    final hasNodes = ref.watch(
+      appControllerProvider.select((s) => s.enabledNodes.isNotEmpty),
+    );
+    final latency = ref.watch(
+      appControllerProvider.select(
+        (s) => node == null ? null : s.latencies[node.tag],
+      ),
+    );
+    final tested = ref.watch(
+      appControllerProvider.select(
+        (s) => node != null && s.latencies.containsKey(node.tag),
+      ),
+    );
     final lColor = latencyColor(context, latency);
 
     return RoutaCard(
@@ -801,7 +822,7 @@ class _NodeBarCard extends StatelessWidget {
                     Flexible(
                       child: Text(
                         node?.name ??
-                            (state.enabledNodes.isEmpty
+                            (!hasNodes
                                 ? (tr('未添加订阅', 'No subscription'))
                                 : (tr('自动优选', 'Auto select'))),
                         style: TextStyle(
@@ -873,13 +894,15 @@ class _NodeBarCard extends StatelessWidget {
 // Section 3: Standalone 3-way proxy mode bar
 // -----------------------------------------------------------------------------
 
-class _ModeBar extends StatelessWidget {
-  const _ModeBar({required this.mode, required this.onChanged});
-  final ProxyMode mode;
-  final ValueChanged<ProxyMode> onChanged;
+class _ModeBar extends ConsumerWidget {
+  const _ModeBar();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(
+      appControllerProvider.select((s) => s.settings.proxyMode),
+    );
+    final onChanged = ref.read(appControllerProvider.notifier).setProxyMode;
     final items = [
       (ProxyMode.rule, tr('自动', 'Auto'), Icons.auto_awesome_rounded),
       (ProxyMode.global, tr('全局', 'Global'), Icons.public_rounded),
@@ -920,26 +943,34 @@ class _ModeBar extends StatelessWidget {
 // Section 4: Clean traffic panel (speeds + 3 key metrics + 1 sparkline)
 // -----------------------------------------------------------------------------
 
-class _TrafficPanel extends StatelessWidget {
+class _TrafficPanel extends ConsumerWidget {
   const _TrafficPanel({
-    required this.state,
-    required this.telemetry,
-    required this.showActivityEntry,
+    required this.active,
     required this.onOpenActivity,
   });
-  final AppState state;
-  final TelemetryState telemetry;
-  final bool showActivityEntry;
+  final bool active;
   final VoidCallback onOpenActivity;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
+    final showActivityEntry = ref.watch(
+      appControllerProvider.select((s) => s.settings.showActivityLogEntry),
+    );
+    final activeNodeTag = ref.watch(
+      appControllerProvider.select((s) => s.activeNode?.tag),
+    );
+    final latency = ref.watch(
+      appControllerProvider.select(
+        (s) => activeNodeTag == null ? null : s.latencies[activeNodeTag],
+      ),
+    );
+    final telemetry = active
+        ? ref.watch(telemetryProvider)
+        : ref.read(telemetryProvider);
     final down = telemetry.traffic.isEmpty ? 0 : telemetry.traffic.last.down;
     final up = telemetry.traffic.isEmpty ? 0 : telemetry.traffic.last.up;
     const upColor = Color(0xFF4285F4);
-    final activeNode = state.activeNode;
-    final latency = activeNode == null ? null : state.latencies[activeNode.tag];
 
     return RoutaCard(
       padding: const EdgeInsets.all(20),

@@ -22,6 +22,7 @@ data class VpnOptions(
     val notifyShowSpeed: Boolean = true,
     val notifyShowNode: Boolean = true,
     val clashApiPort: Int = 9090,
+    val clashApiSecret: String = "",
 )
 
 /// Shared VPN status snapshot.
@@ -33,9 +34,12 @@ data class VpnOptions(
 /// on cold start (and in the broadcast receiver while alive).
 object RoutaVpnState {
     const val ACTION_STATE_CHANGED = "app.routa.routa.VPN_STATE_CHANGED"
+    const val ACTION_MODE_CHANGED = "app.routa.routa.ACTION_MODE_CHANGED"
+    const val EXTRA_PROXY_MODE = "proxy_mode"
     const val BUNDLED_CORE_VERSION = "1.15.0-beta.1.h5"
     private const val STATE_FILE = "vpn_state.json"
     private const val OPTIONS_FILE = "vpn_options.json"
+    private const val RULE_ROUTE_FILE = "rule_route_snapshot.json"
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -230,6 +234,12 @@ object RoutaVpnState {
         return File(dir, "config.json")
     }
 
+    fun ruleRouteSnapshotFile(context: Context): File {
+        val dir = File(context.filesDir, "routa/runtime")
+        if (!dir.exists()) dir.mkdirs()
+        return File(dir, RULE_ROUTE_FILE)
+    }
+
     private fun optionsFile(context: Context): File {
         val dir = File(context.filesDir, "routa/runtime")
         if (!dir.exists()) dir.mkdirs()
@@ -248,6 +258,7 @@ object RoutaVpnState {
         notifyShowSpeed: Boolean = true,
         notifyShowNode: Boolean = true,
         clashApiPort: Int = 9090,
+        clashApiSecret: String = "",
     ) {
         synchronized(this) {
             try {
@@ -261,6 +272,7 @@ object RoutaVpnState {
                     .put("notifyShowSpeed", notifyShowSpeed)
                     .put("notifyShowNode", notifyShowNode)
                     .put("clashApiPort", clashApiPort)
+                    .put("clashApiSecret", clashApiSecret)
                 atomicWrite(file, json.toString())
             } catch (_: Throwable) {
             }
@@ -288,6 +300,7 @@ object RoutaVpnState {
                     notifyShowSpeed = json.optBoolean("notifyShowSpeed", true),
                     notifyShowNode = json.optBoolean("notifyShowNode", true),
                     clashApiPort = json.optInt("clashApiPort", 9090).let { if (it in 1024..65535) it else 9090 },
+                    clashApiSecret = json.optString("clashApiSecret", ""),
                 )
             } catch (_: Throwable) {
                 VpnOptions(nodeName = activeNodeName)

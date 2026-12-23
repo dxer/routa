@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -20,6 +21,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.provider.Settings
+import android.util.LruCache
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -32,6 +34,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
@@ -53,10 +56,14 @@ class MainActivity : FlutterActivity() {
     private var actionSink: EventChannel.EventSink? = null
     private var vpnStateReceiver: BroadcastReceiver? = null
     private var checkResultReceiver: BroadcastReceiver? = null
+    private var modeChangedReceiver: BroadcastReceiver? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val checkSeq = AtomicInteger(0)
     private val pendingChecks = ConcurrentHashMap<Int, MethodChannel.Result>()
-    private val appIconCache = ConcurrentHashMap<String, ByteArray>()
+    private val iconExecutor = Executors.newFixedThreadPool(2)
+    private val appIconCache = object : LruCache<String, ByteArray>(4 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ByteArray): Int = value.size
+    }
     private var pendingPrepareResult: MethodChannel.Result? = null
     private var pendingPickFileResult: MethodChannel.Result? = null
     private var pendingSaveFileResult: MethodChannel.Result? = null
@@ -115,6 +122,28 @@ class MainActivity : FlutterActivity() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
 
+        modeChangedReceiver?.let { runCatching { unregisterReceiver(it) } }
+        val modeReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != RoutaVpnState.ACTION_MODE_CHANGED) return
+                val mode = intent.getStringExtra(RoutaVpnState.EXTRA_PROXY_MODE) ?: return
+                val action = "setMode:$mode"
+                val sink = actionSink
+                if (sink != null) {
+                    sink.success(action)
+                } else {
+                    pendingAction = action
+                }
+            }
+        }
+        modeChangedReceiver = modeReceiver
+        ContextCompat.registerReceiver(
+            this,
+            modeReceiver,
+            IntentFilter(RoutaVpnState.ACTION_MODE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, METHOD_CHANNEL)
             .setMethodCallHandler(::handleMethodCall)
 
@@ -168,11 +197,22 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            appIconCache.evictAll()
+        }
+    }
+
     override fun onDestroy() {
         vpnStateReceiver?.let { runCatching { unregisterReceiver(it) } }
         vpnStateReceiver = null
         checkResultReceiver?.let { runCatching { unregisterReceiver(it) } }
         checkResultReceiver = null
+        modeChangedReceiver?.let { runCatching { unregisterReceiver(it) } }
+        modeChangedReceiver = null
+        appIconCache.evictAll()
+        iconExecutor.shutdownNow()
         val language = RoutaVpnState.readVpnOptions(this).language
         pendingChecks.keys.toList().forEach {
             completeCheck(it, false, RoutaStrings.activityDestroyed(language))
@@ -273,6 +313,7 @@ class MainActivity : FlutterActivity() {
                     existing.notifyShowSpeed,
                     existing.notifyShowNode,
                     existing.clashApiPort,
+                    existing.clashApiSecret,
                 )
                 val intent = Intent(this, RoutaVpnService::class.java).apply {
                     action = RoutaVpnService.ACTION_UPDATE_DISPLAY
@@ -293,6 +334,7 @@ class MainActivity : FlutterActivity() {
                     call.argument<Boolean>("notifyShowSpeed") ?: existing.notifyShowSpeed,
                     call.argument<Boolean>("notifyShowNode") ?: existing.notifyShowNode,
                     call.argument<Int>("clashApiPort") ?: existing.clashApiPort,
+                    call.argument<String>("clashApiSecret") ?: existing.clashApiSecret,
                 )
                 val intent = Intent(this, RoutaVpnService::class.java).apply {
                     action = RoutaVpnService.ACTION_UPDATE_DISPLAY
@@ -465,8 +507,17 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                     return
                 }
-                thread(name = "routa-app-icon") {
-                    val bytes = appIconCache[pkg] ?: try {
+                val cached = appIconCache.get(pkg)
+                if (cached != null) {
+                    result.success(cached)
+                    return
+                }
+                if (iconExecutor.isShutdown) {
+                    result.success(null)
+                    return
+                }
+                iconExecutor.execute {
+                    val bytes = appIconCache.get(pkg) ?: try {
                         val drawable = packageManager.getApplicationIcon(pkg)
                         val size = 96
                         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -477,8 +528,7 @@ class MainActivity : FlutterActivity() {
                         bitmap.compress(Bitmap.CompressFormat.PNG, 92, out)
                         bitmap.recycle()
                         out.toByteArray().also { data ->
-                            if (appIconCache.size > 320) appIconCache.clear()
-                            appIconCache[pkg] = data
+                            appIconCache.put(pkg, data)
                         }
                     } catch (_: Throwable) {
                         null
@@ -556,6 +606,7 @@ class MainActivity : FlutterActivity() {
         val notifyShowSpeed = call.argument<Boolean>("notifyShowSpeed") ?: true
         val notifyShowNode = call.argument<Boolean>("notifyShowNode") ?: true
         val clashApiPort = call.argument<Int>("clashApiPort") ?: 9090
+        val clashApiSecret = call.argument<String>("clashApiSecret") ?: ""
 
         val cfgFile = RoutaVpnState.lastConfigFile(this)
         cfgFile.writeText(configJson)
@@ -569,6 +620,7 @@ class MainActivity : FlutterActivity() {
             notifyShowSpeed,
             notifyShowNode,
             clashApiPort,
+            clashApiSecret,
         )
 
         val intent = Intent(this, RoutaVpnService::class.java).apply {
