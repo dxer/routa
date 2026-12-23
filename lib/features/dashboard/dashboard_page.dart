@@ -14,7 +14,6 @@ import '../../app/widgets/routa_widgets.dart';
 import '../../core/engine/engine_service.dart';
 import '../../core/models/app_settings.dart';
 import '../activity/activity_page.dart';
-import 'widgets/sparkline.dart';
 
 class DashboardPage extends ConsumerStatefulWidget {
   const DashboardPage({
@@ -1194,14 +1193,6 @@ class _TrafficPanel extends ConsumerWidget {
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 12),
-          TrafficSparkline(
-            points: telemetry.traffic,
-            downColor: p.accent,
-            upColor: upColor,
-            gridColor: p.border.withValues(alpha: 0.7),
-            height: 68,
           ),
           const SizedBox(height: 12),
           Divider(height: 1, color: p.border.withValues(alpha: 0.75)),
