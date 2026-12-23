@@ -8,7 +8,6 @@ import '../../../app/state/app_controller.dart';
 import '../../../app/theme/routa_theme.dart';
 import '../../../app/widgets/routa_widgets.dart';
 import '../../../core/engine/android_vpn_channel.dart';
-import '../../../core/models/app_settings.dart';
 import '../../../core/models/builtin_app_rules.dart';
 import 'settings_common.dart';
 
@@ -107,41 +106,29 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
       _apps = apps;
       _loading = false;
     });
+    _applyBuiltInRuleIfEnabled();
   }
 
-  void _importBuiltInRule(AppSettings settings, BuiltInAppRule rule) {
+  List<String> _mergeBuiltIns(List<String> selected) {
     final installed = _apps.map((app) => app.packageName).toSet();
-    final next = mergeBuiltInAppSelection(
-      selected: settings.perAppList,
+    return mergeBuiltInAppSelection(
+      selected: selected,
       installedPackages: installed,
-      rule: rule,
+      rule: builtInAppRule,
     );
+  }
+
+  /// Adds installed built-in packages when include mode is active and the
+  /// built-in rules switch is on. Never drops existing user selections.
+  int _applyBuiltInRuleIfEnabled() {
+    final settings = ref.read(appControllerProvider).settings;
+    if (!settings.perAppBuiltInRules) return 0;
+    if (settings.perAppMode != 'include') return 0;
+    final next = _mergeBuiltIns(settings.perAppList);
     final added = next.length - settings.perAppList.length;
-    if (added <= 0) {
-      final matched = countInstalledBuiltInApps(
-        installedPackages: installed,
-        rule: rule,
-      );
-      showSettingsSnack(
-        context,
-        matched == 0
-            ? tr(
-                '未检测到已安装的常用代理应用',
-                'No installed common proxy apps found',
-              )
-            : tr(
-                '常用代理应用已全部加入白名单',
-                'All common proxy apps are already added',
-              ),
-      );
-      return;
-    }
-    hapticSelect();
+    if (added <= 0) return 0;
     updateSettings(ref, settings.copyWith(perAppList: next));
-    showSettingsSnack(
-      context,
-      trArgs('已一键导入 {0} 个常用应用', 'Added {0} common apps', [added]),
-    );
+    return added;
   }
 
   @override
@@ -180,7 +167,74 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
     void setMode(String next) {
       if (next == mode) return;
       hapticSelect();
-      updateSettings(ref, settings.copyWith(perAppMode: next));
+      var nextSettings = settings.copyWith(perAppMode: next);
+      if (next == 'include' && settings.perAppBuiltInRules) {
+        nextSettings = nextSettings.copyWith(
+          perAppList: _mergeBuiltIns(settings.perAppList),
+        );
+      }
+      updateSettings(ref, nextSettings);
+    }
+
+    void setBuiltInRules(bool value) {
+      hapticSelect();
+      final current = ref.read(appControllerProvider).settings;
+      var nextSettings = current.copyWith(perAppBuiltInRules: value);
+      var added = 0;
+      if (value && current.perAppMode == 'include') {
+        final merged = _mergeBuiltIns(current.perAppList);
+        added = merged.length - current.perAppList.length;
+        nextSettings = nextSettings.copyWith(perAppList: merged);
+      }
+      updateSettings(ref, nextSettings);
+      if (value) {
+        showSettingsSnack(
+          context,
+          added > 0
+              ? trArgs('已加入 {0} 个内置应用', 'Added {0} built-in apps', [added])
+              : tr('内置规则已开启', 'Built-in rules on'),
+        );
+      } else {
+        showSettingsSnack(
+          context,
+          tr('内置规则已关闭，已选应用保留', 'Built-in rules off; selection kept'),
+        );
+      }
+    }
+
+    String builtInSubtitle() {
+      if (_loading) {
+        return tr('正在匹配已安装应用…', 'Matching installed apps…');
+      }
+      if (!settings.perAppBuiltInRules) {
+        return tr(
+          '已关闭，不会自动加入内置应用',
+          'Off; built-in apps are not added automatically',
+        );
+      }
+      final installedCount = countInstalledBuiltInApps(
+        installedPackages: installedPackages,
+        rule: builtInAppRule,
+      );
+      if (installedCount == 0) {
+        return tr('未检测到已安装的内置应用', 'No installed built-in apps found');
+      }
+      final pendingCount = countPendingBuiltInApps(
+        selected: selected,
+        installedPackages: installedPackages,
+        rule: builtInAppRule,
+      );
+      if (pendingCount == 0) {
+        return trArgs(
+          '已加入本机 {0} 个内置应用',
+          'All {0} installed built-in apps included',
+          [installedCount],
+        );
+      }
+      return trArgs('本机已安装 {0} 个内置应用，已选 {1} 个', '{0} installed, {1} selected', [
+        installedCount,
+        installedCount - pendingCount,
+      ]);
     }
 
     void toggleApp(String packageName) {
@@ -264,23 +318,20 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
           else ...[
             if (mode == 'include') ...[
               SectionHeader(title: tr('内置规则', 'Built-in rules')),
-              for (final rule in builtInAppRules) ...[
-                _BuiltInAppCard(
-                  rule: rule,
-                  loading: _loading,
-                  installedCount: countInstalledBuiltInApps(
-                    installedPackages: installedPackages,
-                    rule: rule,
+              SettingsGroup(
+                children: [
+                  SettingRow(
+                    icon: Icons.public_rounded,
+                    title: tr(builtInAppRule.titleZh, builtInAppRule.titleEn),
+                    subtitle: builtInSubtitle(),
+                    trailing: Switch(
+                      value: settings.perAppBuiltInRules,
+                      onChanged: setBuiltInRules,
+                    ),
                   ),
-                  pendingCount: countPendingBuiltInApps(
-                    selected: selected,
-                    installedPackages: installedPackages,
-                    rule: rule,
-                  ),
-                  onImport: () => _importBuiltInRule(settings, rule),
-                ),
-                const SizedBox(height: 10),
-              ],
+                ],
+              ),
+              const SizedBox(height: 20),
             ],
             Row(
               children: [
@@ -299,10 +350,24 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
                 if (selected.isNotEmpty)
                   TextButton(
                     onPressed: () {
+                      hapticSelect();
+                      final cleared =
+                          mode == 'include' && settings.perAppBuiltInRules
+                          ? _mergeBuiltIns(const [])
+                          : const <String>[];
                       updateSettings(
                         ref,
-                        settings.copyWith(perAppList: const []),
+                        settings.copyWith(perAppList: cleared),
                       );
+                      if (cleared.isNotEmpty) {
+                        showSettingsSnack(
+                          context,
+                          tr(
+                            '已清除手动选择，保留内置应用',
+                            'Cleared manual apps; built-in apps kept',
+                          ),
+                        );
+                      }
                     },
                     child: Text(tr('清除选择', 'Clear')),
                   ),
@@ -475,113 +540,6 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
               )
           else
             const SliverToBoxAdapter(child: SizedBox(height: 8)),
-        ],
-      ),
-    );
-  }
-}
-
-
-class _BuiltInAppCard extends StatelessWidget {
-  const _BuiltInAppCard({
-    required this.rule,
-    required this.loading,
-    required this.installedCount,
-    required this.pendingCount,
-    required this.onImport,
-  });
-
-  final BuiltInAppRule rule;
-  final bool loading;
-  final int installedCount;
-  final int pendingCount;
-  final VoidCallback onImport;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final canImport = !loading && pendingCount > 0;
-    final String subtitle;
-    if (loading) {
-      subtitle = tr('正在匹配已安装应用…', 'Matching installed apps…');
-    } else if (installedCount == 0) {
-      subtitle = tr(
-        '未检测到已安装的常用代理应用',
-        'No installed common proxy apps found',
-      );
-    } else if (pendingCount == 0) {
-      subtitle = trArgs(
-        '已全部加入白名单（{0} 个）',
-        'All added to whitelist ({0})',
-        [installedCount],
-      );
-    } else {
-      subtitle = trArgs(
-        '本机已安装 {0} 个常用应用，可一键加入白名单',
-        '{0} installed common apps can be added at once',
-        [installedCount],
-      );
-    }
-    final buttonLabel = loading
-        ? tr('正在读取…', 'Loading…')
-        : (pendingCount == 0 && installedCount > 0
-              ? tr('已全部导入', 'All added')
-              : tr('一键导入', 'Import all'));
-    return RoutaCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: p.accentSoft,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.public_rounded,
-                  size: 20,
-                  color: p.accent,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tr(rule.titleZh, rule.titleEn),
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: p.text,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: p.textSecondary,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          RoutaButton(
-            label: buttonLabel,
-            icon: canImport ? Icons.playlist_add_rounded : null,
-            compact: true,
-            expand: true,
-            onPressed: canImport ? onImport : null,
-          ),
         ],
       ),
     );
