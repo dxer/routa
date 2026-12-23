@@ -104,12 +104,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return '${s.mixedPort} · ${s.tunEnabled ? 'TUN' : (tr('系统代理', 'System proxy'))}';
   }
 
+  String _backupSummary(AppSettings s) =>
+      s.webDavUrl.trim().isNotEmpty ? 'WebDAV' : tr('本地快照', 'Local');
+
   List<Widget> _connectionRows(
     BuildContext context,
-    WidgetRef ref,
-    AppState state,
     AppSettings settings,
-    bool isZh,
     void Function(Widget) push,
   ) {
     final p = context.palette;
@@ -143,10 +143,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         SettingRow(
           icon: Icons.vpn_key_outlined,
           title: tr('系统 VPN 设置', 'System VPN settings'),
-          subtitle: tr(
-            'Always-on VPN、权限与系统选项',
-            'Always-on VPN, permissions and system options',
-          ),
           onTap: () async {
             final opened = await AndroidVpnChannel.openVpnSettings();
             if (!opened && context.mounted) {
@@ -197,51 +193,54 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   List<Widget> _dataRows(
-    WidgetRef ref,
+    BuildContext context,
+    AppSettings settings,
     String? appVersion,
+    String? availableVersion,
     void Function(Widget) push,
   ) {
+    final p = context.palette;
+    final hasUpdate = availableVersion != null && availableVersion.isNotEmpty;
     return [
       SettingNavRow(
         icon: Icons.cloud_sync_outlined,
         title: tr('备份与同步', 'Backup & sync'),
-        subtitle: tr(
-          'WebDAV · 局域网互传 · 自动快照 · 导入导出',
-          'WebDAV · LAN transfer · snapshots · import/export',
-        ),
+        value: _backupSummary(settings),
         onTap: () => push(const BackupSyncPage()),
       ),
       SettingNavRow(
         icon: Icons.system_update_alt_rounded,
         title: tr('更新与关于', 'Updates & about'),
-        value: 'v${appVersion ?? '1.0.0'}',
+        value: hasUpdate
+            ? trArgs('有新版本 v{0}', 'New v{0}', [availableVersion])
+            : 'v${appVersion ?? '1.0.0'}',
+        valueColor: hasUpdate ? p.accent : null,
         onTap: () => push(const UpdatesAboutPage()),
       ),
     ];
   }
 
   List<Widget> _advancedRows(
-    AppState state,
-    BuildContext context,
-    void Function(Widget) push,
-  ) {
+    BuildContext context, {
+    required int sceneCount,
+    required String? coreVersion,
+    required bool hasCorePath,
+    required void Function(Widget) push,
+  }) {
     final p = context.palette;
     return [
       SettingNavRow(
         icon: Icons.alt_route_rounded,
         title: tr('分流与规则', 'Routing & rules'),
-        subtitle: tr(
-          '场景卡片、自定义规则、应用分流与规则集',
-          'Scenes, custom rules, per-app routing and rule-sets',
-        ),
-        value: trArgs('{0} 场景', '{0} scenes', [state.scenes.length]),
+        value: trArgs('{0} 场景', '{0} scenes', [sceneCount]),
         onTap: () => push(const RoutingPage()),
       ),
       SettingNavRow(
         icon: Icons.memory_rounded,
         title: tr('诊断与内核', 'Diagnostics & core'),
-        value: state.coreVersion ?? tr('缺失', 'Missing'),
-        valueColor: state.corePath == null ? p.danger : null,
+        value: coreVersion ?? tr('缺失', 'Missing'),
+        monoValue: coreVersion != null,
+        valueColor: !hasCorePath ? p.danger : null,
         onTap: () => push(const DiagnosticsPage()),
       ),
     ];
@@ -372,24 +371,30 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     Expanded(
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(4, 4, 4, 32),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                left: 4,
-                                bottom: 4,
-                              ),
-                              child: Text(
-                                active.title,
-                                style: context.texts.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 160),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeIn,
+                          child: Column(
+                            key: ValueKey(selected),
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: 4,
+                                  bottom: 4,
+                                ),
+                                child: Text(
+                                  active.title,
+                                  style: context.texts.headlineSmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 12),
-                            SettingsGroup(children: active.rows),
-                          ],
+                              const SizedBox(height: 12),
+                              SettingsGroup(children: active.rows),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -405,11 +410,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(appControllerProvider);
-    final settings = state.settings;
-    final isZh = context.isZh;
+    final settings = ref.watch(appControllerProvider.select((s) => s.settings));
+    final sceneCount = ref.watch(
+      appControllerProvider.select((s) => s.scenes.length),
+    );
+    final coreVersion = ref.watch(
+      appControllerProvider.select((s) => s.coreVersion),
+    );
+    final hasCorePath = ref.watch(
+      appControllerProvider.select((s) => s.corePath != null),
+    );
     final appVersion = ref.watch(
       updateControllerProvider.select((s) => s.currentVersion?.name),
+    );
+    final availableVersion = ref.watch(
+      updateControllerProvider.select((s) => s.available?.version),
     );
 
     void push(Widget page) {
@@ -425,17 +440,23 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       _SettingsCategoryData(
         icon: Icons.wifi_tethering_rounded,
         title: tr('连接与网络', 'Connection & network'),
-        rows: _connectionRows(context, ref, state, settings, isZh, push),
+        rows: _connectionRows(context, settings, push),
       ),
       _SettingsCategoryData(
         icon: Icons.cloud_sync_outlined,
         title: tr('数据与更新', 'Data & updates'),
-        rows: _dataRows(ref, appVersion, push),
+        rows: _dataRows(context, settings, appVersion, availableVersion, push),
       ),
       _SettingsCategoryData(
         icon: Icons.tune_rounded,
         title: tr('高级', 'Advanced'),
-        rows: _advancedRows(state, context, push),
+        rows: _advancedRows(
+          context,
+          sceneCount: sceneCount,
+          coreVersion: coreVersion,
+          hasCorePath: hasCorePath,
+          push: push,
+        ),
       ),
     ];
 
@@ -478,17 +499,13 @@ class _CategoryTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: selected ? p.accent : p.surfaceAlt,
-                  shape: BoxShape.circle,
-                ),
+              SizedBox(
+                width: 24,
+                height: 24,
                 child: Icon(
                   icon,
-                  size: 20,
-                  color: selected ? p.accentContrast : p.textSecondary,
+                  size: 22,
+                  color: selected ? p.accent : p.textSecondary,
                 ),
               ),
               const SizedBox(width: 14),
@@ -496,7 +513,7 @@ class _CategoryTile extends StatelessWidget {
                 child: Text(
                   title,
                   style: TextStyle(
-                    fontSize: 15.5,
+                    fontSize: 15,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     color: selected ? p.accent : p.text,
                   ),
