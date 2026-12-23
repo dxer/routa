@@ -1,0 +1,87 @@
+# 内核裁剪与构建 / Core build & trim
+
+本目录记录 Routa 使用的 `hiddify-sing-box` 内核裁剪补丁与可复现构建方式。
+
+## 当前基线
+
+- 源码：`hiddify/hiddify-sing-box` `origin/v5`，提交 `5a7894ca3148a27fc2eab43709dab7c6f13c63e8`
+- Go：`1.27.5`（要求 Go 1.27+）
+- Android NDK：`28.2.13676358`，`minSdk 24`，仅构建 `arm64-v8a`
+- JDK 17 + kotlinc 2.5.0（构建 Android AAR 的 Kotlin 绑定需要）
+- 版本号覆盖：`1.15.0-beta.1.h5`
+
+## 裁剪补丁
+
+`hiddify-core-slim.patch` 对应当前本地 `hiddify-sing-box` 工作区的两个修改：
+
+- `experimental/libbox/ffi.json`
+  - 排除不需要的 FFI 导出（OOM/Power/Context 等）
+  - 移除不支持的入站/出站：`openvpn / openconnect / ikev2 / sstp / usbip / naive_outbound`
+  - Android 追加 `with_low_memory`、`with_kcp`
+  - Tailscale 省略：`logtail / ssh / drive / taildrop / webclient / doctor / capture / kube / aws / synology / bird / cliconndiag / completion / completion_scripts / qrcodes / systray / clientmetrics / clientupdate / linkspeed / favorites / netlog / syslog`
+- `experimental/libbox/setup.go`
+  - OOM killer 启用且 Android/iOS 有内存上限时设置 GC 百分比
+
+未编入且当前不需要：`with_gvisor`（sing-tun 默认 Go 栈，`stack` 选项已 deprecated）、`with_dhcp`、`with_grpc`（使用内置 gRPC-lite）、`with_awg`（App 侧尚未生成 `awg` endpoint）、`with_masque / with_sudoku / with_bond / with_call / with_xdrive`、`with_acme / with_v2ray_api`。
+
+### 更新内核源码流程
+
+```bash
+cd /d/dev/hiddify-sing-box
+git fetch --depth=1 origin v5
+git reset --hard FETCH_HEAD
+git submodule update --init --recursive
+git apply /d/workspace/karing/tools/core/hiddify-core-slim.patch
+```
+
+如果补丁冲突，先根据最新 `ffi.json` / `setup.go` 手工合并，再重新导出补丁：
+
+```bash
+git diff > /d/workspace/karing/tools/core/hiddify-core-slim.patch
+```
+
+## Android AAR
+
+```bash
+cd /d/dev/hiddify-sing-box
+export PATH="/d/dev/go/bin:/d/dev/kotlinc/bin:/d/dev/jdk-17/bin:$PATH"
+export JAVA_HOME='D:\dev\jdk-17'
+export ANDROID_HOME='D:\dev\android-sdk'
+export ANDROID_NDK_HOME='D:\dev\android-sdk\ndk\28.2.13676358'
+
+go tool sing-ffi build experimental/libbox/ffi.json \
+  --platform android-main --target android/arm64 \
+  --set VERSION=1.15.0-beta.1.h5 \
+  --set OUT='D:\dev\hiddify-sing-box\build\ffi-slim' -j 0
+
+cp build/ffi-slim/libbox.aar /d/workspace/karing/android/app/libs/libbox.aar
+```
+
+- 产物：`build/ffi-slim/libbox.aar`（仅 `arm64-v8a`）
+- SHA-256：`0d35f98aa83679159122e5b246e1d984f16efd7169aef0a251a02f37e33dedeb`
+- `libbox.so` 约 81.3 MB（APK 内压缩后约 28.7 MB）
+
+## Windows 内核
+
+```bash
+cd /d/dev/hiddify-sing-box
+export PATH="/d/dev/go/bin:$PATH"
+TAGS="with_quic,with_wireguard,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0,with_tailscale,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird,ts_omit_cliconndiag,ts_omit_completion,ts_omit_completion_scripts,ts_omit_qrcodes,ts_omit_systray,ts_omit_clientmetrics,ts_omit_clientupdate,ts_omit_linkspeed,ts_omit_favorites,ts_omit_netlog,ts_omit_syslog,with_kcp"
+
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build \
+  -trimpath -buildvcs=false -tags "$TAGS" \
+  -ldflags "-X github.com/sagernet/sing-box/constant.Version=1.15.0-beta.1.h5 -X runtime.godebugDefault=multipathtcp=0,tlssha1=1 -checklinkname=0 -s -w -buildid=" \
+  -o build/ffi-slim/routa-core.exe ./cmd/sing-box
+
+cp build/ffi-slim/routa-core.exe /d/workspace/karing/windows/core/routa-core.exe
+```
+
+- Windows 不启用 `with_low_memory`（桌面端缓冲使用 32KB/16KB，优先吞吐）
+- 新内核是独立静态 Go 可执行文件（`CGO_ENABLED=0`，无 `with_purego` / cronet），**不再需要 `libcronet.dll`**
+- SHA-256：`02c2992a0fffc545fcf7e07e8abd59ece9de3c39d77329e2c88cdde261b4ad8c`
+- 已实测：`routa-core.exe version`、`check -c`、`run -c`、Clash API `/version` 正常
+
+## App 侧配套
+
+- `lib/core/compiler/singbox_config_compiler.dart` 的 `experimental.debug.procs.enabled = true`，启用自适应 GOMAXPROCS（空闲 1 核，负载升高自动增加）
+- Android `RoutaVpnService` 继续通过 `SetupOptions` 启用 OOM killer（36MB）与 GC 调整；`with_low_memory` 在编译期生效

@@ -1766,7 +1766,6 @@ class SubscriptionParser {
         return m;
       }
       case 'kcp':
-        warnings.add('KCP transport is experimental in the bundled core');
         return <String, dynamic>{'type': 'kcp'};
       case 'tcp':
       case 'raw':

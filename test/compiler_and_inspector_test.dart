@@ -18,6 +18,23 @@ ProxyNode _node(String name, String server) => ProxyNode.fromOutbound({
 
 void main() {
   group('SingboxConfigCompiler', () {
+    test('enables adaptive processors and keeps the default Go TUN stack', () {
+      final result = SingboxConfigCompiler.compile(
+        settings: const AppSettings(tunEnabled: true),
+        nodes: const [],
+        scenes: const [],
+        customRules: const [],
+        finalTarget: RouteTarget.proxy,
+      );
+      final experimental = result.config['experimental'] as Map<String, dynamic>;
+      expect(experimental['debug'], {
+        'procs': {'enabled': true},
+      });
+      final inbounds = (result.config['inbounds'] as List).cast<Map<String, dynamic>>();
+      final tun = inbounds.firstWhere((i) => i['type'] == 'tun');
+      expect(tun.containsKey('stack'), isFalse);
+    });
+
     test('compiles clean DNS, sniff, hijack-dns, and scene-first rule order', () {
       final nodes = [
         _node('🇭🇰 HK-01', 'hk1.example.com'),

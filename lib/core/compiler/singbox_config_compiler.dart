@@ -480,6 +480,9 @@ class SingboxConfigCompiler {
       if (endpoints.isNotEmpty) 'endpoints': endpoints,
       'route': route,
       'experimental': {
+        'debug': {
+          'procs': {'enabled': true},
+        },
         'clash_api': {
           'external_controller': '127.0.0.1:${settings.clashApiPort}',
         },
