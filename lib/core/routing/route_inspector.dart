@@ -216,6 +216,12 @@ class RouteInspector {
         if (v.contains(RegExp(r'[\s/:?#@]'))) {
           return trForBool(isZh, '域名关键词不能包含空格或 / : ? # @', 'Keywords cannot contain spaces or / : ? # @');
         }
+      case MatchKind.domainRegex:
+        try {
+          RegExp(v);
+        } catch (_) {
+          return trForBool(isZh, '域名正则表达式无效', 'Invalid domain regular expression');
+        }
       case MatchKind.ipCidr:
         if (!isValidCidr(v)) {
           return trForBool(isZh, '请输入有效 IP/CIDR，如 10.0.0.0/8 或 1.1.1.1/32', 'Enter a valid IP/CIDR, e.g. 10.0.0.0/8 or 1.1.1.1/32');
@@ -305,6 +311,13 @@ class RouteInspector {
         return !isIp && host == v;
       case MatchKind.domainKeyword:
         return !isIp && host.contains(v);
+      case MatchKind.domainRegex:
+        if (isIp) return false;
+        try {
+          return RegExp(v, caseSensitive: false).hasMatch(host);
+        } catch (_) {
+          return false;
+        }
       case MatchKind.ipCidr:
         if (!isIp) return false;
         return cidrContains(v, host);

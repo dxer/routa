@@ -141,7 +141,7 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
               ),
               const SizedBox(height: 18),
               SectionHeader(
-                title: tr('场景 ($enabledScenes/${state.scenes.length})', 'Scenes ($enabledScenes/${state.scenes.length})'),
+                title: trArgs('场景 ({0}/{1})', 'Scenes ({0}/{1})', [enabledScenes, state.scenes.length]),
                 trailing: TextButton.icon(
                   onPressed: () => showSceneEditorSheet(context, ref),
                   style: TextButton.styleFrom(
@@ -184,7 +184,7 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
               ),
               const SizedBox(height: 20),
               SectionHeader(
-                title: tr('自定义规则 ($enabledRules/${state.customRules.length})', 'Custom rules ($enabledRules/${state.customRules.length})'),
+                title: trArgs('自定义规则 ({0}/{1})', 'Custom rules ({0}/{1})', [enabledRules, state.customRules.length]),
                 trailing: TextButton.icon(
                   onPressed: () => showRuleEditorSheet(context, ref),
                   style: TextButton.styleFrom(
@@ -862,7 +862,7 @@ class _RuleSetsSheet extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    tr('规则集 ($available/$total)', 'Rule-sets ($available/$total)'),
+                    trArgs('规则集 ({0}/{1})', 'Rule-sets ({0}/{1})', [available, total]),
                     style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w700),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

@@ -103,8 +103,8 @@ Future<bool> confirmAndImportText(
     final preview = text.length > 220 ? '${text.substring(0, 220)}…' : text;
     final label = sourceLabel == null || sourceLabel.isEmpty
         ? ''
-        : (tr('来源：$sourceLabel\n', 'Source: $sourceLabel\n'));
-    final nameLine = name == null || name.isEmpty ? '' : (tr('名称：$name\n', 'Name: $name\n'));
+        : (trArgs('来源：{0}\n', 'Source: {0}\n', [sourceLabel]));
+    final nameLine = name == null || name.isEmpty ? '' : (trArgs('名称：{0}\n', 'Name: {0}\n', [name]));
     final ok = await showConfirmDialog(
       context,
       title: isSub ? (tr('导入订阅', 'Import subscription')) : (tr('导入节点 / 配置', 'Import nodes / config')),

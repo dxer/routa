@@ -15,6 +15,8 @@ import '../../core/engine/windows_startup.dart';
 import '../../core/models/app_settings.dart';
 import '../../core/update/update_controller.dart';
 import '../../core/utils/local_dialog.dart';
+import '../../core/utils/net_probe.dart';
+import '../../app/widgets/network_check_dialog.dart';
 import '../backup/backup_sync_page.dart';
 import '../../app/widgets/update_dialog.dart';
 
@@ -27,6 +29,81 @@ class SettingsPage extends ConsumerStatefulWidget {
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
   bool _validating = false;
+  bool _probingDns = false;
+
+  Future<void> _testAndPickDns(AppSettings settings) async {
+    if (_probingDns) return;
+    setState(() => _probingDns = true);
+    final isZh = context.isZh;
+    try {
+      Future<(String, DnsPreset, int)?> probe(List<DnsPreset> presets, String? skipId) async {
+        final candidates = presets.where((p) => p.id != 'custom' && p.host.isNotEmpty && p.host != 'system').toList();
+        final results = await Future.wait(candidates.map((p) async {
+          final ms = await NetProbe.tcpLatency(p.host, 443, timeout: const Duration(seconds: 2));
+          return ms == null ? null : (p.id, p, ms);
+        }));
+        final valid = results.whereType<(String, DnsPreset, int)>().toList()
+          ..sort((a, b) => a.$3.compareTo(b.$3));
+        return valid.isEmpty ? null : valid.first;
+      }
+
+      final remoteBest = await probe(DnsPresets.remote, null);
+      final directBest = await probe(DnsPresets.direct, null);
+      if (remoteBest == null && directBest == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr('DNS 测速失败：预设服务器均不可达', 'DNS test failed: no preset is reachable'))),
+          );
+        }
+        return;
+      }
+      var next = settings;
+      if (remoteBest != null && settings.remoteDnsId != 'custom') {
+        next = next.copyWith(remoteDnsId: remoteBest.$1);
+      }
+      if (directBest != null && settings.directDnsId != 'custom') {
+        next = next.copyWith(directDnsId: directBest.$1);
+      }
+      if (next.toJson().toString() != settings.toJson().toString()) {
+        _update(next);
+      }
+      final parts = <String>[];
+      if (remoteBest != null) {
+        parts.add(trArgs('远程 DNS：{0} {1} ms', 'Remote DNS: {0} {1} ms', [isZh ? remoteBest.$2.labelZh : remoteBest.$2.labelEn, remoteBest.$3]));
+      }
+      if (directBest != null) {
+        parts.add(trArgs('直连 DNS：{0} {1} ms', 'Direct DNS: {0} {1} ms', [isZh ? directBest.$2.labelZh : directBest.$2.labelEn, directBest.$3]));
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(parts.join(' · '))));
+      }
+    } finally {
+      if (mounted) setState(() => _probingDns = false);
+    }
+  }
+
+  Future<void> _exportDiagnostics() async {
+    final isZh = context.isZh;
+    final report = ref.read(appControllerProvider.notifier).buildDiagnosticsReport();
+    final stamp = DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
+    try {
+      final saved = await LocalDialog.saveTextFile(
+        suggestedName: 'routa-diagnostics-$stamp.txt',
+        content: report,
+        title: isZh ? '导出诊断日志' : 'Export diagnostic logs',
+      );
+      if (saved != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('已导出诊断日志', 'Diagnostic logs exported'))),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(trArgs('导出失败：{0}', 'Export failed: {0}', [e]))),
+      );
+    }
+  }
 
   Future<void> _editNumber({
     required String title,
@@ -39,7 +116,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final value = await showTextPromptDialog(
       context,
       title: title,
-      label: tr('端口 ($min–$max)', 'Port ($min–$max)'),
+      label: trArgs('端口 ({0}–{1})', 'Port ({0}–{1})', [min, max]),
       initial: '$current',
       confirmLabel: tr('保存', 'Save'),
     );
@@ -48,7 +125,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     if (parsed == null || parsed < min || parsed > max) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('端口范围 $min–$max', 'Range: $min–$max'))),
+        SnackBar(content: Text(trArgs('端口范围 {0}–{1}', 'Range: {0}–{1}', [min, max]))),
       );
       return;
     }
@@ -281,7 +358,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('导出失败：$e', 'Export failed: $e'))),
+        SnackBar(content: Text(trArgs('导出失败：{0}', 'Export failed: {0}', [e]))),
       );
     }
   }
@@ -464,9 +541,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 trailing: _MenuValue(
                   label: switch (settings.perAppMode) {
                     'exclude' =>
-                      tr('黑名单 (${settings.perAppList.length})', 'Bypass (${settings.perAppList.length})'),
+                      trArgs('黑名单 ({0})', 'Bypass ({0})', [settings.perAppList.length]),
                     'include' =>
-                      tr('白名单 (${settings.perAppList.length})', 'Only (${settings.perAppList.length})'),
+                      trArgs('白名单 ({0})', 'Only ({0})', [settings.perAppList.length]),
                     _ => tr('关闭', 'Off'),
                   },
                   items: [
@@ -692,6 +769,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 },
               ),
             ),
+            SettingRow(
+              icon: Icons.speed_rounded,
+              title: tr('DNS 测速并自动选择', 'Test & auto-select DNS'),
+              subtitle: tr('测量预设 DNS 的 TCP 延迟并选择最快', 'Measure TCP latency of presets and pick the fastest'),
+              onTap: _probingDns ? null : () => _testAndPickDns(settings),
+              trailing: _probingDns
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(Icons.chevron_right_rounded, size: 18, color: p.muted),
+            ),
           ],
         ),
       ],
@@ -858,8 +944,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               subtitle: updateChecking
                   ? (tr('正在检查…', 'Checking…'))
                   : offeredVersion != null
-                  ? (tr('发现新版本 v$offeredVersion', 'New version v$offeredVersion available'))
-                  : (tr('当前 v${appVersionName ?? '1.0.0'} · 点按检查', 'Current v${appVersionName ?? '1.0.0'} · tap to check')),
+                  ? (trArgs('发现新版本 v{0}', 'New version v{0} available', [offeredVersion]))
+                  : (trArgs('当前 v{0} · 点按检查', 'Current v{0} · tap to check', [appVersionName ?? '1.0.0'])),
               onTap: updateChecking ? null : _checkUpdate,
               trailing: updateChecking
                   ? const SizedBox(
@@ -945,6 +1031,28 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               icon: Icons.code_rounded,
               title: tr('查看配置', 'View config'),
               onTap: () => _showConfigPreview(context),
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: p.muted,
+              ),
+            ),
+            SettingRow(
+              icon: Icons.network_check_rounded,
+              title: tr('网络自检', 'Network check'),
+              subtitle: tr('检测内核、DNS、连通性、出口 IP 与当前节点延迟', 'Check core, DNS, connectivity, exit IP and active node latency'),
+              onTap: () => showNetworkCheckDialog(context),
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: p.muted,
+              ),
+            ),
+            SettingRow(
+              icon: Icons.bug_report_outlined,
+              title: tr('导出诊断日志', 'Export diagnostic logs'),
+              subtitle: tr('包含状态与日志，不含密钥与节点凭据', 'Status and logs, without keys or node credentials'),
+              onTap: _exportDiagnostics,
               trailing: Icon(
                 Icons.chevron_right_rounded,
                 size: 18,
@@ -1575,7 +1683,7 @@ class _AndroidAppPickerDialogState extends State<_AndroidAppPickerDialog> {
 
     return AlertDialog(
       title: Text(
-        tr('选择应用 (${_selected.length})', 'Select apps (${_selected.length})'),
+        trArgs('选择应用 ({0})', 'Select apps ({0})', [_selected.length]),
       ),
       content: SizedBox(
         width: double.maxFinite,

@@ -76,7 +76,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     await Clipboard.setData(ClipboardData(text: text));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('已复制 ${logs.length} 条日志', 'Copied ${logs.length} lines'))),
+        SnackBar(content: Text(trArgs('已复制 {0} 条日志', 'Copied {0} lines', [logs.length]))),
       );
     }
   }
@@ -88,7 +88,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     final saved = await LocalDialog.saveTextFile(suggestedName: name, content: text, title: tr('导出日志', 'Export logs'));
     if (mounted && saved != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('已导出：$saved', 'Exported: $saved'))),
+        SnackBar(content: Text(trArgs('已导出：{0}', 'Exported: {0}', [saved]))),
       );
     }
   }
@@ -184,8 +184,8 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                 index: _tab,
                 onChanged: (i) => setState(() => _tab = i),
                 labels: [
-                  tr('连接 (${telemetry.connections.length})', 'Connections (${telemetry.connections.length})'),
-                  tr('日志 (${telemetry.logs.length})', 'Logs (${telemetry.logs.length})'),
+                  trArgs('连接 ({0})', 'Connections ({0})', [telemetry.connections.length]),
+                  trArgs('日志 ({0})', 'Logs ({0})', [telemetry.logs.length]),
                 ],
               ),
               const SizedBox(height: 10),
@@ -233,8 +233,8 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
             Expanded(
               child: _SubTabBar(
                 labels: [
-                  tr('活跃 (${latestConnections.length})', 'Active (${latestConnections.length})'),
-                  tr('最近历史 (${telemetry.connectionHistory.length})', 'History (${telemetry.connectionHistory.length})'),
+                  trArgs('活跃 ({0})', 'Active ({0})', [latestConnections.length]),
+                  trArgs('最近历史 ({0})', 'History ({0})', [telemetry.connectionHistory.length]),
                 ],
                 index: _showHistory ? 1 : 0,
                 onChanged: (i) => setState(() => _showHistory = i == 1),
@@ -714,7 +714,7 @@ class _ConnectionActionsSheet extends ConsumerWidget {
             if (Platform.isAndroid && c.process.isNotEmpty && (androidSdk == null || androidSdk! >= 29))
               _TargetPickerAction(
                 icon: Icons.apps_rounded,
-                title: tr('按应用分流：${c.processLabel}…', 'Per-app rule: ${c.processLabel}…'),
+                title: trArgs('按应用分流：{0}…', 'Per-app rule: {0}…', [c.processLabel]),
                 onPicked: (target) {
                   controller.upsertAppRule(
                     identifier: c.process,

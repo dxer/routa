@@ -225,6 +225,7 @@ class MatchKindLabels {
         MatchKind.domainSuffix => '域名后缀',
         MatchKind.domain => '完整域名',
         MatchKind.domainKeyword => '域名关键词',
+        MatchKind.domainRegex => '域名正则',
         MatchKind.ipCidr => 'IP / CIDR',
         MatchKind.port => '目标端口',
         MatchKind.processName => '进程名',
@@ -235,6 +236,7 @@ class MatchKindLabels {
         MatchKind.domainSuffix => 'Domain suffix',
         MatchKind.domain => 'Exact domain',
         MatchKind.domainKeyword => 'Domain keyword',
+        MatchKind.domainRegex => 'Domain regex',
         MatchKind.ipCidr => 'IP / CIDR',
         MatchKind.port => 'Destination port',
         MatchKind.processName => 'Process name',
@@ -247,6 +249,7 @@ class MatchKindLabels {
         MatchKind.domainSuffix => trForBool(isZh, '例如 openai.com', 'e.g. openai.com'),
         MatchKind.domain => trForBool(isZh, '例如 api.example.com', 'e.g. api.example.com'),
         MatchKind.domainKeyword => trForBool(isZh, '例如 google', 'e.g. google'),
+        MatchKind.domainRegex => trForBool(isZh, r'例如 ^api\.example\.com$', r'e.g. ^api\.example\.com$'),
         MatchKind.ipCidr => trForBool(isZh, '例如 10.0.0.0/8', 'e.g. 10.0.0.0/8'),
         MatchKind.port => trForBool(isZh, '例如 443 或 8000:9000', 'e.g. 443 or 8000:9000'),
         MatchKind.processName => trForBool(isZh, '例如 chrome.exe', 'e.g. chrome.exe'),
@@ -271,11 +274,11 @@ class MatchKindLabels {
       case TargetKind.region:
         final code = target.value ?? 'other';
         final label = regionLabel?.call(code) ?? code.toUpperCase();
-        return trForBool(isZh, '地区 · $label', 'Region · $label');
+        return trForBoolArgs(isZh, '地区 · {0}', 'Region · {0}', [label]);
       case TargetKind.group:
         final id = target.value ?? '';
         final label = groupLabel?.call(id) ?? id;
-        return trForBool(isZh, '节点组 · $label', 'Group · $label');
+        return trForBoolArgs(isZh, '节点组 · {0}', 'Group · {0}', [label]);
       case TargetKind.node:
         return target.value ?? (trForBool(isZh, '指定节点', 'Specific node'));
     }

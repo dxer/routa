@@ -83,6 +83,7 @@ class AndroidVpnChannel {
   static const MethodChannel _method = MethodChannel('app.routa/vpn');
   static const EventChannel _events = EventChannel('app.routa/vpn_events');
   static const EventChannel _deepLinks = EventChannel('app.routa/deep_links');
+  static const EventChannel _actions = EventChannel('app.routa/vpn_actions');
 
   static bool get isSupported => Platform.isAndroid;
 
@@ -92,6 +93,16 @@ class AndroidVpnChannel {
         .receiveBroadcastStream()
         .where((e) => e is Map)
         .map((e) => AndroidVpnStatus.fromMap(e as Map<dynamic, dynamic>));
+  }
+
+  /// Native notification / tile actions such as `cycleMode`.
+  static Stream<String> actionEvents() {
+    if (!isSupported) return const Stream.empty();
+    return _actions
+        .receiveBroadcastStream()
+        .where((e) => e is String)
+        .map((e) => e.toString().trim())
+        .where((e) => e.isNotEmpty);
   }
 
   /// Incoming `routa://` / `clash://` deep links (including the cold-start link).

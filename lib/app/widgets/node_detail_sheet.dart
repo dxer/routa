@@ -57,7 +57,7 @@ class _NodeDetailSheet extends ConsumerWidget {
       Clipboard.setData(ClipboardData(text: text));
       hapticSelect();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('已复制$label', 'Copied $label'))),
+        SnackBar(content: Text(trArgs('已复制{0}', 'Copied {0}', [label]))),
       );
     }
 
@@ -235,7 +235,7 @@ class _NodeDetailSheet extends ConsumerWidget {
                       onPressed: () async {
                         final ok = await showConfirmDialog(
                           context,
-                          title: tr('删除「${node.name}」？', 'Delete "${node.name}"?'),
+                          title: trArgs('删除「{0}」？', 'Delete "{0}"?', [node.name]),
                           message: tr('引用了该节点的规则、场景与节点组会自动回退。', 'Rules, scenes and groups referencing this node will fall back.'),
                           confirmLabel: tr('删除', 'Delete'),
                           danger: true,

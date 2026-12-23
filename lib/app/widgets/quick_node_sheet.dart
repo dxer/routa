@@ -160,7 +160,7 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
                       _QuickOption(
                         icon: Icons.auto_awesome_rounded,
                         title: tr('自动优选', 'Auto select'),
-                        subtitle: tr('${nodes.length} 节点 · 自动选择最低延迟', '${nodes.length} nodes · lowest latency'),
+                        subtitle: trArgs('{0} 节点 · 自动选择最低延迟', '{0} nodes · lowest latency', [nodes.length]),
                         selected: selectedTag == SingboxConfigCompiler.autoTag,
                         onTap: () => pick(SingboxConfigCompiler.autoTag),
                       ),
@@ -169,9 +169,11 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
                       _SheetSectionLabel(label: tr('节点组', 'Groups')),
                       for (final group in matchingGroups)
                         _QuickOption(
-                          icon: Icons.workspaces_rounded,
+                          icon: group.kind == NodeGroupKind.fallback
+                              ? Icons.swap_calls_rounded
+                              : Icons.workspaces_rounded,
                           title: group.name,
-                          subtitle: tr('${group.resolveMembers(nodes).length} 节点 · ${group.kind == NodeGroupKind.urltest ? '自动优选' : '手动选择'}', '${group.resolveMembers(nodes).length} nodes · ${group.kind == NodeGroupKind.urltest ? 'URLTest' : 'Selector'}'),
+                          subtitle: trArgs('{0} 节点 · {1}', '{0} nodes · {2}', [group.resolveMembers(nodes).length, group.kind == NodeGroupKind.urltest ? '自动优选' : group.kind == NodeGroupKind.fallback ? '故障转移' : '手动选择', group.kind == NodeGroupKind.urltest ? 'URLTest' : group.kind == NodeGroupKind.fallback ? 'Failover' : 'Selector']),
                           selected: selectedTag == SingboxConfigCompiler.customGroupTag(group.id),
                           onTap: () => pick(SingboxConfigCompiler.customGroupTag(group.id)),
                         ),
@@ -181,7 +183,7 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
                       _SheetSectionLabel(
                         label: q.isEmpty
                             ? (tr('节点（延迟最低前 12 个，可搜索全部）', 'Nodes (top 12 by latency, search for all)'))
-                            : (tr('节点（匹配 ${filtered.length} 个）', 'Nodes (${filtered.length} matches)')),
+                            : (trArgs('节点（匹配 {0} 个）', 'Nodes ({0} matches)', [filtered.length])),
                       ),
                       for (final node in topNodes)
                         _QuickNodeRow(

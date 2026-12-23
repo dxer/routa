@@ -37,6 +37,7 @@ class MainActivity : FlutterActivity() {
         private const val METHOD_CHANNEL = "app.routa/vpn"
         private const val EVENT_CHANNEL = "app.routa/vpn_events"
         private const val DEEP_LINK_CHANNEL = "app.routa/deep_links"
+        private const val ACTION_CHANNEL = "app.routa/vpn_actions"
         private const val REQ_VPN_PREPARE = 4001
         private const val REQ_NOTIFICATIONS = 4002
         private const val REQ_PICK_FILE = 4003
@@ -45,6 +46,8 @@ class MainActivity : FlutterActivity() {
 
     private var pendingDeepLink: String? = null
     private var deepLinkSink: EventChannel.EventSink? = null
+    private var pendingAction: String? = null
+    private var actionSink: EventChannel.EventSink? = null
     private var vpnStateReceiver: BroadcastReceiver? = null
     private var checkResultReceiver: BroadcastReceiver? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -125,13 +128,40 @@ class MainActivity : FlutterActivity() {
                     deepLinkSink = null
                 }
             })
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, ACTION_CHANNEL)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    actionSink = events
+                    pendingAction?.let {
+                        pendingAction = null
+                        events?.success(it)
+                    }
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    actionSink = null
+                }
+            })
         handleDeepLinkIntent(intent)
+        handleActionIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleDeepLinkIntent(intent)
+        handleActionIntent(intent)
+    }
+
+    private fun handleActionIntent(intent: Intent?) {
+        if (intent?.action != RoutaVpnService.ACTION_CYCLE_MODE) return
+        intent.action = Intent.ACTION_MAIN
+        val sink = actionSink
+        if (sink != null) {
+            sink.success("cycleMode")
+        } else {
+            pendingAction = "cycleMode"
+        }
     }
 
     override fun onDestroy() {

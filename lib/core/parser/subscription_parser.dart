@@ -43,6 +43,39 @@ class ProviderRef {
   final String suffix;
 }
 
+class ClashGroupSpec {
+  const ClashGroupSpec({
+    required this.name,
+    required this.type,
+    required this.proxies,
+    this.url = '',
+    this.interval,
+    this.tolerance,
+  });
+
+  final String name;
+  final String type;
+  final List<String> proxies;
+  final String url;
+  final String? interval;
+  final int? tolerance;
+}
+
+class ClashRuleSpec {
+  const ClashRuleSpec({required this.type, required this.payload, required this.target});
+
+  final String type;
+  final String payload;
+  final String target;
+}
+
+class ClashProfileSpec {
+  const ClashProfileSpec({required this.groups, required this.rules});
+
+  final List<ClashGroupSpec> groups;
+  final List<ClashRuleSpec> rules;
+}
+
 class ParseResult {
   const ParseResult(
     this.nodes, [
@@ -50,6 +83,7 @@ class ParseResult {
     this.format = SubscriptionFormat.unknown,
     this.providerRefs = const [],
     this.isBase64 = false,
+    this.clashProfile,
   ]);
 
   final List<ProxyNode> nodes;
@@ -57,6 +91,7 @@ class ParseResult {
   final SubscriptionFormat format;
   final List<ProviderRef> providerRefs;
   final bool isBase64;
+  final ClashProfileSpec? clashProfile;
 
   bool get ok => nodes.isNotEmpty;
   bool get hasRemoteProviders => providerRefs.isNotEmpty;
@@ -110,6 +145,7 @@ class SubscriptionParser {
                 fmt,
                 nested.providerRefs,
                 true,
+                nested.clashProfile,
               );
             }
           }
@@ -1269,7 +1305,51 @@ class SubscriptionParser {
       final format = isProviderFormat
           ? SubscriptionFormat.clashProvider
           : (hasFullClashKeys ? SubscriptionFormat.clash : SubscriptionFormat.clashProvider);
-      return ParseResult(nodes, warnings, format, providerRefs);
+
+      final groups = <ClashGroupSpec>[];
+      final rawGroups = doc['proxy-groups'];
+      if (rawGroups is List) {
+        for (final raw in rawGroups) {
+          if (raw is! Map) continue;
+          final map = Map<String, dynamic>.from(raw);
+          final name = (map['name'] ?? '').toString().trim();
+          if (name.isEmpty) continue;
+          final type = (map['type'] ?? 'select').toString().toLowerCase();
+          final members = (map['proxies'] as List?)?.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList() ?? const <String>[];
+          final tolRaw = map['tolerance'];
+          final tolerance = tolRaw is num ? tolRaw.toInt() : int.tryParse('$tolRaw');
+          groups.add(ClashGroupSpec(
+            name: name,
+            type: type,
+            proxies: members,
+            url: (map['url'] ?? '').toString(),
+            interval: map['interval']?.toString(),
+            tolerance: tolerance,
+          ));
+        }
+      }
+      final rules = <ClashRuleSpec>[];
+      final rawRules = doc['rules'];
+      if (rawRules is List) {
+        for (final raw in rawRules) {
+          final line = raw?.toString().trim() ?? '';
+          if (line.isEmpty) continue;
+          final parts = line.split(',').map((e) => e.trim()).toList();
+          if (parts.isEmpty) continue;
+          final type = parts[0].toUpperCase();
+          if (type == 'MATCH') {
+            if (parts.length >= 2) rules.add(ClashRuleSpec(type: type, payload: '', target: parts[1]));
+            continue;
+          }
+          if (parts.length >= 3) {
+            rules.add(ClashRuleSpec(type: type, payload: parts[1], target: parts[2]));
+          }
+        }
+      }
+      final profile = (groups.isNotEmpty || rules.isNotEmpty)
+          ? ClashProfileSpec(groups: groups, rules: rules)
+          : null;
+      return ParseResult(nodes, warnings, format, providerRefs, false, profile);
     } catch (e) {
       warnings.add('failed to parse Clash YAML: $e');
       return null;

@@ -437,7 +437,7 @@ String localizeUpdateError(String raw, bool isZh) {
       return trForBool(isZh, '检查更新超时', 'Update check timed out');
     case 'network_error':
     case 'download_failed':
-      return trForBool(isZh, '网络错误：$raw', 'Network error: $raw');
+      return trForBoolArgs(isZh, '网络错误：{0}', 'Network error: {0}', [raw]);
     case 'invalid_manifest':
       return trForBool(isZh, '更新源返回的内容无法解析', 'Update feed response is invalid');
     case 'missing_version':
@@ -469,7 +469,7 @@ String localizeUpdateError(String raw, bool isZh) {
     default:
       if (code.startsWith('http_')) {
         final status = code.substring(5);
-        return trForBool(isZh, '更新源返回 HTTP $status', 'Update feed returned HTTP $status');
+        return trForBoolArgs(isZh, '更新源返回 HTTP {0}', 'Update feed returned HTTP {0}', [status]);
       }
       return raw;
   }

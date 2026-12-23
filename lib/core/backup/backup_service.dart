@@ -534,7 +534,7 @@ String localizeBackupError(Object error, bool isZh) {
     default:
       if (code.startsWith('http_')) {
         final status = code.substring(5);
-        return trForBool(isZh, '服务器返回 HTTP $status', 'Server returned HTTP $status');
+        return trForBoolArgs(isZh, '服务器返回 HTTP {0}', 'Server returned HTTP {0}', [status]);
       }
       return error is BackupException ? error.toString() : error.toString();
   }

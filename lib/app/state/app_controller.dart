@@ -19,6 +19,7 @@ import '../../core/parser/subscription_parser.dart';
 import '../../core/routing/catalogs.dart';
 import '../../core/routing/route_inspector.dart';
 import '../../core/routing/rule_set_manager.dart';
+import '../../core/utils/net_probe.dart';
 import '../../core/storage/app_repository.dart';
 
 final repositoryProvider = Provider<AppRepository>(
@@ -50,6 +51,16 @@ class ClosedConnection {
   const ClosedConnection({required this.info, required this.closedAt});
   final ConnectionInfo info;
   final DateTime closedAt;
+}
+
+class NetworkCheckItem {
+  const NetworkCheckItem({required this.zh, required this.en, required this.ok, this.detail});
+  final String zh;
+  final String en;
+  final bool ok;
+  final String? detail;
+
+  String label(bool isZh) => trForBool(isZh, zh, en);
 }
 
 class ValidationOutcome {
@@ -523,6 +534,9 @@ class AppController extends Notifier<AppState> {
   String _t(String zh, String en) =>
       L10n.trIn(AppLanguage.fromCode(state.settings.language), zh, en);
 
+  String _ta(String zh, String en, List<Object?> args) =>
+      L10n.trArgsIn(AppLanguage.fromCode(state.settings.language), zh, en, args);
+
   @override
   AppState build() {
     final repo = ref.watch(repositoryProvider);
@@ -775,10 +789,7 @@ class AppController extends Notifier<AppState> {
     _notify(
       _engine.corePath == null
           ? _t('仍未找到内核文件', 'Core binary still not found')
-          : _t(
-              '已找到内核 ${_engine.coreVersion ?? ''}',
-              'Core detected ${_engine.coreVersion ?? ''}',
-            ),
+          : _ta('已找到内核 {0}', 'Core detected {0}', [_engine.coreVersion ?? '']),
       error: _engine.corePath == null,
     );
   }
@@ -857,7 +868,7 @@ class AppController extends Notifier<AppState> {
       final message = EngineService.humanizeError(e.toString(), isZh: _isZh);
       _engine.appendLog('error', 'Apply config failed: $e', 'app');
       _notify(
-        _t('应用配置失败：$message', 'Failed to apply config: $message'),
+        _ta('应用配置失败：{0}', 'Failed to apply config: {0}', [message]),
         error: true,
       );
     }
@@ -933,10 +944,7 @@ class AppController extends Notifier<AppState> {
         );
       } else {
         _notify(
-          _t(
-            '已选择出口：${_proxyTargetLabel(targetTag)}',
-            'Exit set: ${_proxyTargetLabel(targetTag)}',
-          ),
+          _ta('已选择出口：{0}', 'Exit set: {0}', [_proxyTargetLabel(targetTag)]),
         );
       }
       return;
@@ -954,16 +962,13 @@ class AppController extends Notifier<AppState> {
           ),
         );
         _notify(
-          _t(
-            '已切换到 ${_proxyTargetLabel(targetTag)}',
-            'Switched to ${_proxyTargetLabel(targetTag)}',
-          ),
+          _ta('已切换到 {0}', 'Switched to {0}', [_proxyTargetLabel(targetTag)]),
         );
       }
       await _refreshProxies();
       if (isProxyGroup) _scheduleExitIpRefresh(force: true);
     } catch (e) {
-      _notify(_t('切换失败：$e', 'Switch failed: $e'), error: true);
+      _notify(_ta('切换失败：{0}', 'Switch failed: {0}', [e]), error: true);
     }
   }
 
@@ -1170,13 +1175,10 @@ class AppController extends Notifier<AppState> {
       await _refreshProxies();
       _scheduleExitIpRefresh(force: true);
       _notify(
-        _t(
-          '已切换到更稳线路：$bestTag（$bestLatency ms）',
-          'Switched to a steadier line: $bestTag ($bestLatency ms)',
-        ),
+        _ta('已切换到更稳线路：{0}（{1} ms）', 'Switched to a steadier line: {0} ({1} ms)', [bestTag, bestLatency]),
       );
     } catch (e) {
-      _notify(_t('换线失败：$e', 'Smart switch failed: $e'), error: true);
+      _notify(_ta('换线失败：{0}', 'Smart switch failed: {0}', [e]), error: true);
     } finally {
       state = state.copyWith(switching: false);
     }
@@ -1279,6 +1281,21 @@ class AppController extends Notifier<AppState> {
     updateSettings(state.settings.copyWith(proxyMode: mode));
   }
 
+  void cycleProxyMode() {
+    final next = switch (state.settings.proxyMode) {
+      ProxyMode.rule => ProxyMode.global,
+      ProxyMode.global => ProxyMode.direct,
+      ProxyMode.direct => ProxyMode.rule,
+    };
+    setProxyMode(next);
+    final label = switch (next) {
+      ProxyMode.rule => _t('规则模式', 'Rule mode'),
+      ProxyMode.global => _t('全局模式', 'Global mode'),
+      ProxyMode.direct => _t('直连模式', 'Direct mode'),
+    };
+    _notify(_ta('已切换为{0}', 'Switched to {0}', [label]));
+  }
+
   void setLanguage(String language) =>
       updateSettings(state.settings.copyWith(language: language));
   void setAccent(String accent) =>
@@ -1327,6 +1344,170 @@ class AppController extends Notifier<AppState> {
       out.add(name == node.name ? node : node.withName(name));
     }
     return out;
+  }
+
+  String _uniqueGroupName(String desired, Set<String> pending) {
+    final used = <String>{
+      ...state.customGroups.map((g) => g.name),
+      ...pending,
+    };
+    if (!used.contains(desired)) return desired;
+    var i = 2;
+    while (used.contains('$desired ($i)')) {
+      i++;
+    }
+    return '$desired ($i)';
+  }
+
+  /// Maps an imported Clash profile (proxy-groups + rules) onto Routa custom
+  /// groups and rules. Unsupported constructs are skipped and counted.
+  ({int groups, int rules, int skipped}) _importClashProfile(
+    ClashProfileSpec? profile,
+    List<ProxyNode> parsedNodes,
+    List<ProxyNode> storedNodes,
+  ) {
+    if (profile == null) return (groups: 0, rules: 0, skipped: 0);
+    var skipped = 0;
+    final nodeTagByName = <String, String>{};
+    final count = parsedNodes.length < storedNodes.length ? parsedNodes.length : storedNodes.length;
+    for (var i = 0; i < count; i++) {
+      nodeTagByName[parsedNodes[i].name] = storedNodes[i].tag;
+    }
+
+    final specByName = <String, ClashGroupSpec>{};
+    final groupIdByName = <String, String>{};
+    final pendingNames = <String>{};
+    for (final spec in profile.groups.take(50)) {
+      if (specByName.containsKey(spec.name)) continue;
+      specByName[spec.name] = spec;
+      final name = _uniqueGroupName(spec.name, pendingNames);
+      pendingNames.add(name);
+      groupIdByName[spec.name] = newId('grp');
+    }
+
+    final groupMemberCache = <String, List<String>>{};
+    final visiting = <String>{};
+    List<String> resolveMembers(String groupName) {
+      final cached = groupMemberCache[groupName];
+      if (cached != null) return cached;
+      if (!visiting.add(groupName)) return const [];
+      final spec = specByName[groupName];
+      if (spec == null) {
+        visiting.remove(groupName);
+        return const [];
+      }
+      final out = <String>[];
+      for (final member in spec.proxies) {
+        final nodeTag = nodeTagByName[member];
+        if (nodeTag != null) {
+          if (!out.contains(nodeTag)) out.add(nodeTag);
+          continue;
+        }
+        if (specByName.containsKey(member)) {
+          for (final tag in resolveMembers(member)) {
+            if (!out.contains(tag)) out.add(tag);
+          }
+          continue;
+        }
+        skipped++;
+      }
+      visiting.remove(groupName);
+      groupMemberCache[groupName] = out;
+      return out;
+    }
+
+    final newGroups = <CustomNodeGroup>[];
+    pendingNames.clear();
+    for (final entry in groupIdByName.entries) {
+      final spec = specByName[entry.key]!;
+      final members = resolveMembers(entry.key);
+      if (members.isEmpty) {
+        skipped++;
+        continue;
+      }
+      final displayName = _uniqueGroupName(spec.name, pendingNames);
+      pendingNames.add(displayName);
+      final kind = switch (spec.type) {
+        'url-test' => NodeGroupKind.urltest,
+        'fallback' => NodeGroupKind.fallback,
+        'select' => NodeGroupKind.selector,
+        _ => NodeGroupKind.selector,
+      };
+      if (spec.type != 'url-test' && spec.type != 'fallback' && spec.type != 'select') {
+        skipped++;
+      }
+      newGroups.add(CustomNodeGroup(
+        id: entry.value,
+        name: displayName,
+        kind: kind,
+        nodeTags: members,
+        interval: (spec.interval == null || spec.interval!.trim().isEmpty) ? '10m' : spec.interval!.trim(),
+        tolerance: (spec.tolerance ?? 50) > 0 ? (spec.tolerance ?? 50) : 50,
+      ));
+    }
+    final createdGroupIds = newGroups.map((g) => g.id).toSet();
+
+    RouteTarget? resolveTarget(String raw) {
+      final upper = raw.toUpperCase();
+      if (upper == 'DIRECT') return RouteTarget.direct;
+      if (upper == 'REJECT' || upper == 'REJECT-DROP' || upper == 'REJECT-TINYGIF') return RouteTarget.reject;
+      if (upper == 'PASS') return null;
+      final gid = groupIdByName[raw];
+      if (gid != null && createdGroupIds.contains(gid)) return RouteTarget.group(gid);
+      final nodeTag = nodeTagByName[raw];
+      if (nodeTag != null) return RouteTarget.node(nodeTag);
+      if (raw == 'PROXY' || raw == 'Proxy') return RouteTarget.proxy;
+      return null;
+    }
+
+    final newRules = <CustomRule>[];
+    RouteTarget? finalTarget;
+    for (final rule in profile.rules.take(300)) {
+      final target = resolveTarget(rule.target);
+      if (rule.type == 'MATCH') {
+        if (target != null) {
+          finalTarget = target;
+        } else {
+          skipped++;
+        }
+        continue;
+      }
+      final MatchKind? kind = switch (rule.type) {
+        'DOMAIN' => MatchKind.domain,
+        'DOMAIN-SUFFIX' => MatchKind.domainSuffix,
+        'DOMAIN-KEYWORD' => MatchKind.domainKeyword,
+        'DOMAIN-REGEX' => MatchKind.domainRegex,
+        'IP-CIDR' || 'IP-CIDR6' || 'DST-IP' => MatchKind.ipCidr,
+        'DST-PORT' => MatchKind.port,
+        'PROCESS-NAME' => MatchKind.processName,
+        _ => null,
+      };
+      if (kind == null || target == null || rule.payload.trim().isEmpty) {
+        skipped++;
+        continue;
+      }
+      final payload = rule.payload.trim();
+      if (RouteInspector.validateMatcher(kind, payload, isZh: true) != null) {
+        skipped++;
+        continue;
+      }
+      newRules.add(CustomRule(
+        id: newId('rule'),
+        enabled: true,
+        matcher: RuleMatcher(kind, payload),
+        target: target,
+        note: 'Clash',
+      ));
+    }
+
+    if (newGroups.isNotEmpty || newRules.isNotEmpty || finalTarget != null) {
+      state = state.copyWith(
+        customGroups: [...state.customGroups, ...newGroups],
+        customRules: [...state.customRules, ...newRules],
+        settings: finalTarget != null ? state.settings.copyWith(finalTarget: finalTarget) : state.settings,
+      );
+    }
+    return (groups: newGroups.length, rules: newRules.length, skipped: skipped);
   }
 
   void _appendSubscription(Subscription sub) {
@@ -1384,6 +1565,7 @@ class AppController extends Notifier<AppState> {
       result.format,
       result.providerRefs,
       result.isBase64,
+      result.clashProfile,
     );
   }
 
@@ -1448,10 +1630,7 @@ class AppController extends Notifier<AppState> {
       if (result.nodes.isEmpty) {
         final detail = result.warnings.take(2).join('; ');
         _notify(
-          _t(
-            '订阅解析失败${detail.isEmpty ? '' : '：$detail'}',
-            'Failed to parse subscription${detail.isEmpty ? '' : ': $detail'}',
-          ),
+          _ta('订阅解析失败{0}', 'Failed to parse subscription{1}', [detail.isEmpty ? '' : '：$detail', detail.isEmpty ? '' : ': $detail']),
           error: true,
         );
         return false;
@@ -1464,34 +1643,37 @@ class AppController extends Notifier<AppState> {
                 ? fetchedTitle
                 : host);
       final name = _uniqueSubscriptionName(rawName);
+      final storedNodes = _dedupeNodeNames(result.nodes);
       final sub = Subscription(
         id: newId('sub'),
         name: name,
         kind: SubscriptionKind.remote,
         url: url,
-        nodes: _dedupeNodeNames(result.nodes),
+        nodes: storedNodes,
         updatedAt: DateTime.now(),
         traffic: fetched.traffic,
         userAgent: ua,
         extraHeaders: extraHeaders,
       );
+      final clash = _importClashProfile(result.clashProfile, result.nodes, storedNodes);
       _appendSubscription(sub);
+      if (clash.groups > 0 || clash.rules > 0) _scheduleRuntimeApply();
       final fmt = result.format.label(_isZh);
+      final clashText = clash.groups > 0 || clash.rules > 0
+          ? _ta(' · 导入 {0} 个节点组 / {1} 条规则', ' · imported {0} groups / {1} rules', [clash.groups, clash.rules])
+          : '';
       _notify(
-        _t(
-          '已添加「$name」· $fmt · ${sub.nodes.length} 个节点',
-          'Added "$name" · $fmt · ${sub.nodes.length} nodes',
-        ),
+        _ta('已添加「{0}」· {1} · {2} 个节点{3}', 'Added "{0}" · {1} · {2} nodes{3}', [name, fmt, sub.nodes.length, clashText]),
       );
       return true;
     } on SubscriptionFetchException catch (e) {
       _notify(
-        _t('订阅下载失败：${e.message}', 'Download failed: ${e.message}'),
+        _ta('订阅下载失败：{0}', 'Download failed: {0}', [e.message]),
         error: true,
       );
       return false;
     } catch (e) {
-      _notify(_t('订阅导入失败：$e', 'Import failed: $e'), error: true);
+      _notify(_ta('订阅导入失败：{0}', 'Import failed: {0}', [e]), error: true);
       return false;
     } finally {
       state = state.copyWith(importing: false);
@@ -1510,10 +1692,7 @@ class AppController extends Notifier<AppState> {
       if (result.nodes.isEmpty) {
         final detail = result.warnings.take(2).join('; ');
         _notify(
-          _t(
-            '未识别到可用节点${detail.isEmpty ? '' : '：$detail'}',
-            'No supported nodes found${detail.isEmpty ? '' : ': $detail'}',
-          ),
+          _ta('未识别到可用节点{0}', 'No supported nodes found{1}', [detail.isEmpty ? '' : '：$detail', detail.isEmpty ? '' : ': $detail']),
           error: true,
         );
         return false;
@@ -1523,28 +1702,29 @@ class AppController extends Notifier<AppState> {
           '${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
       final rawName = (customName != null && customName.trim().isNotEmpty)
           ? customName.trim()
-          : _t('导入 $stamp', 'Imported $stamp');
+          : _ta('导入 {0}', 'Imported {0}', [stamp]);
       final name = _uniqueSubscriptionName(rawName);
+      final storedNodes = _dedupeNodeNames(result.nodes);
       final sub = Subscription(
         id: newId('sub'),
         name: name,
         kind: SubscriptionKind.imported,
-        nodes: _dedupeNodeNames(result.nodes),
+        nodes: storedNodes,
         updatedAt: now,
       );
+      final clash = _importClashProfile(result.clashProfile, result.nodes, storedNodes);
       _appendSubscription(sub);
+      if (clash.groups > 0 || clash.rules > 0) _scheduleRuntimeApply();
       final fmt = result.format.label(_isZh);
-      final warnText = result.warnings.isEmpty
+      final skipped = result.warnings.length + clash.skipped;
+      final warnText = skipped == 0
           ? ''
-          : _t(
-              '（跳过 ${result.warnings.length} 项）',
-              ' (${result.warnings.length} skipped)',
-            );
+          : _ta('（跳过 {0} 项）', ' ({0} skipped)', [skipped]);
+      final clashText = clash.groups > 0 || clash.rules > 0
+          ? _ta(' · 导入 {0} 个节点组 / {1} 条规则', ' · imported {0} groups / {1} rules', [clash.groups, clash.rules])
+          : '';
       _notify(
-        _t(
-          '已导入「$name」· $fmt · ${sub.nodes.length} 个节点$warnText',
-          'Imported "$name" · $fmt · ${sub.nodes.length} nodes$warnText',
-        ),
+        _ta('已导入「{0}」· {1} · {2} 个节点{3}{4}', 'Imported "{0}" · {1} · {2} nodes{3}{4}', [name, fmt, sub.nodes.length, clashText, warnText]),
       );
       return true;
     } finally {
@@ -1866,10 +2046,7 @@ class AppController extends Notifier<AppState> {
       _persist();
       if (!silent) {
         _notify(
-          _t(
-            '已更新「${sub.name}」· ${nodes.length} 个节点',
-            'Updated "${sub.name}" · ${nodes.length} nodes',
-          ),
+          _ta('已更新「{0}」· {1} 个节点', 'Updated "{0}" · {1} nodes', [sub.name, nodes.length]),
         );
       }
       if (apply) _scheduleRuntimeApply();
@@ -1878,7 +2055,7 @@ class AppController extends Notifier<AppState> {
       final message = e.toString();
       _markSubscriptionUpdateFailure(id, message);
       if (!silent) {
-        _notify(_t('更新失败：$e', 'Update failed: $e'), error: true);
+        _notify(_ta('更新失败：{0}', 'Update failed: {0}', [e]), error: true);
       } else {
         _engine.appendLog(
           'warning',
@@ -1987,7 +2164,7 @@ class AppController extends Notifier<AppState> {
     state = state.copyWith(subscriptions: subs);
     _persist();
     _scheduleRuntimeApply();
-    _notify(_t('已添加节点 $name', 'Node $name added'));
+    _notify(_ta('已添加节点 {0}', 'Node {0} added', [name]));
   }
 
   /// Replaces an existing node (by tag) while keeping its subscription slot and
@@ -2046,7 +2223,7 @@ class AppController extends Notifier<AppState> {
     );
     _persist();
     _scheduleRuntimeApply();
-    _notify(_t('已更新节点 $renamedTo', 'Node $renamedTo updated'));
+    _notify(_ta('已更新节点 {0}', 'Node {0} updated', [renamedTo]));
   }
 
   /// Removes a single node from its subscription. Empty manual subscriptions
@@ -2091,7 +2268,7 @@ class AppController extends Notifier<AppState> {
     );
     _persist();
     _scheduleRuntimeApply();
-    _notify(_t('已删除节点 $tag', 'Node $tag removed'));
+    _notify(_ta('已删除节点 {0}', 'Node {0} removed', [tag]));
   }
 
   Future<void> updateAllSubscriptions() async {
@@ -2126,8 +2303,8 @@ class AppController extends Notifier<AppState> {
     _scheduleRuntimeApply();
     _notify(
       failed == 0
-          ? _t('已更新 $ok 个订阅', 'Updated $ok subscriptions')
-          : _t('更新完成：成功 $ok，失败 $failed', 'Updated $ok, failed $failed'),
+          ? _ta('已更新 {0} 个订阅', 'Updated {0} subscriptions', [ok])
+          : _ta('更新完成：成功 {0}，失败 {1}', 'Updated {0}, failed {1}', [ok, failed]),
       error: ok == 0,
     );
   }
@@ -2215,14 +2392,8 @@ class AppController extends Notifier<AppState> {
       if (notify) {
         _notify(
           result.failed.isEmpty
-              ? _t(
-                  '规则集更新完成：${result.downloaded.length} 个',
-                  'Rule-sets updated: ${result.downloaded.length}',
-                )
-              : _t(
-                  '规则集更新完成：成功 ${result.downloaded.length}，失败 ${result.failed.length}',
-                  'Rule-sets updated: ${result.downloaded.length} ok, ${result.failed.length} failed',
-                ),
+              ? _ta('规则集更新完成：{0} 个', 'Rule-sets updated: {0}', [result.downloaded.length])
+              : _ta('规则集更新完成：成功 {0}，失败 {1}', 'Rule-sets updated: {0} ok, {1} failed', [result.downloaded.length, result.failed.length]),
           error: result.downloaded.isEmpty && result.failed.isNotEmpty,
         );
       }
@@ -2431,10 +2602,7 @@ class AppController extends Notifier<AppState> {
       groupLabel: (id) => state.groupById(id)?.name ?? id,
     );
     _notify(
-      _t(
-        '已添加规则：${matcher.value} → $targetLabel',
-        'Rule added: ${matcher.value} → $targetLabel',
-      ),
+      _ta('已添加规则：{0} → {1}', 'Rule added: {0} → {1}', [matcher.value, targetLabel]),
     );
   }
 
@@ -2446,7 +2614,7 @@ class AppController extends Notifier<AppState> {
     state = state.copyWith(customGroups: [...state.customGroups, group]);
     _persist();
     _scheduleRuntimeApply();
-    _notify(_t('已新建节点组「${group.name}」', 'Created group "${group.name}"'));
+    _notify(_ta('已新建节点组「{0}」', 'Created group "{0}"', [group.name]));
   }
 
   void updateCustomGroup(CustomNodeGroup group) {
@@ -2471,7 +2639,7 @@ class AppController extends Notifier<AppState> {
     state = state.copyWith(customGroups: next, settings: nextSettings);
     _persist();
     _scheduleRuntimeApply();
-    _notify(_t('已更新节点组「${group.name}」', 'Updated group "${group.name}"'));
+    _notify(_ta('已更新节点组「{0}」', 'Updated group "{0}"', [group.name]));
   }
 
   void deleteCustomGroup(String id) {
@@ -2562,10 +2730,7 @@ class AppController extends Notifier<AppState> {
       groupLabel: (id) => state.groupById(id)?.name ?? id,
     );
     _notify(
-      _t(
-        '已设置应用分流：${note.isNotEmpty ? note : trimmed} → $label',
-        'App rule set: ${note.isNotEmpty ? note : trimmed} → $label',
-      ),
+      _ta('已设置应用分流：{0} → {1}', 'App rule set: {0} → {1}', [note.isNotEmpty ? note : trimmed, label]),
     );
   }
 
@@ -2582,19 +2747,13 @@ class AppController extends Notifier<AppState> {
     }
     if (scene.matchers.contains(matcher)) {
       _notify(
-        _t(
-          '该域名已在场景「${scene.title(_isZh)}」中',
-          'Domain already exists in "${scene.title(_isZh)}"',
-        ),
+        _ta('该域名已在场景「{0}」中', 'Domain already exists in "{0}"', [scene.title(_isZh)]),
       );
       return;
     }
     updateScene(scene.copyWith(matchers: [...scene.matchers, matcher]));
     _notify(
-      _t(
-        '已将 ${matcher.value} 归入「${scene.title(_isZh)}」',
-        'Added ${matcher.value} to "${scene.title(_isZh)}"',
-      ),
+      _ta('已将 {0} 归入「{1}」', 'Added {0} to "{1}"', [matcher.value, scene.title(_isZh)]),
     );
   }
 
@@ -2694,9 +2853,102 @@ class AppController extends Notifier<AppState> {
       unawaited(_prefetchMissingRuleSets());
       return true;
     } catch (e) {
-      _notify(_t('备份解析失败：$e', 'Invalid backup: $e'), error: true);
+      _notify(_ta('备份解析失败：{0}', 'Invalid backup: {0}', [e]), error: true);
       return false;
     }
+  }
+
+  Future<List<NetworkCheckItem>> runNetworkCheck() async {
+    final items = <NetworkCheckItem>[];
+    final connected = state.engineStatus == EngineStatus.connected;
+    items.add(NetworkCheckItem(
+      zh: '内核状态',
+      en: 'Core status',
+      ok: connected,
+      detail: connected
+          ? '${state.coreVersion ?? 'core'} · ${state.settings.proxyMode.name}'
+          : (state.engineError ?? state.engineStatus.name),
+    ));
+
+    final delayUrl = state.settings.delayTestUrl;
+    final host = Uri.tryParse(delayUrl)?.host ?? 'www.gstatic.com';
+    final sw = Stopwatch()..start();
+    try {
+      final addrs = await InternetAddress.lookup(host).timeout(const Duration(seconds: 5));
+      sw.stop();
+      items.add(NetworkCheckItem(
+        zh: 'DNS 解析',
+        en: 'DNS lookup',
+        ok: addrs.isNotEmpty,
+        detail: addrs.isEmpty ? host : '${addrs.first.address} · ${sw.elapsedMilliseconds} ms',
+      ));
+    } catch (e) {
+      items.add(NetworkCheckItem(zh: 'DNS 解析', en: 'DNS lookup', ok: false, detail: e.toString()));
+    }
+
+    final (httpOk, status, httpDetail) = await NetProbe.httpStatus(delayUrl);
+    items.add(NetworkCheckItem(
+      zh: '网络连通性',
+      en: 'Connectivity',
+      ok: httpOk,
+      detail: status > 0 ? 'HTTP $status · $httpDetail' : httpDetail,
+    ));
+
+    if (connected) {
+      final map = await detectExitIp(silent: true);
+      if (map == null) {
+        items.add(const NetworkCheckItem(zh: '出口 IP', en: 'Exit IP', ok: false, detail: 'timeout / blocked'));
+      } else {
+        final q = map['query']?.toString() ?? '';
+        final country = map['country']?.toString() ?? '';
+        final city = map['city']?.toString() ?? '';
+        items.add(NetworkCheckItem(
+          zh: '出口 IP',
+          en: 'Exit IP',
+          ok: q.isNotEmpty,
+          detail: [q, if (country.isNotEmpty) country, if (city.isNotEmpty) city].join(' · '),
+        ));
+      }
+      final node = state.activeNodeTag;
+      if (node != null) {
+        try {
+          final latency = await _engine.clashApi.delay(node, delayUrl, 5000);
+          items.add(NetworkCheckItem(
+            zh: '当前节点延迟',
+            en: 'Active node latency',
+            ok: latency != null,
+            detail: latency != null ? '$latency ms · $node' : 'timeout · $node',
+          ));
+        } catch (e) {
+          items.add(NetworkCheckItem(zh: '当前节点延迟', en: 'Active node latency', ok: false, detail: e.toString()));
+        }
+      }
+    }
+    return items;
+  }
+
+  /// Sanitized diagnostic text (no keys, passwords, node credentials or config JSON).
+  String buildDiagnosticsReport() {
+    final logs = ref.read(telemetryProvider).logs;
+    final s = state.settings;
+    final lines = <String>[
+      'Routa diagnostics',
+      'time: ${DateTime.now().toIso8601String()}',
+      'platform: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+      'engine: ${state.engineStatus.name}${state.engineError == null ? '' : ' (${state.engineError})'}',
+      'core: ${state.coreVersion ?? '-'}',
+      'mode: ${s.proxyMode.name} | mixed=${s.mixedPort} clash=${s.clashApiPort} allowLan=${s.allowLan}',
+      'tun: mtu=${s.tunMtu} strict=${s.tunStrictRoute}',
+      'dns: remote=${s.remoteDnsId} direct=${s.directDnsId} fakeIp=${s.fakeIp} ipv6=${s.ipv6}',
+      'tailscale: ${s.tailscaleEnabled ? 'on' : 'off'}',
+      'subscriptions: ${state.subscriptions.length} (enabled ${state.subscriptions.where((e) => e.enabled).length})',
+      ...state.subscriptions.map((sub) => '- ${sub.name}: kind=${sub.kind.name} nodes=${sub.nodes.length} enabled=${sub.enabled}${sub.lastUpdateError == null ? '' : ' lastError=${sub.lastUpdateError}'}'),
+      'scenes: ${state.scenes.length} | rules: ${state.customRules.length} | groups: ${state.customGroups.length} | ruleSets: ${state.customRuleSets.length}',
+      'memory: core=${ref.read(telemetryProvider).coreMemoryBytes ?? '-'} app=${ref.read(telemetryProvider).processRssBytes ?? '-'}',
+      'logs (${logs.length}):',
+      ...logs.map((log) => '[${log.time.toIso8601String()}] [${log.level}] [${log.source}] ${log.message}'),
+    ];
+    return lines.join('\n');
   }
 
   Future<Map<String, dynamic>?> detectExitIp({bool silent = false}) async {

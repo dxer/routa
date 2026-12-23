@@ -20,6 +20,7 @@ object RoutaStrings {
     }
 
     fun actionDisconnect(language: String) = tr(language, "断开连接", "Disconnect")
+    fun actionCycleMode(language: String) = tr(language, "切换模式", "Switch mode")
     fun channelName(language: String) = tr(language, "Routa VPN 状态", "Routa VPN status")
     fun channelDescription(language: String) = tr(language, "VPN 连接状态与实时速率", "VPN connection status and live speed")
 

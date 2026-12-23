@@ -275,10 +275,14 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
       for (final g in matchingGroups) {
         builders.add(() => option(
               RouteTarget.group(g.id),
-              g.kind == NodeGroupKind.urltest ? Icons.auto_awesome_rounded : Icons.workspaces_rounded,
+              g.kind == NodeGroupKind.urltest
+                  ? Icons.auto_awesome_rounded
+                  : g.kind == NodeGroupKind.fallback
+                      ? Icons.swap_calls_rounded
+                      : Icons.workspaces_rounded,
               p.accent,
               g.name,
-              tr('${g.kind == NodeGroupKind.urltest ? "自动优选" : "手动选择"} · ${g.resolveMembers(nodes).length} 个节点', '${g.kind == NodeGroupKind.urltest ? "Auto select" : "Manual"} · ${g.resolveMembers(nodes).length} nodes'),
+              trArgs('{0} · {1} 个节点', '{2} · {1} nodes', [g.kind == NodeGroupKind.urltest ? "自动优选" : g.kind == NodeGroupKind.fallback ? "故障转移" : "手动选择", g.resolveMembers(nodes).length, g.kind == NodeGroupKind.urltest ? "Auto select" : g.kind == NodeGroupKind.fallback ? "Failover" : "Manual"]),
             ));
       }
     }
@@ -292,7 +296,7 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
         builders.add(() => _PickerTile(
               leading: RegionBadge(code: r.code, size: 36),
               title: r.label(isZh),
-              subtitle: tr('${nodes.where((n) => n.region.code == r.code).length} 个节点', '${nodes.where((n) => n.region.code == r.code).length} nodes'),
+              subtitle: trArgs('{0} 个节点', '{0} nodes', [nodes.where((n) => n.region.code == r.code).length]),
               selected: widget.current == RouteTarget.region(r.code),
               onTap: () => Navigator.of(context).pop(RouteTarget.region(r.code)),
             ));
@@ -304,7 +308,7 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
           ? nodes
           : nodes.where((n) => n.name.toLowerCase().contains(q) || n.server.toLowerCase().contains(q) || n.displayBadge().toLowerCase().contains(q)).toList();
       if (matchingNodes.isNotEmpty) {
-        addSection(tr('指定节点 (${matchingNodes.length})', 'SPECIFIC NODE (${matchingNodes.length})'));
+        addSection(trArgs('指定节点 ({0})', 'SPECIFIC NODE ({0})', [matchingNodes.length]));
         for (final n in matchingNodes) {
           builders.add(() => _PickerTile(
                 leading: RegionBadge(code: n.region.code, size: 36),
@@ -1008,6 +1012,8 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
         return trForBool(isZh, '域名', 'domain');
       case MatchKind.domainKeyword:
         return trForBool(isZh, '关键词', 'keyword');
+      case MatchKind.domainRegex:
+        return trForBool(isZh, '正则', 'regex');
       case MatchKind.ipCidr:
         return 'IP';
       case MatchKind.port:
@@ -1155,6 +1161,11 @@ class _CustomGroupEditorSheetState extends ConsumerState<_CustomGroupEditorSheet
                   selected: _kind == NodeGroupKind.urltest,
                   onSelected: (_) => setState(() => _kind = NodeGroupKind.urltest),
                 ),
+                ChoiceChip(
+                  label: Text(tr('故障转移 (Fallback)', 'Failover (Fallback)')),
+                  selected: _kind == NodeGroupKind.fallback,
+                  onSelected: (_) => setState(() => _kind = NodeGroupKind.fallback),
+                ),
               ],
             ),
             const SizedBox(height: 14),
@@ -1200,7 +1211,7 @@ class _CustomGroupEditorSheetState extends ConsumerState<_CustomGroupEditorSheet
                     ),
                   ),
                   Text(
-                    tr('已选 ${_nodeTags.length}', '${_nodeTags.length} selected'),
+                    trArgs('已选 {0}', '{0} selected', [_nodeTags.length]),
                     style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: p.accent, fontFeatures: RoutaTheme.tabular),
                   ),
                 ],
@@ -1281,7 +1292,7 @@ class _CustomGroupEditorSheetState extends ConsumerState<_CustomGroupEditorSheet
             ],
             const SizedBox(height: 10),
             Text(
-              tr('当前匹配到 ${preview.length} 个节点', 'Matches ${preview.length} nodes right now'),
+              trArgs('当前匹配到 {0} 个节点', 'Matches {0} nodes right now', [preview.length]),
               style: context.texts.bodySmall?.copyWith(color: preview.isEmpty ? p.warning : p.accent, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 16),

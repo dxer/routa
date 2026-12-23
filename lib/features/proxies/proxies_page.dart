@@ -134,8 +134,8 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
   Future<void> _deleteSubscription(Subscription sub, AppController controller) async {
     final ok = await showConfirmDialog(
       context,
-      title: tr('删除「${sub.name}」？', 'Delete "${sub.name}"?'),
-      message: tr('将移除该订阅的 ${sub.nodes.length} 个节点。', '${sub.nodes.length} nodes will be removed.'),
+      title: trArgs('删除「{0}」？', 'Delete "{0}"?', [sub.name]),
+      message: trArgs('将移除该订阅的 {0} 个节点。', '{0} nodes will be removed.', [sub.nodes.length]),
       confirmLabel: tr('删除', 'Delete'),
       danger: true,
     );
@@ -406,7 +406,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                               onDelete: () async {
                                 final ok = await showConfirmDialog(
                                   context,
-                                  title: tr('删除「${group.name}」？', 'Delete "${group.name}"?'),
+                                  title: trArgs('删除「{0}」？', 'Delete "{0}"?', [group.name]),
                                   message: tr('引用该组的场景与规则将回退至默认代理。', 'References will fall back to default proxy.'),
                                   confirmLabel: tr('删除', 'Delete'),
                                   danger: true,
@@ -629,7 +629,7 @@ class _AutoTile extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Text(
-            tr('$nodeCount 节点', '$nodeCount nodes'),
+            trArgs('{0} 节点', '{0} nodes', [nodeCount]),
             style: TextStyle(fontSize: 11.5, color: p.muted, fontFeatures: RoutaTheme.tabular),
           ),
           const SizedBox(width: 6),
@@ -732,6 +732,9 @@ class _GroupSectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final isAuto = group.kind == NodeGroupKind.urltest;
+    final isFallback = group.kind == NodeGroupKind.fallback;
+    final groupKindZh = isAuto ? '自动优选' : (isFallback ? '故障转移' : '手动选择');
+    final groupKindEn = isAuto ? 'URLTest' : (isFallback ? 'Failover' : 'Selector');
 
     return RoutaCard(
       padding: EdgeInsets.zero,
@@ -779,7 +782,7 @@ class _GroupSectionCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            tr('${isAuto ? "自动优选" : "手动选择"} · $totalCount 节点${activeNodeTag != null ? " · 当前 $activeNodeTag" : ""}', '${isAuto ? "URLTest" : "Selector"} · $totalCount nodes${activeNodeTag != null ? " · $activeNodeTag" : ""}'),
+                            trArgs('{0} · {1} 节点{2}', '{3} · {1} nodes{4}', [groupKindZh, totalCount, activeNodeTag != null ? " · 当前 $activeNodeTag" : "", groupKindEn, activeNodeTag != null ? " · $activeNodeTag" : ""]),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 11.5, color: p.muted, fontFeatures: RoutaTheme.tabular),
@@ -953,7 +956,7 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                     if (updateFailed) ...[
                                       const SizedBox(width: 6),
                                       Tooltip(
-                                        message: tr('上次更新失败：$updateError', 'Last update failed: $updateError'),
+                                        message: trArgs('上次更新失败：{0}', 'Last update failed: {0}', [updateError]),
                                         child: Icon(Icons.error_outline_rounded, size: 15, color: p.danger),
                                       ),
                                     ],
@@ -962,8 +965,8 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                 const SizedBox(height: 2),
                                 Text(
                                   sub.enabled
-                                      ? (tr('${sub.nodes.length} 节点$quotaText · 更新 $stamp${updateFailed ? ' · 上次失败' : ''}', '${sub.nodes.length} nodes$quotaText · $stamp${updateFailed ? ' · last failed' : ''}'))
-                                      : (tr('已关闭 · ${sub.nodes.length} 节点', 'Disabled · ${sub.nodes.length} nodes')),
+                                      ? (trArgs('{0} 节点{1} · 更新 {2}{3}', '{0} nodes{1} · {2}{4}', [sub.nodes.length, quotaText, stamp, updateFailed ? ' · 上次失败' : '', updateFailed ? ' · last failed' : '']))
+                                      : (trArgs('已关闭 · {0} 节点', 'Disabled · {0} nodes', [sub.nodes.length])),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(fontSize: 11.5, color: p.muted, fontFeatures: RoutaTheme.tabular),
@@ -1077,7 +1080,7 @@ class _TrafficStrip extends StatelessWidget {
         ? (tr('长期有效', 'No expiry'))
         : traffic.expired
             ? (tr('已过期', 'Expired'))
-            : (tr('${expire.difference(DateTime.now()).inDays} 天后到期', '${expire.difference(DateTime.now()).inDays}d left'));
+            : (trArgs('{0} 天后到期', '{0}d left', [expire.difference(DateTime.now()).inDays]));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1177,7 +1180,7 @@ class _NodeListBodyState extends State<_NodeListBody> {
             child: TextButton(
               onPressed: () => setState(() => _limit += _pageSize),
               child: Text(
-                tr('显示更多（剩余 ${nodes.length - visibleCount} 个）', 'Show more (${nodes.length - visibleCount} left)'),
+                trArgs('显示更多（剩余 {0} 个）', 'Show more ({0} left)', [nodes.length - visibleCount]),
                 style: TextStyle(fontSize: 12, color: p.accent, fontWeight: FontWeight.w600),
               ),
             ),
@@ -1321,7 +1324,7 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
       final parsed = SubscriptionFetcher.parseHeaders(_headersCtrl.text);
       if (parsed.badLine != null) {
         setState(() {
-          _error = tr('请求头第 ${parsed.badLine} 行格式应为 Key: Value', 'Header line ${parsed.badLine} must be Key: Value');
+          _error = trArgs('请求头第 {0} 行格式应为 Key: Value', 'Header line {0} must be Key: Value', [parsed.badLine]);
         });
         return;
       }
@@ -1352,7 +1355,7 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
       720 => tr('每 12 小时', 'Every 12 h'),
       1440 => tr('每 24 小时', 'Every 24 h'),
       4320 => tr('每 3 天', 'Every 3 days'),
-      _ => tr('每 ${minutes ~/ 60} 小时', 'Every ${minutes ~/ 60} h'),
+      _ => trArgs('每 {0} 小时', 'Every {0} h', [minutes ~/ 60]),
     };
   }
 

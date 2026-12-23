@@ -56,3 +56,5 @@ void main() {
     });
   });
 }
+
+// Fallback group coverage lives in its own test to keep this file focused.

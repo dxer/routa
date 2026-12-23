@@ -57,12 +57,14 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   int _index = 0;
   StreamSubscription<String>? _deepLinkSub;
+  StreamSubscription<String>? _actionSub;
   Timer? _updateTimer;
 
   @override
   void initState() {
     super.initState();
     _deepLinkSub = AndroidVpnChannel.deepLinkEvents().listen(_onDeepLink);
+    _actionSub = AndroidVpnChannel.actionEvents().listen(_onAction);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(ref.read(updateControllerProvider.notifier).initialize());
@@ -78,7 +80,14 @@ class _AppShellState extends ConsumerState<AppShell> {
   void dispose() {
     _updateTimer?.cancel();
     _deepLinkSub?.cancel();
+    _actionSub?.cancel();
     super.dispose();
+  }
+
+  void _onAction(String action) {
+    if (action != 'cycleMode') return;
+    hapticSelect();
+    ref.read(appControllerProvider.notifier).cycleProxyMode();
   }
 
   void _onDeepLink(String raw) {

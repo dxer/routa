@@ -62,7 +62,7 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
       if (parsed.badLine != null) {
         setState(() {
           _busy = false;
-          _headersError = tr('请求头第 ${parsed.badLine} 行格式应为 Key: Value', 'Header line ${parsed.badLine} must be Key: Value');
+          _headersError = trArgs('请求头第 {0} 行格式应为 Key: Value', 'Header line {0} must be Key: Value', [parsed.badLine]);
         });
         return;
       }

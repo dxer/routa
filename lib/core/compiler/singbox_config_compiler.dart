@@ -117,6 +117,16 @@ class SingboxConfigCompiler {
           'idle_timeout': '30m',
         });
         groups.add(GroupInfo(tag: tag, kind: 'urltest', members: List.of(members)));
+      } else if (group.kind == NodeGroupKind.fallback) {
+        outbounds.add({
+          'type': 'fallback',
+          'tag': tag,
+          'outbounds': members,
+          'url': settings.delayTestUrl,
+          'interval': group.interval.isEmpty ? '30m' : group.interval,
+          'idle_timeout': '30m',
+        });
+        groups.add(GroupInfo(tag: tag, kind: 'fallback', members: List.of(members)));
       } else {
         outbounds.add({
           'type': 'selector',
@@ -320,6 +330,7 @@ class SingboxConfigCompiler {
       final suffixes = <String>[];
       final domains = <String>[];
       final keywords = <String>[];
+      final regexes = <String>[];
       final cidrs = <String>[];
       final ports = <int>[];
       final portRanges = <String>[];
@@ -335,6 +346,8 @@ class SingboxConfigCompiler {
             domains.add(v);
           case MatchKind.domainKeyword:
             keywords.add(v);
+          case MatchKind.domainRegex:
+            regexes.add(v);
           case MatchKind.ipCidr:
             cidrs.add(v);
           case MatchKind.port:
@@ -356,6 +369,7 @@ class SingboxConfigCompiler {
       if (suffixes.isNotEmpty) rule['domain_suffix'] = suffixes;
       if (domains.isNotEmpty) rule['domain'] = domains;
       if (keywords.isNotEmpty) rule['domain_keyword'] = keywords;
+      if (regexes.isNotEmpty) rule['domain_regex'] = regexes;
       if (cidrs.isNotEmpty) rule['ip_cidr'] = cidrs;
       if (ports.isNotEmpty) rule['port'] = ports;
       if (portRanges.isNotEmpty) rule['port_range'] = portRanges;

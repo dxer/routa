@@ -1,0 +1,78 @@
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:routa/app/state/app_controller.dart';
+import 'package:routa/core/engine/engine_service.dart';
+import 'package:routa/core/models/app_settings.dart';
+import 'package:routa/core/routing/rule_set_manager.dart';
+import 'package:routa/core/storage/app_repository.dart';
+import 'package:routa/core/utils/net_probe.dart';
+
+Future<({ProviderContainer container, AppController ctrl, EngineService engine, Directory dir})> _setup() async {
+  final dir = Directory.systemTemp.createTempSync('routa_misc_test_');
+  final repo = await AppRepository.load(overrideDataDir: dir.path);
+  final ruleSets = RuleSetManager(dir);
+  final engine = EngineService(repo: repo, ruleSets: ruleSets);
+  final container = ProviderContainer(
+    overrides: [
+      repositoryProvider.overrideWithValue(repo),
+      ruleSetManagerProvider.overrideWithValue(ruleSets),
+      engineProvider.overrideWithValue(engine),
+    ],
+  );
+  final ctrl = container.read(appControllerProvider.notifier);
+  return (container: container, ctrl: ctrl, engine: engine, dir: dir);
+}
+
+void main() {
+  group('Diagnostics and network probes', () {
+    test('diagnostics report includes status/logs and strips secrets', () async {
+      final ctx = await _setup();
+      addTearDown(() async {
+        ctx.container.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        try {
+          if (ctx.dir.existsSync()) ctx.dir.deleteSync(recursive: true);
+        } catch (_) {}
+      });
+      ctx.engine.appendLog('info', 'diagnostic-log-marker', 'app');
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      ctx.ctrl.updateSettings(const AppSettings(
+        tailscaleAuthKey: 'tskey-secret-xyz',
+        webDavPassword: 'dav-secret-xyz',
+      ));
+      final report = ctx.ctrl.buildDiagnosticsReport();
+      expect(report, contains('Routa diagnostics'));
+      expect(report, contains('diagnostic-log-marker'));
+      expect(report, isNot(contains('tskey-secret-xyz')));
+      expect(report, isNot(contains('dav-secret-xyz')));
+    });
+
+    test('tcpLatency succeeds on a listening socket', () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(server.close);
+      final latency = await NetProbe.tcpLatency('127.0.0.1', server.port, timeout: const Duration(seconds: 2));
+      expect(latency, isNotNull);
+      expect(latency!, greaterThanOrEqualTo(0));
+    });
+
+    test('cycleProxyMode rotates rule → global → direct → rule', () async {
+      final ctx = await _setup();
+      addTearDown(() async {
+        ctx.container.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        try {
+          if (ctx.dir.existsSync()) ctx.dir.deleteSync(recursive: true);
+        } catch (_) {}
+      });
+      expect(ctx.container.read(appControllerProvider).settings.proxyMode, ProxyMode.rule);
+      ctx.ctrl.cycleProxyMode();
+      expect(ctx.container.read(appControllerProvider).settings.proxyMode, ProxyMode.global);
+      ctx.ctrl.cycleProxyMode();
+      expect(ctx.container.read(appControllerProvider).settings.proxyMode, ProxyMode.direct);
+      ctx.ctrl.cycleProxyMode();
+      expect(ctx.container.read(appControllerProvider).settings.proxyMode, ProxyMode.rule);
+    });
+  });
+}

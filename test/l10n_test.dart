@@ -38,6 +38,15 @@ void main() {
       expect(trForBool(false, '中文', 'English'), 'English');
     });
 
+    test('trArgs substitutes placeholders after resolving language', () {
+      L10n.setLanguage(AppLanguage.zhHans);
+      expect(trArgs('已选 {0} 个，共 {1} 个', '{0} selected of {1}', [3, 9]), '已选 3 个，共 9 个');
+      L10n.setLanguage(AppLanguage.en);
+      expect(trArgs('已选 {0} 个，共 {1} 个', '{0} selected of {1}', [3, 9]), '3 selected of 9');
+      expect(const AppText(AppLanguage.en).trArgs('共 {0} 项', '{0} items', [2]), '2 items');
+      expect(AppText(AppLanguage.zhHans).trArgs('共 {0} 项', '{0} items', [2]), '共 2 项');
+    });
+
     test('language codes drive settings and pickers', () {
       expect(AppLanguage.values.map((l) => l.code).toList(), ['zh', 'en']);
       expect(AppLanguage.values.map((l) => l.nativeName).toList(), ['简体中文', 'English']);

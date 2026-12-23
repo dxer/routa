@@ -64,7 +64,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       _reloadSnapshots();
       _toast(tr('已创建本地快照', 'Local snapshot created'));
     } catch (e) {
-      _toast(tr('创建快照失败：$e', 'Snapshot failed: $e'));
+      _toast(trArgs('创建快照失败：{0}', 'Snapshot failed: {0}', [e]));
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -76,7 +76,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     final ok = await showConfirmDialog(
       context,
       title: tr('恢复此本地快照？', 'Restore this snapshot?'),
-      message: tr('${_fmtTime(snap.modifiedAt)} 的快照将覆盖当前配置（恢复前会再次保存当前状态）。', 'The snapshot from ${_fmtTime(snap.modifiedAt)} will replace the current configuration (current state is snapshotted first).'),
+      message: trArgs('{0} 的快照将覆盖当前配置（恢复前会再次保存当前状态）。', 'The snapshot from {0} will replace the current configuration (current state is snapshotted first).', [_fmtTime(snap.modifiedAt)]),
       confirmLabel: tr('恢复', 'Restore'),
       danger: true,
     );
@@ -237,7 +237,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     return showConfirmDialog(
       context,
       title: tr('从 WebDAV 恢复备份？', 'Restore backup from WebDAV?'),
-      message: tr('${_summaryLabel(summary, true)}\n将覆盖当前配置（恢复前会自动创建本地快照，且不含敏感凭据）。', '${_summaryLabel(summary, false)}\nCurrent configuration will be replaced (a local snapshot is created first; secrets are excluded).'),
+      message: trArgs('{0}\n将覆盖当前配置（恢复前会自动创建本地快照，且不含敏感凭据）。', '{1}\nCurrent configuration will be replaced (a local snapshot is created first; secrets are excluded).', [_summaryLabel(summary, true), _summaryLabel(summary, false)]),
       confirmLabel: tr('恢复', 'Restore'),
       danger: true,
     );
@@ -379,9 +379,9 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 _CompareCard(
                   title: tr('本地当前配置', 'This device'),
                   lines: [
-                    tr('修改时间：${_fmtTime(localTime)}', 'Modified: ${_fmtTime(localTime)}'),
-                    tr('${state.subscriptions.length} 个订阅 · ${state.subscriptions.fold<int>(0, (a, s) => a + s.nodes.length)} 个节点', '${state.subscriptions.length} subscriptions · ${state.subscriptions.fold<int>(0, (a, s) => a + s.nodes.length)} nodes'),
-                    tr('${state.customRules.length} 条自定义规则', '${state.customRules.length} custom rules'),
+                    trArgs('修改时间：{0}', 'Modified: {0}', [_fmtTime(localTime)]),
+                    trArgs('{0} 个订阅 · {1} 个节点', '{0} subscriptions · {1} nodes', [state.subscriptions.length, state.subscriptions.fold<int>(0, (a, s) => a + s.nodes.length)]),
+                    trArgs('{0} 条自定义规则', '{0} custom rules', [state.customRules.length]),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -389,9 +389,9 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                   title: tr('云端备份', 'Remote backup'),
                   lines: [
                     if (remote.exportedAt != null)
-                      tr('导出时间：${_fmtTime(remote.exportedAt!)}', 'Exported: ${_fmtTime(remote.exportedAt!)}'),
-                    tr('${remote.subscriptionCount} 个订阅 · ${remote.nodeCount} 个节点', '${remote.subscriptionCount} subscriptions · ${remote.nodeCount} nodes'),
-                    tr('${remote.ruleCount} 条自定义规则', '${remote.ruleCount} custom rules'),
+                      trArgs('导出时间：{0}', 'Exported: {0}', [_fmtTime(remote.exportedAt!)]),
+                    trArgs('{0} 个订阅 · {1} 个节点', '{0} subscriptions · {1} nodes', [remote.subscriptionCount, remote.nodeCount]),
+                    trArgs('{0} 条自定义规则', '{0} custom rules', [remote.ruleCount]),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -472,7 +472,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       final ok = await showConfirmDialog(
         context,
         title: tr('恢复局域网的备份？', 'Restore LAN backup?'),
-        message: tr('${_summaryLabel(summary, true)}\n将覆盖当前配置（恢复前会自动创建本地快照）。', '${_summaryLabel(summary, false)}\nCurrent configuration will be replaced (a local snapshot is created first).'),
+        message: trArgs('{0}\n将覆盖当前配置（恢复前会自动创建本地快照）。', '{1}\nCurrent configuration will be replaced (a local snapshot is created first).', [_summaryLabel(summary, true), _summaryLabel(summary, false)]),
         confirmLabel: tr('恢复', 'Restore'),
         danger: true,
       );
@@ -629,7 +629,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
               if (lastSync != null) ...[
                 const SizedBox(height: 8),
                 Text(
-                  tr('上次同步：${_fmtTime(lastSync)}', 'Last synced: ${_fmtTime(lastSync)}'),
+                  trArgs('上次同步：{0}', 'Last synced: {0}', [_fmtTime(lastSync)]),
                   style: TextStyle(fontSize: 11.5, color: p.muted),
                 ),
               ],

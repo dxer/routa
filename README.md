@@ -10,11 +10,11 @@ Routa（*Route + Aura*）把“线路管理”和“分流策略”彻底拆开�
 
 ## 功能特性
 
-- **全协议订阅解析**：订阅 URL / 剪贴板 / 扫码 / `routa://`、`clash://` 深链导入；解析 Clash YAML、Base64 分享链接列表、原生 `sing-box` JSON、Clash Provider，覆盖 VLESS、VMess、Trojan、Shadowsocks、Hysteria2、TUIC、WireGuard、AnyTLS、SOCKS/HTTP 及 XHTTP/REALITY/Encryption 等扩展参数；支持每订阅自定义 User-Agent、请求头与自动更新间隔，更新失败保留旧节点并标记
+- **全协议订阅解析**：订阅 URL / 剪贴板 / 扫码 / `routa://`、`clash://` 深链导入；解析 Clash YAML、Base64 分享链接列表、原生 `sing-box` JSON、Clash Provider，覆盖 VLESS、VMess、Trojan、Shadowsocks、Hysteria2、TUIC、WireGuard、AnyTLS、SOCKS/HTTP 及 XHTTP/REALITY/Encryption 等扩展参数；支持每订阅自定义 User-Agent、请求头与自动更新间隔，更新失败保留旧节点并标记；完整 Clash 配置导入可映射 `proxy-groups` 与常见规则（不支持的规则会跳过并计数）
 - **统一配置编译器**：把节点池、场景分流、自定义规则、DNS 与 Tailscale 输出为标准 `sing-box` JSON，并在运行时热重载
 - **场景化分流**：按「自定义规则 > 场景规则集 > 兜底策略」三层匹配；内置 AI / 开发 / 流媒体 / 国内直连 / 广告拦截等场景卡片，支持二进制 `.srs` 规则集与自定义远程规则集
-- **分流透视与实时监控**：输入域名或 IP 查询命中的规则、场景与出口；监控页提供活跃连接、最近连接历史、一键分流和环形日志缓冲
-- **节点与策略组**：Selector / URLTest / Fallback 策略组、自定义节点组、并发延迟测速、一键换更稳线路
+- **分流透视与实时监控**：输入域名或 IP 查询命中的规则、场景与出口；监控页提供活跃连接、最近连接历史、一键分流和环形日志缓冲；支持域名正则匹配与端口范围，提供轻量网络自检、DNS 预设测速自动选择与脱敏诊断日志导出
+- **节点与策略组**：Selector / URLTest / Fallback 策略组（URLTest 自动优选、Fallback 自动故障转移）、自定义节点组、并发延迟测速、一键换更稳线路；通知栏可一键循环切换规则 / 全局 / 直连模式
 - **系统集成**：Android 端支持原生 `VpnService`（独立 `:vpn` 进程）、分应用代理、TUN 高级设置（MTU / strict_route）、快捷设置磁贴、中英双语前台通知（节点 / 模式 / 实时速率，亮屏 2s 刷新、息屏自动停刷）；Windows 端支持系统代理（带崩溃恢复）、系统托盘和开机自启
 - **体验细节**：简体中文 / English、深浅主题与多强调色（默认曜石单色）；配置备份与恢复、本地自动快照（保留 N 份）、WebDAV 同步（时间戳/手动冲突策略）与局域网二维码互传（备份自动剔除 Tailscale Auth Key 与 WebDAV 密码）
 
@@ -143,10 +143,9 @@ test/                     # 单元与 Widget 测试（解析器、编译器、�
 本地化抽象位于 `lib/core/l10n.dart`（`lib/app/l10n.dart` 保留兼容导出）：
 
 - `AppLanguage` 枚举维护支持的语言（当前 `zh` / `en`）；设置页语言选项由枚举自动生成。
-- 文案统一通过 `tr(zh, en)`（或 Widget 内的 `context.tr(zh, en)`）解析，不再在调用点写 `isZh ? ... : ...` 分支。
-- 新增语言：在 `AppLanguage` 添加枚举值，并通过 `L10n.registerCatalog(language, {...})` 注册以中文源串（或英文源串）为 key 的翻译表即可；纯函数里历史遗留的 `bool isZh` 参数由 `trForBool` 兼容（扩展语言激活时优先走 catalog）。
+- 文案统一通过 `tr(zh, en)`（或 Widget 内的 `context.tr(zh, en)`）解析，不再在调用点写 `isZh ? ... : ...` 分支；带运行时插值的文案统一使用 `trArgs(zhTemplate, enTemplate, [args])`，占位符为 `{0}`、`{1}`。
+- 新增语言：在 `AppLanguage` 添加枚举值，并通过 `L10n.registerCatalog(language, {...})` 注册以中文模板（或英文模板）为 key 的翻译表即可；`trArgs` 会在翻译后替换占位符。纯函数里遗留的 `bool isZh` 参数由 `trForBool` / `trForBoolArgs` 兼容（扩展语言激活时优先走 catalog）。
 - 原生 Android 层通过 `RoutaStrings.kt` 做同样的「中文源串 / English」解析，通知、磁贴与校验错误均已接入。
-- 含运行时插值的动态文案目前仍保留中英双源字符串；若新增语言需要覆盖动态文案，可逐步迁移为带占位符的 key。
 
 ## 本地数据位置
 

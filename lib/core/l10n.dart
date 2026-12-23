@@ -66,10 +66,26 @@ class L10n {
   }
 
   static String tr(String zh, String en) => trIn(_current, zh, en);
+
+  /// Like [trIn], but substitutes `{0}`, `{1}`, … placeholders with [args]
+  /// after resolving the template. Catalog entries should keep the same
+  /// placeholders so translated templates work for any language.
+  static String trArgsIn(AppLanguage language, String zh, String en, List<Object?> args) {
+    var out = trIn(language, zh, en);
+    for (var i = 0; i < args.length; i++) {
+      out = out.replaceAll('{$i}', '${args[i] ?? ''}');
+    }
+    return out;
+  }
+
+  static String trArgs(String zh, String en, List<Object?> args) => trArgsIn(_current, zh, en, args);
 }
 
 /// Global shorthand: resolves against the active UI language.
 String tr(String zh, String en) => L10n.tr(zh, en);
+
+/// Parameterized variant: templates use `{0}`, `{1}`, … placeholders.
+String trArgs(String zh, String en, List<Object?> args) => L10n.trArgs(zh, en, args);
 
 /// Compatibility helper for pure functions that still take `bool isZh`.
 /// For zh/en it honours the explicit flag (keeps those helpers unit-testable
@@ -83,6 +99,15 @@ String trForBool(bool isZh, String zh, String en) {
   return isZh ? zh : en;
 }
 
+/// Parameterized variant of [trForBool] using `{0}`, `{1}`, … placeholders.
+String trForBoolArgs(bool isZh, String zh, String en, List<Object?> args) {
+  var out = trForBool(isZh, zh, en);
+  for (var i = 0; i < args.length; i++) {
+    out = out.replaceAll('{$i}', '${args[i] ?? ''}');
+  }
+  return out;
+}
+
 class AppText {
   const AppText(this.language);
 
@@ -91,6 +116,8 @@ class AppText {
   bool get isZh => language == AppLanguage.zhHans;
 
   String tr(String zh, String en) => L10n.trIn(language, zh, en);
+
+  String trArgs(String zh, String en, List<Object?> args) => L10n.trArgsIn(language, zh, en, args);
 
   /// Legacy alias kept for existing call sites.
   String t(String zh, String en) => tr(zh, en);
@@ -117,4 +144,5 @@ extension L10nContext on BuildContext {
   bool get isZh => L10nScope.of(this).language == AppLanguage.zhHans;
   AppLanguage get language => L10nScope.of(this).language;
   String tr(String zh, String en) => L10nScope.of(this).tr(zh, en);
+  String trArgs(String zh, String en, List<Object?> args) => L10nScope.of(this).trArgs(zh, en, args);
 }

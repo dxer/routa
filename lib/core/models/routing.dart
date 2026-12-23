@@ -43,7 +43,7 @@ class RouteTarget {
   int get hashCode => Object.hash(kind, value);
 }
 
-enum MatchKind { domainSuffix, domain, domainKeyword, ipCidr, port, processName, packageName }
+enum MatchKind { domainSuffix, domain, domainKeyword, domainRegex, ipCidr, port, processName, packageName }
 
 class RuleMatcher {
   const RuleMatcher(this.kind, this.value);
@@ -228,7 +228,7 @@ class CustomRuleSet {
       );
 }
 
-enum NodeGroupKind { selector, urltest }
+enum NodeGroupKind { selector, urltest, fallback }
 
 /// A user-defined proxy group (manual selector or automatic URLTest) whose
 /// members can be picked explicitly and/or matched dynamically by region/keyword.

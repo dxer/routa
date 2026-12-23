@@ -86,6 +86,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         const val ACTION_RELOAD = "app.routa.routa.ACTION_RELOAD"
         const val ACTION_UPDATE_NODE = "app.routa.routa.ACTION_UPDATE_NODE"
         const val ACTION_UPDATE_DISPLAY = "app.routa.routa.ACTION_UPDATE_DISPLAY"
+        const val ACTION_CYCLE_MODE = "app.routa.routa.ACTION_CYCLE_MODE"
         const val ACTION_CHECK_CONFIG = "app.routa.routa.ACTION_CHECK_CONFIG"
         const val ACTION_CHECK_RESULT = "app.routa.routa.ACTION_CHECK_RESULT"
         const val EXTRA_CONFIG_PATH = "config_path"
@@ -948,6 +949,16 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val cycleIntent = Intent(this, MainActivity::class.java).apply {
+            action = ACTION_CYCLE_MODE
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val cyclePending = PendingIntent.getActivity(
+            this,
+            2,
+            cycleIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_routa)
@@ -959,6 +970,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openPending)
+            .addAction(0, RoutaStrings.actionCycleMode(language), cyclePending)
             .addAction(0, RoutaStrings.actionDisconnect(language), stopPending)
         if (connected) {
             if (content != modeLabel) builder.setSubText(modeLabel)

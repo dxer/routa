@@ -436,7 +436,7 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
         final name = _nameCtrl.text.trim();
         if (name.isNotEmpty) outbound['tag'] = name;
       } catch (e) {
-        setState(() => _error = tr('JSON 无效：$e', 'Invalid JSON: $e'));
+        setState(() => _error = trArgs('JSON 无效：{0}', 'Invalid JSON: {0}', [e]));
         return;
       }
     } else {
