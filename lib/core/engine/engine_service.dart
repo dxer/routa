@@ -10,6 +10,7 @@ import '../utils/proxy_http.dart';
 import 'android_vpn_channel.dart';
 import 'clash_api.dart';
 import 'system_proxy.dart';
+import 'windows_native.dart';
 
 import '../l10n.dart';
 
@@ -459,6 +460,13 @@ class EngineService {
           'Core binary not found. Place routa-core.exe next to the app or set ROUTA_CORE_PATH.',
         );
       }
+      if (Platform.isWindows &&
+          settings.tunEnabled &&
+          !WindowsNative.isElevated()) {
+        throw _EngineFailure(
+          'TUN mode on Windows requires administrator privileges.',
+        );
+      }
       _corePath = core;
       _tail.clear();
       final configFile = File(repo.runtimeConfigPath);
@@ -837,6 +845,23 @@ class EngineService {
     }
   }
 
+  /// Toggles the Windows system proxy without restarting the running core.
+  Future<bool> setSystemProxyEnabled(bool enabled) async {
+    if (!Platform.isWindows) return false;
+    if (enabled) {
+      final ok = await systemProxy.apply(port: _mixedPort);
+      if (ok) {
+        appendLog('info', 'System proxy set to 127.0.0.1:$_mixedPort', 'app');
+      } else {
+        appendLog('warning', 'System proxy could not be applied.', 'app');
+      }
+      return ok;
+    }
+    await systemProxy.restore();
+    appendLog('info', 'System proxy disabled', 'app');
+    return true;
+  }
+
   /// Returns the Go core's own runtime memory usage (`inuse` bytes) via Clash API.
   Future<int?> coreMemoryBytes() async {
     if (_info.status == EngineStatus.connected) {
@@ -848,13 +873,7 @@ class EngineService {
     if (pid == null) return null;
     try {
       if (Platform.isWindows) {
-        final res = await Process.run('powershell', [
-          '-NoProfile',
-          '-NonInteractive',
-          '-Command',
-          '(Get-Process -Id $pid -ErrorAction SilentlyContinue).WorkingSet64',
-        ]).timeout(const Duration(seconds: 5));
-        return int.tryParse(res.stdout.toString().trim());
+        return WindowsNative.processWorkingSetBytes(pid);
       }
       final status = File('/proc/$pid/status');
       if (status.existsSync()) {
@@ -866,7 +885,7 @@ class EngineService {
     return null;
   }
 
-  /// Returns total, UI and :vpn PSS bytes on Android.
+  /// Returns total, UI and :vpn/core process memory bytes.
   Future<({int? total, int? ui, int? vpn})> processMemoryBreakdown() async {
     if (Platform.isAndroid) {
       final info = await AndroidVpnChannel.getMemoryBreakdown();
@@ -874,14 +893,31 @@ class EngineService {
         return (total: info.total, ui: info.ui, vpn: info.vpn);
       }
     }
+    if (Platform.isWindows) {
+      final ui = WindowsNative.currentProcessWorkingSetBytes();
+      final corePid = _process?.pid;
+      final core = corePid == null
+          ? null
+          : WindowsNative.processWorkingSetBytes(corePid);
+      final total = (ui == null && core == null) ? null : (ui ?? 0) + (core ?? 0);
+      return (total: total, ui: ui, vpn: core);
+    }
     final total = await processRssBytes();
     return (total: total, ui: null, vpn: null);
   }
 
-  /// Returns total memory (PSS) across this app's own processes — UI
-  /// process plus the separate `:vpn` process — on Android. Falls back to this
-  /// process's RSS if the native bridge is unavailable.
+  /// Returns total memory across this app's own processes (UI + `:vpn` PSS on
+  /// Android, UI + `routa-core.exe` working set on Windows).
   Future<int?> processRssBytes() async {
+    if (Platform.isWindows) {
+      final ui = WindowsNative.currentProcessWorkingSetBytes();
+      final corePid = _process?.pid;
+      final core = corePid == null
+          ? null
+          : WindowsNative.processWorkingSetBytes(corePid);
+      if (ui == null && core == null) return null;
+      return (ui ?? 0) + (core ?? 0);
+    }
     if (!Platform.isAndroid) return null;
     final total = await AndroidVpnChannel.getTotalAppMemoryBytes();
     if (total != null && total > 0) return total;
@@ -941,6 +977,11 @@ class EngineService {
     }
     if (lower.contains('allow-list mode has no selected applications')) {
       return trForBool(isZh, '分应用代理处于白名单模式但未选择任何应用，请先选择应用。', 'Per-app allow-list mode has no apps selected. Pick at least one app first.');
+    }
+    if (lower.contains('requires administrator privileges') ||
+        (lower.contains('wintun') && lower.contains('access is denied')) ||
+        (lower.contains('tun') && lower.contains('access is denied'))) {
+      return trForBool(isZh, 'Windows TUN 模式需要管理员权限，请在「设置 → 高级连接」中以管理员身份重启。', 'TUN mode on Windows requires administrator privileges. Restart as administrator from Settings → Advanced connection.');
     }
     return raw;
   }

@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/l10n.dart';
 import '../../../app/state/app_controller.dart';
 import '../../../app/theme/routa_theme.dart';
+import '../../../app/widgets/dialogs.dart';
 import '../../../app/widgets/routa_widgets.dart';
+import '../../../core/engine/windows_native.dart';
 import '../../../core/engine/windows_startup.dart';
 import '../../../core/models/app_settings.dart';
 import 'settings_common.dart';
@@ -76,6 +78,38 @@ class AdvancedConnectionPage extends ConsumerWidget {
         ),
       ]);
     } else {
+      final elevated = Platform.isWindows && WindowsNative.isElevated();
+      Future<void> toggleWindowsTun(bool v) async {
+        if (!Platform.isWindows || !v || elevated) {
+          update(settings.copyWith(tunEnabled: v));
+          return;
+        }
+        final confirm = await showConfirmDialog(
+          context,
+          title: tr('需要管理员权限', 'Administrator required'),
+          message: tr(
+            'Windows TUN 模式会创建虚拟网卡，需要以管理员身份重启 Routa。是否立即重启？',
+            'TUN mode on Windows creates a virtual adapter and requires restarting Routa as administrator. Restart now?',
+          ),
+          confirmLabel: tr('以管理员重启', 'Restart as admin'),
+        );
+        if (!confirm || !context.mounted) return;
+        update(settings.copyWith(tunEnabled: true));
+        await ref.read(engineProvider).stop();
+        // Ensure store.json finishes writing before spawning the elevated copy.
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        final ok = WindowsNative.relaunchElevated(arguments: '--relaunch');
+        if (ok) {
+          exit(0);
+        } else if (context.mounted) {
+          update(settings.copyWith(tunEnabled: false));
+          showSettingsSnack(
+            context,
+            tr('未授予管理员权限，已保持关闭', 'Elevation cancelled; TUN stays off'),
+          );
+        }
+      }
+
       rows.addAll([
         SettingRow(
           icon: Icons.settings_ethernet_rounded,
@@ -88,9 +122,14 @@ class AdvancedConnectionPage extends ConsumerWidget {
         SettingRow(
           icon: Icons.lan_outlined,
           title: tr('TUN 模式', 'TUN mode'),
+          subtitle: Platform.isWindows
+              ? (elevated
+                    ? tr('已以管理员运行（内置 Wintun）', 'Running elevated (bundled Wintun)')
+                    : tr('需要管理员权限，开启后将提示重启', 'Requires admin; prompts to restart'))
+              : null,
           trailing: Switch(
             value: settings.tunEnabled,
-            onChanged: (v) => update(settings.copyWith(tunEnabled: v)),
+            onChanged: toggleWindowsTun,
           ),
         ),
       ]);
@@ -107,6 +146,7 @@ class AdvancedConnectionPage extends ConsumerWidget {
           SettingRow(
             icon: Icons.rocket_launch_outlined,
             title: tr('开机自启', 'Launch at startup'),
+            subtitle: tr('登录 Windows 后静默驻留托盘', 'Start minimized in tray on login'),
             trailing: Switch(
               value: settings.launchAtStartup,
               onChanged: (v) {

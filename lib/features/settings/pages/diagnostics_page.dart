@@ -140,11 +140,18 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                 trailing: _MemoryValue(bytes: telemetry.coreMemoryBytes),
               ),
               SettingRow(
-                icon: Icons.phone_android_rounded,
+                icon: Platform.isAndroid
+                    ? Icons.phone_android_rounded
+                    : Icons.desktop_windows_rounded,
                 title: tr('应用总内存', 'App total'),
                 subtitle: Platform.isAndroid
                     ? tr('UI 进程 + :vpn 进程 PSS', 'UI process + :vpn process PSS')
-                    : tr('应用进程内存', 'App process memory'),
+                    : (Platform.isWindows
+                          ? tr(
+                              'UI 进程 + routa-core.exe 工作集',
+                              'UI process + routa-core.exe working set',
+                            )
+                          : tr('应用进程内存', 'App process memory')),
                 trailing: _MemoryValue(bytes: telemetry.processRssBytes),
               ),
             ],

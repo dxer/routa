@@ -11,8 +11,28 @@ class SystemProxy {
   final File _backupFile;
 
   static const _regPath = r'HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings';
-  static const _bypass =
-      'localhost;127.*;10.*;172.16.*;172.17.*;172.18.*;172.19.*;192.168.*;<local>';
+  static const defaultBypass =
+      'localhost;127.*;10.*;'
+      '172.16.*;172.17.*;172.18.*;172.19.*;172.20.*;172.21.*;'
+      '172.22.*;172.23.*;172.24.*;172.25.*;172.26.*;172.27.*;'
+      '172.28.*;172.29.*;172.30.*;172.31.*;'
+      '169.254.*;192.168.*;*.local;<local>';
+
+  /// Plain key=value backup consumed synchronously by the Windows runner's
+  /// `WM_ENDSESSION` handler on shutdown/logoff without needing a JSON parser.
+  File get _plainBackupFile => File(
+        '${_backupFile.parent.path}${Platform.pathSeparator}system_proxy_restore.txt',
+      );
+
+  /// Formats backup values for the companion plain-text shutdown restore file.
+  static String encodePlainBackup(Map<String, String?> backup) {
+    String clean(String? v) => (v ?? '').replaceAll(RegExp(r'[\r\n]'), '');
+    return [
+      'ProxyEnable=${clean(backup['ProxyEnable'])}',
+      'ProxyServer=${clean(backup['ProxyServer'])}',
+      'ProxyOverride=${clean(backup['ProxyOverride'])}',
+    ].join('\n');
+  }
 
   bool get supported => Platform.isWindows;
 
@@ -21,16 +41,17 @@ class SystemProxy {
     if (!supported) return false;
     try {
       if (!_backupFile.existsSync()) {
-        final backup = {
+        final backup = <String, String?>{
           'ProxyEnable': await _queryValue('ProxyEnable'),
           'ProxyServer': await _queryValue('ProxyServer'),
           'ProxyOverride': await _queryValue('ProxyOverride'),
         };
-        await _backupFile.writeAsString(jsonEncode(backup));
+        await _backupFile.writeAsString(jsonEncode(backup), flush: true);
+        await _plainBackupFile.writeAsString(encodePlainBackup(backup), flush: true);
       }
       await _regAdd('ProxyEnable', 'REG_DWORD', '1');
       await _regAdd('ProxyServer', 'REG_SZ', '$host:$port');
-      await _regAdd('ProxyOverride', 'REG_SZ', _bypass);
+      await _regAdd('ProxyOverride', 'REG_SZ', defaultBypass);
       _notifyWinInet();
       return true;
     } catch (_) {
@@ -42,7 +63,10 @@ class SystemProxy {
   Future<void> restore() async {
     if (!supported) return;
     try {
-      if (!_backupFile.existsSync()) return;
+      if (!_backupFile.existsSync()) {
+        await _deleteIfExists(_plainBackupFile);
+        return;
+      }
       final raw = jsonDecode(await _backupFile.readAsString());
       if (raw is Map) {
         await _restoreValue('ProxyEnable', 'REG_DWORD', raw['ProxyEnable']?.toString());
@@ -50,10 +74,17 @@ class SystemProxy {
         await _restoreValue('ProxyOverride', 'REG_SZ', raw['ProxyOverride']?.toString());
         _notifyWinInet();
       }
-      await _backupFile.delete();
+      await _deleteIfExists(_backupFile);
+      await _deleteIfExists(_plainBackupFile);
     } catch (_) {
       // Never throw during teardown paths.
     }
+  }
+
+  Future<void> _deleteIfExists(File file) async {
+    try {
+      if (file.existsSync()) await file.delete();
+    } catch (_) {}
   }
 
   /// Called on startup: if a backup exists from a previous crashed session,

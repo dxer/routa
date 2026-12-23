@@ -1373,6 +1373,17 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     }
     if (_runtimeAffecting(prev, next) &&
         state.engineStatus == EngineStatus.connected) {
+      final onlySystemProxyChanged =
+          Platform.isWindows &&
+          prev.systemProxy != next.systemProxy &&
+          !_runtimeAffecting(
+            prev.copyWith(systemProxy: next.systemProxy),
+            next,
+          );
+      if (onlySystemProxyChanged) {
+        unawaited(_engine.setSystemProxyEnabled(next.systemProxy));
+        return;
+      }
       final forceRestart =
           prev.mixedPort != next.mixedPort ||
           prev.allowLan != next.allowLan ||

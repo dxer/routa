@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../engine/android_vpn_channel.dart';
+import '../engine/windows_native.dart';
 import '../utils/proxy_http.dart';
 
 class AppVersion {
@@ -64,6 +65,12 @@ class UpdateService {
       final v = await AndroidVpnChannel.getAppVersion();
       if (v != null) {
         return AppVersion(name: v.versionName, code: v.versionCode);
+      }
+    }
+    if (Platform.isWindows) {
+      final v = WindowsNative.readExeVersion();
+      if (v != null) {
+        return AppVersion(name: v.name, code: v.code);
       }
     }
     return fallbackVersion;
@@ -359,17 +366,7 @@ class UpdateService {
       return AndroidVpnChannel.openExternalUrl(uri.toString());
     }
     if (Platform.isWindows) {
-      try {
-        await Process.start('cmd', [
-          '/c',
-          'start',
-          '',
-          uri.toString(),
-        ], mode: ProcessStartMode.detached);
-        return true;
-      } catch (_) {
-        return false;
-      }
+      return WindowsNative.openUrl(uri.toString());
     }
     return false;
   }

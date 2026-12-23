@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import '../engine/android_vpn_channel.dart';
@@ -5,9 +6,21 @@ import '../engine/android_vpn_channel.dart';
 /// Native file dialogs via Windows PowerShell/WinForms and Android SAF so the
 /// app stays free of extra third-party file picker plugins.
 class LocalDialog {
+  static String windowsSaveFilter(String suggestedName) {
+    final lower = suggestedName.trim().toLowerCase();
+    if (lower.endsWith('.txt') || lower.endsWith('.log')) {
+      return 'Text files (*.txt;*.log)|*.txt;*.log|All files (*.*)|*.*';
+    }
+    if (lower.endsWith('.yaml') || lower.endsWith('.yml')) {
+      return 'YAML files (*.yaml;*.yml)|*.yaml;*.yml|All files (*.*)|*.*';
+    }
+    return 'JSON files (*.json)|*.json|All files (*.*)|*.*';
+  }
+
   static Future<String?> pickTextFile({String title = 'Select a file'}) async {
     if (!Platform.isWindows) return null;
     final script = r'''
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Windows.Forms
 $d = New-Object System.Windows.Forms.OpenFileDialog
 $d.Title = '__TITLE__'
@@ -15,7 +28,11 @@ $d.Filter = 'Config files (*.json;*.yaml;*.yml;*.txt;*.conf)|*.json;*.yaml;*.yml
 if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.FileName) }
 '''.replaceAll('__TITLE__', title.replaceAll("'", "''"));
     try {
-      final res = await Process.run('powershell', ['-NoProfile', '-STA', '-Command', script]).timeout(const Duration(minutes: 5));
+      final res = await Process.run(
+        'powershell',
+        ['-NoProfile', '-STA', '-Command', script],
+        stdoutEncoding: utf8,
+      ).timeout(const Duration(minutes: 5));
       final path = res.stdout.toString().trim();
       if (path.isEmpty) return null;
       return path;
@@ -46,20 +63,30 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Ou
     await tempFile.writeAsString(content, flush: true);
     final safeTitle = title.replaceAll("'", "''");
     final safeName = suggestedName.replaceAll("'", "''");
+    final safeFilter = windowsSaveFilter(suggestedName).replaceAll("'", "''");
     final tempPath = tempFile.path.replaceAll("'", "''");
     final script = r'''
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Windows.Forms
 $d = New-Object System.Windows.Forms.SaveFileDialog
 $d.Title = '__TITLE__'
 $d.FileName = '__NAME__'
-$d.Filter = 'JSON files (*.json)|*.json|All files (*.*)|*.*'
+$d.Filter = '__FILTER__'
 if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   Copy-Item -LiteralPath '__TEMP__' -Destination $d.FileName -Force
   [Console]::Out.Write($d.FileName)
 }
-'''.replaceAll('__TITLE__', safeTitle).replaceAll('__NAME__', safeName).replaceAll('__TEMP__', tempPath);
+'''
+        .replaceAll('__TITLE__', safeTitle)
+        .replaceAll('__NAME__', safeName)
+        .replaceAll('__FILTER__', safeFilter)
+        .replaceAll('__TEMP__', tempPath);
     try {
-      final res = await Process.run('powershell', ['-NoProfile', '-STA', '-Command', script]).timeout(const Duration(minutes: 5));
+      final res = await Process.run(
+        'powershell',
+        ['-NoProfile', '-STA', '-Command', script],
+        stdoutEncoding: utf8,
+      ).timeout(const Duration(minutes: 5));
       final path = res.stdout.toString().trim();
       return path.isEmpty ? null : path;
     } catch (_) {

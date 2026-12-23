@@ -10,8 +10,9 @@ import 'core/engine/engine_service.dart';
 import 'core/routing/rule_set_manager.dart';
 import 'core/storage/app_repository.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  final startMinimized = Platform.isWindows && args.contains('--minimized');
   // Keep decoded image memory bounded; app icons can otherwise fill the
   // default 100MB/1000-image cache on devices with many installed apps.
   final imageCache = PaintingBinding.instance.imageCache;
@@ -40,6 +41,7 @@ Future<void> main() async {
         ruleSetManagerProvider.overrideWithValue(ruleSets),
         engineProvider.overrideWithValue(engine),
         systemAccentProvider.overrideWithValue(systemAccent),
+        startMinimizedProvider.overrideWithValue(startMinimized),
       ],
       child: const RoutaApp(),
     ),

@@ -227,6 +227,9 @@ class _AppShellState extends ConsumerState<AppShell> {
       systemNavigationBarContrastEnforced: false,
     );
 
+    final appVersion = ref.watch(
+      updateControllerProvider.select((s) => s.currentVersion?.name),
+    );
     final wide = MediaQuery.sizeOf(context).width >= 960;
     final content = SafeArea(
       top: true,
@@ -260,6 +263,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     onSelect: _goTo,
                     status: engineStatus,
                     foreground: foreground,
+                    version: appVersion,
                   ),
                   Expanded(child: content),
                 ],
@@ -279,11 +283,13 @@ class _SideRail extends StatelessWidget {
     required this.onSelect,
     required this.status,
     required this.foreground,
+    this.version,
   });
   final int index;
   final ValueChanged<int> onSelect;
   final EngineStatus status;
   final bool foreground;
+  final String? version;
 
   @override
   Widget build(BuildContext context) {
@@ -310,7 +316,11 @@ class _SideRail extends StatelessWidget {
                 ),
               ),
             const Spacer(),
-            _RailStatus(status: status, foreground: foreground),
+            _RailStatus(
+              status: status,
+              foreground: foreground,
+              version: version,
+            ),
             const SizedBox(height: 14),
           ],
         ),
@@ -383,9 +393,14 @@ class _RailItem extends StatelessWidget {
 }
 
 class _RailStatus extends StatelessWidget {
-  const _RailStatus({required this.status, required this.foreground});
+  const _RailStatus({
+    required this.status,
+    required this.foreground,
+    this.version,
+  });
   final EngineStatus status;
   final bool foreground;
+  final String? version;
 
   @override
   Widget build(BuildContext context) {
@@ -419,7 +434,7 @@ class _RailStatus extends StatelessWidget {
         ),
         const SizedBox(height: 5),
         Text(
-          '1.0',
+          version ?? '1.0.0',
           style: TextStyle(
             fontSize: 10,
             color: p.muted,

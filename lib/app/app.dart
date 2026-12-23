@@ -10,6 +10,7 @@ import 'package:tray_manager/legacy.dart';
 import 'package:window_manager/legacy.dart';
 
 import '../core/engine/engine_service.dart';
+import '../core/engine/windows_startup.dart';
 import '../core/models/app_settings.dart';
 import 'l10n.dart';
 import 'shell/app_shell.dart';
@@ -19,6 +20,9 @@ import 'theme/routa_theme.dart';
 /// Android 12+ system accent color, resolved once at startup and overridden in
 /// main() when available. Falls back to the brand accent when null.
 final systemAccentProvider = Provider<Color?>((ref) => null);
+
+/// True when launched with `--minimized` (e.g. from Windows startup Run key).
+final startMinimizedProvider = Provider<bool>((ref) => false);
 
 class RoutaApp extends ConsumerStatefulWidget {
   const RoutaApp({super.key});
@@ -40,24 +44,28 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(appControllerProvider.notifier).setForeground(true);
-      if (Platform.isWindows) unawaited(_initWindowsDesktop());
+      final startMinimized =
+          Platform.isWindows && ref.read(startMinimizedProvider);
+      ref.read(appControllerProvider.notifier).setForeground(!startMinimized);
+      if (Platform.isWindows) unawaited(_initWindowsDesktop(startMinimized));
     });
   }
 
-  Future<void> _initWindowsDesktop() async {
+  Future<void> _initWindowsDesktop(bool startMinimized) async {
     if (!Platform.isWindows) return;
     try {
       await windowManager.ensureInitialized();
       const options = WindowOptions(
-        size: Size(1120, 800),
-        minimumSize: Size(880, 620),
+        size: Size(1120, 780),
+        minimumSize: Size(820, 600),
         center: true,
         title: 'Routa',
       );
       await windowManager.waitUntilReadyToShow(options, () async {
-        await windowManager.show();
-        await windowManager.focus();
+        if (!startMinimized) {
+          await windowManager.show();
+          await windowManager.focus();
+        }
       });
       await windowManager.setPreventClose(true);
       windowManager.addListener(this);
@@ -66,9 +74,29 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
       trayManager.addListener(this);
       _desktopReady = true;
       await _refreshTrayMenu();
+      // Keep the Run key aligned with the current exe path and --minimized flag.
+      if (ref.read(appControllerProvider).settings.launchAtStartup) {
+        unawaited(WindowsStartup.apply(true));
+      }
     } catch (_) {
       // Desktop-only plugins are unavailable in tests and on non-Windows hosts.
     }
+  }
+
+  String _trayTooltip(AppState s) {
+    final status = switch (s.engineStatus) {
+      EngineStatus.connected => tr('已连接', 'Connected'),
+      EngineStatus.connecting => tr('连接中…', 'Connecting…'),
+      EngineStatus.disconnecting => tr('断开中…', 'Disconnecting…'),
+      EngineStatus.error => tr('连接异常', 'Error'),
+      EngineStatus.disconnected => tr('未连接', 'Disconnected'),
+    };
+    final node = s.activeNodeTag?.trim() ?? '';
+    final raw = (s.engineStatus == EngineStatus.connected && node.isNotEmpty)
+        ? 'Routa · $status · $node'
+        : 'Routa · $status';
+    // Windows NOTIFYICONDATA.szTip is capped at 128 UTF-16 code units.
+    return raw.length > 120 ? '${raw.substring(0, 119)}…' : raw;
   }
 
   Future<void> _refreshTrayMenu() async {
@@ -76,28 +104,88 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
     try {
       final s = ref.read(appControllerProvider);
       final connected = s.engineStatus == EngineStatus.connected;
-      final busy = s.engineStatus == EngineStatus.connecting || s.engineStatus == EngineStatus.disconnecting;
-      final menu = Menu(items: [
-        MenuItem(key: 'show', label: tr('显示主窗口', 'Show Routa')),
-        MenuItem.separator(),
-        MenuItem(
-          key: 'toggle',
-          label: connected
-              ? (tr('断开连接', 'Disconnect'))
-              : (busy ? (tr('处理中…', 'Working…')) : (tr('连接', 'Connect'))),
-          disabled: busy,
-        ),
-        MenuItem.separator(),
-        MenuItem(key: 'exit', label: tr('退出 Routa', 'Quit Routa')),
-      ]);
+      final busy =
+          s.engineStatus == EngineStatus.connecting ||
+          s.engineStatus == EngineStatus.disconnecting;
+      final node = s.activeNodeTag?.trim() ?? '';
+      final statusHeader = connected
+          ? (node.isNotEmpty
+                ? '${tr('已连接', 'Connected')} · $node'
+                : tr('已连接', 'Connected'))
+          : switch (s.engineStatus) {
+              EngineStatus.connecting => tr('正在连接…', 'Connecting…'),
+              EngineStatus.disconnecting => tr('正在断开…', 'Disconnecting…'),
+              EngineStatus.error => tr('连接失败', 'Connection error'),
+              EngineStatus.disconnected => tr('未连接', 'Disconnected'),
+              EngineStatus.connected => tr('已连接', 'Connected'),
+            };
+      final mode = s.settings.proxyMode;
+      final menu = Menu(
+        items: [
+          MenuItem(
+            key: 'status',
+            label: statusHeader.length > 48
+                ? '${statusHeader.substring(0, 47)}…'
+                : statusHeader,
+            disabled: true,
+          ),
+          MenuItem.separator(),
+          MenuItem(key: 'show', label: tr('显示主窗口', 'Show Routa')),
+          MenuItem(
+            key: 'toggle',
+            label: connected
+                ? tr('断开连接', 'Disconnect')
+                : (busy ? tr('处理中…', 'Working…') : tr('连接', 'Connect')),
+            disabled: busy,
+          ),
+          MenuItem.separator(),
+          MenuItem.checkbox(
+            key: 'system_proxy',
+            label: tr('系统代理', 'System proxy'),
+            checked: s.settings.systemProxy,
+          ),
+          MenuItem.submenu(
+            key: 'mode_menu',
+            label: tr('代理模式', 'Proxy mode'),
+            submenu: Menu(
+              items: [
+                MenuItem.checkbox(
+                  key: 'mode_rule',
+                  label: tr('自动（规则）', 'Auto (Rule)'),
+                  checked: mode == ProxyMode.rule,
+                ),
+                MenuItem.checkbox(
+                  key: 'mode_global',
+                  label: tr('全局', 'Global'),
+                  checked: mode == ProxyMode.global,
+                ),
+                MenuItem.checkbox(
+                  key: 'mode_direct',
+                  label: tr('直连', 'Direct'),
+                  checked: mode == ProxyMode.direct,
+                ),
+              ],
+            ),
+          ),
+          MenuItem.separator(),
+          MenuItem(key: 'exit', label: tr('退出 Routa', 'Quit Routa')),
+        ],
+      );
+      await trayManager.setToolTip(_trayTooltip(s));
       await trayManager.setContextMenu(menu);
     } catch (_) {}
   }
 
   Future<void> _showMainWindow() async {
     try {
+      if (await windowManager.isMinimized()) {
+        await windowManager.restore();
+      }
       await windowManager.show();
       await windowManager.focus();
+      if (mounted) {
+        ref.read(appControllerProvider.notifier).setForeground(true);
+      }
     } catch (_) {}
   }
 
@@ -105,6 +193,9 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
     try {
       // Stop the core child process and restore system proxy before exiting.
       await ref.read(engineProvider).dispose();
+    } catch (_) {}
+    try {
+      await trayManager.destroy();
     } catch (_) {}
     try {
       await windowManager.setPreventClose(false);
@@ -118,12 +209,29 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
   }
 
   @override
+  void onTrayIconRightMouseUp() {
+    // tray_manager 0.9.2 leaves Windows ContextMenuTrigger at None, so open
+    // the context menu explicitly on right-click release.
+    unawaited(trayManager.popUpContextMenu());
+  }
+
+  @override
   void onTrayMenuItemClick(MenuItem menuItem) {
+    final controller = ref.read(appControllerProvider.notifier);
     switch (menuItem.key) {
       case 'show':
         unawaited(_showMainWindow());
       case 'toggle':
-        unawaited(ref.read(appControllerProvider.notifier).toggleConnection());
+        unawaited(controller.toggleConnection());
+      case 'system_proxy':
+        final s = ref.read(appControllerProvider).settings;
+        controller.updateSettings(s.copyWith(systemProxy: !s.systemProxy));
+      case 'mode_rule':
+        controller.setProxyMode(ProxyMode.rule);
+      case 'mode_global':
+        controller.setProxyMode(ProxyMode.global);
+      case 'mode_direct':
+        controller.setProxyMode(ProxyMode.direct);
       case 'exit':
         unawaited(_quitApp());
     }
@@ -133,9 +241,43 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
   void onWindowClose() {
     final minimize = ref.read(appControllerProvider).settings.minimizeToTray;
     if (minimize) {
+      if (mounted) {
+        ref.read(appControllerProvider.notifier).setForeground(false);
+      }
       unawaited(windowManager.hide());
     } else {
       unawaited(_quitApp());
+    }
+  }
+
+  @override
+  void onWindowMinimize() {
+    if (mounted) {
+      ref.read(appControllerProvider.notifier).setForeground(false);
+    }
+  }
+
+  @override
+  void onWindowRestore() {
+    if (mounted) {
+      ref.read(appControllerProvider.notifier).setForeground(true);
+    }
+  }
+
+  @override
+  void onWindowFocus() {
+    if (mounted) {
+      ref.read(appControllerProvider.notifier).setForeground(true);
+    }
+  }
+
+  @override
+  void onWindowEvent(String eventName) {
+    if (!mounted) return;
+    if (eventName == 'hide') {
+      ref.read(appControllerProvider.notifier).setForeground(false);
+    } else if (eventName == 'show') {
+      ref.read(appControllerProvider.notifier).setForeground(true);
     }
   }
 
@@ -186,6 +328,18 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
       );
       ref.listen<String>(
         appControllerProvider.select((s) => s.settings.language),
+        (_, _) => unawaited(_refreshTrayMenu()),
+      );
+      ref.listen<ProxyMode>(
+        appControllerProvider.select((s) => s.settings.proxyMode),
+        (_, _) => unawaited(_refreshTrayMenu()),
+      );
+      ref.listen<bool>(
+        appControllerProvider.select((s) => s.settings.systemProxy),
+        (_, _) => unawaited(_refreshTrayMenu()),
+      );
+      ref.listen<String?>(
+        appControllerProvider.select((s) => s.activeNodeTag),
         (_, _) => unawaited(_refreshTrayMenu()),
       );
     }
