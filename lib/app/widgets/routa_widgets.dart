@@ -8,7 +8,7 @@ class RoutaCard extends StatelessWidget {
   const RoutaCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(20),
     this.color,
     this.gradient,
     this.onTap,
@@ -37,7 +37,7 @@ class RoutaCard extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: gradient,
           borderRadius: radius,
-          border: border ?? Border.all(color: p.border),
+          border: border,
         ),
         child: child,
       );
@@ -54,17 +54,16 @@ class RoutaCard extends StatelessWidget {
         ),
       );
     }
-    final borderColor = border?.top.color ?? p.border;
     final content = Padding(padding: padding, child: child);
     return Card(
       margin: EdgeInsets.zero,
-      elevation: p.isDark ? 0 : 1,
+      elevation: 0,
       shadowColor: p.shadow,
       color: color ?? p.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: BorderSide(color: borderColor),
+        side: border?.top ?? BorderSide.none,
       ),
       clipBehavior: onTap != null ? Clip.antiAlias : clipBehavior,
       child: onTap == null
@@ -79,7 +78,7 @@ class RoutaCard extends StatelessWidget {
   }
 }
 
-/// FlClash-inspired compact top bar: crisp title, icon actions, zero tagline noise.
+/// Material 3 page title bar: generous title, quiet icon actions.
 class RoutaPageBar extends StatelessWidget {
   const RoutaPageBar({
     super.key,
@@ -95,17 +94,17 @@ class RoutaPageBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 52,
+      height: 64,
       child: Row(
         children: [
-          if (leading != null) ...[leading!, const SizedBox(width: 10)],
+          if (leading != null) ...[leading!, const SizedBox(width: 12)],
           Expanded(
             child: Text(
               title,
-              style: context.texts.displaySmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.4,
-                fontSize: 22,
+              style: context.texts.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.2,
+                fontSize: 26,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -122,7 +121,13 @@ class RoutaPageBar extends StatelessWidget {
 }
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader({super.key, required this.title, this.subtitle, this.trailing, this.padding});
+  const SectionHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.padding,
+  });
   final String title;
   final String? subtitle;
   final Widget? trailing;
@@ -132,21 +137,40 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Padding(
-      padding: padding ?? const EdgeInsets.only(bottom: 8, left: 2, right: 2),
+      padding: padding ?? const EdgeInsets.only(bottom: 10, left: 4, right: 4),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: p.textSecondary,
-                letterSpacing: 0.1,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: p.text,
+                    letterSpacing: 0.1,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: p.muted,
+                      height: 1.35,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ],
             ),
           ),
           if (trailing != null) ...[const SizedBox(width: 8), trailing!],
@@ -164,7 +188,7 @@ class RoutaPill extends StatelessWidget {
     this.icon,
     this.mono = false,
     this.filled = false,
-    this.fontSize = 11,
+    this.fontSize = 11.5,
     this.maxWidth,
   });
 
@@ -184,7 +208,7 @@ class RoutaPill extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 12, color: filled ? p.accentContrast : c),
+          Icon(icon, size: 14, color: filled ? p.accentContrast : c),
           const SizedBox(width: 4),
         ],
         Flexible(
@@ -206,16 +230,18 @@ class RoutaPill extends StatelessWidget {
       ],
     );
     final box = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: filled ? c : c.withValues(alpha: p.isDark ? 0.15 : 0.09),
-        borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
-        border: filled ? null : Border.all(color: c.withValues(alpha: 0.18)),
+        color: filled ? c : c.withValues(alpha: p.isDark ? 0.18 : 0.11),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: content,
     );
     if (maxWidth == null) return box;
-    return ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth!), child: box);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth!),
+      child: box,
+    );
   }
 }
 
@@ -273,7 +299,7 @@ class RoutaButton extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: compact ? 12.5 : 13.5,
+              fontSize: compact ? 13 : 14.5,
               fontWeight: FontWeight.w600,
               color: fg,
               height: 1.2,
@@ -283,14 +309,19 @@ class RoutaButton extends StatelessWidget {
       ],
     );
     final style = ButtonStyle(
-      shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(RoutaTheme.radiusSm))),
-      minimumSize: WidgetStatePropertyAll(Size(0, compact ? 32 : 40)),
+      shape: const WidgetStatePropertyAll(StadiumBorder()),
+      minimumSize: WidgetStatePropertyAll(Size(0, compact ? 40 : 48)),
       padding: WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: compact ? 11 : 14, vertical: compact ? 7 : 10),
+        EdgeInsets.symmetric(
+          horizontal: compact ? 16 : 24,
+          vertical: compact ? 8 : 12,
+        ),
       ),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      visualDensity: VisualDensity.compact,
-      textStyle: WidgetStatePropertyAll(TextStyle(fontSize: compact ? 12.5 : 13.5, fontWeight: FontWeight.w600)),
+      visualDensity: VisualDensity.standard,
+      textStyle: WidgetStatePropertyAll(
+        TextStyle(fontSize: compact ? 13 : 14.5, fontWeight: FontWeight.w600),
+      ),
     );
     final VoidCallback? press = interactive ? onPressed : null;
     Widget button;
@@ -311,7 +342,7 @@ class RoutaButton extends StatelessWidget {
           onPressed: press,
           style: style.copyWith(
             foregroundColor: WidgetStatePropertyAll(p.textSecondary),
-            minimumSize: WidgetStatePropertyAll(Size(0, compact ? 32 : 36)),
+            minimumSize: WidgetStatePropertyAll(Size(0, compact ? 40 : 44)),
           ),
           child: content,
         );
@@ -319,7 +350,9 @@ class RoutaButton extends StatelessWidget {
         button = FilledButton(
           onPressed: press,
           style: style.copyWith(
-            backgroundColor: WidgetStatePropertyAll(p.danger.withValues(alpha: 0.12)),
+            backgroundColor: WidgetStatePropertyAll(
+              p.danger.withValues(alpha: 0.12),
+            ),
             foregroundColor: WidgetStatePropertyAll(p.danger),
           ),
           child: content,
@@ -334,7 +367,9 @@ class RoutaButton extends StatelessWidget {
           child: content,
         );
     }
-    final result = expand ? SizedBox(width: double.infinity, child: button) : button;
+    final result = expand
+        ? SizedBox(width: double.infinity, child: button)
+        : button;
     return Opacity(opacity: disabled && !busy ? 0.48 : 1, child: result);
   }
 }
@@ -348,7 +383,12 @@ Color latencyColor(BuildContext context, int? latency) {
 }
 
 class LatencyPill extends StatelessWidget {
-  const LatencyPill({super.key, required this.latency, this.testing = false, this.untested = false});
+  const LatencyPill({
+    super.key,
+    required this.latency,
+    this.testing = false,
+    this.untested = false,
+  });
   final int? latency;
   final bool testing;
   final bool untested;
@@ -357,10 +397,21 @@ class LatencyPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     if (testing) {
-      return SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: p.accent));
+      return SizedBox(
+        width: 14,
+        height: 14,
+        child: CircularProgressIndicator(strokeWidth: 2, color: p.accent),
+      );
     }
     if (untested) {
-      return Text('—', style: TextStyle(color: p.muted, fontSize: 12, fontFamily: RoutaTheme.monoFont));
+      return Text(
+        '—',
+        style: TextStyle(
+          color: p.muted,
+          fontSize: 12,
+          fontFamily: RoutaTheme.monoFont,
+        ),
+      );
     }
     final c = latencyColor(context, latency);
     return Text(
@@ -393,8 +444,8 @@ class HealthDots extends StatelessWidget {
         final color = value == null
             ? p.track
             : value
-                ? p.success
-                : p.danger;
+            ? p.success
+            : p.danger;
         return Container(
           width: 4.5,
           height: 4.5,
@@ -475,7 +526,13 @@ class RoutaLogo extends StatelessWidget {
       children: [
         mark,
         const SizedBox(width: 10),
-        Text('Routa', style: context.texts.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+        Text(
+          'Routa',
+          style: context.texts.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+          ),
+        ),
       ],
     );
   }
@@ -492,17 +549,22 @@ class SettingsGroup extends StatelessWidget {
     final list = <Widget>[];
     for (var i = 0; i < children.length; i++) {
       if (i > 0) {
-        list.add(Padding(
-          padding: const EdgeInsets.only(left: 56, right: 16),
-          child: Divider(height: 1, color: p.border.withValues(alpha: 0.7)),
-        ));
+        list.add(
+          Padding(
+            padding: const EdgeInsets.only(left: 68, right: 16),
+            child: Divider(height: 1, color: p.border.withValues(alpha: 0.75)),
+          ),
+        );
       }
       list.add(children[i]);
     }
     return RoutaCard(
-      padding: padding ?? const EdgeInsets.symmetric(vertical: 2),
+      padding: padding ?? const EdgeInsets.symmetric(vertical: 6),
       clipBehavior: Clip.antiAlias,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: list),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: list,
+      ),
     );
   }
 }
@@ -531,7 +593,7 @@ class SettingRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final row = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -539,15 +601,15 @@ class SettingRow extends StatelessWidget {
             children: [
               if (icon != null) ...[
                 Container(
-                  width: 32,
-                  height: 32,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
-                    color: p.surfaceAlt,
-                    borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
+                    color: p.accentSoft,
+                    shape: BoxShape.circle,
                   ),
-                  child: Icon(icon, size: 17, color: p.textSecondary),
+                  child: Icon(icon, size: 19, color: p.accent),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 16),
               ],
               Expanded(
                 child: Column(
@@ -555,34 +617,36 @@ class SettingRow extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: context.texts.bodyLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 14),
+                      style: context.texts.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w500,
+                        fontSize: 15,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     if (subtitle != null && subtitle!.isNotEmpty)
                       Padding(
-                        padding: const EdgeInsets.only(top: 1.5),
+                        padding: const EdgeInsets.only(top: 3),
                         child: Text(
                           subtitle!,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: context.texts.bodySmall?.copyWith(
                             color: p.muted,
-                            fontFamily: monoSubtitle ? RoutaTheme.monoFont : null,
-                            fontSize: monoSubtitle ? 11.5 : 12,
+                            fontFamily: monoSubtitle
+                                ? RoutaTheme.monoFont
+                                : null,
+                            fontSize: monoSubtitle ? 12 : 12.5,
                           ),
                         ),
                       ),
                   ],
                 ),
               ),
-              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+              if (trailing != null) ...[const SizedBox(width: 12), trailing!],
             ],
           ),
-          if (bottom != null) ...[
-            const SizedBox(height: 10),
-            bottom!,
-          ],
+          if (bottom != null) ...[const SizedBox(height: 10), bottom!],
         ],
       ),
     );
@@ -614,26 +678,45 @@ class EmptyState extends StatelessWidget {
     final p = context.palette;
     return Center(
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 20, vertical: compact ? 18 : 30),
+        padding: EdgeInsets.symmetric(
+          horizontal: 24,
+          vertical: compact ? 20 : 36,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(color: p.surfaceAlt, shape: BoxShape.circle),
-              child: Icon(icon, size: 22, color: p.muted),
+              width: compact ? 60 : 72,
+              height: compact ? 60 : 72,
+              decoration: BoxDecoration(
+                color: p.accentSoft,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: compact ? 26 : 32, color: p.accent),
             ),
-            const SizedBox(height: 12),
-            Text(title, style: context.texts.titleMedium?.copyWith(fontWeight: FontWeight.w700), textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: context.texts.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+              textAlign: TextAlign.center,
+            ),
             if (description.isNotEmpty) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 320),
-                child: Text(description, style: context.texts.bodySmall?.copyWith(color: p.muted, height: 1.45), textAlign: TextAlign.center),
+                constraints: const BoxConstraints(maxWidth: 340),
+                child: Text(
+                  description,
+                  style: context.texts.bodyMedium?.copyWith(
+                    color: p.textSecondary,
+                    height: 1.5,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
               ),
             ],
-            if (action != null) ...[const SizedBox(height: 14), action!],
+            if (action != null) ...[const SizedBox(height: 18), action!],
           ],
         ),
       ),
@@ -667,6 +750,8 @@ String formatDuration(Duration d) {
   final h = d.inHours;
   final m = d.inMinutes.remainder(60);
   final s = d.inSeconds.remainder(60);
-  if (h > 0) return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  if (h > 0) {
+    return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
   return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
 }

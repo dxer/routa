@@ -36,12 +36,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     setState(() => _probingDns = true);
     final isZh = context.isZh;
     try {
-      Future<(String, DnsPreset, int)?> probe(List<DnsPreset> presets, String? skipId) async {
-        final candidates = presets.where((p) => p.id != 'custom' && p.host.isNotEmpty && p.host != 'system').toList();
-        final results = await Future.wait(candidates.map((p) async {
-          final ms = await NetProbe.tcpLatency(p.host, 443, timeout: const Duration(seconds: 2));
-          return ms == null ? null : (p.id, p, ms);
-        }));
+      Future<(String, DnsPreset, int)?> probe(
+        List<DnsPreset> presets,
+        String? skipId,
+      ) async {
+        final candidates = presets
+            .where(
+              (p) =>
+                  p.id != 'custom' && p.host.isNotEmpty && p.host != 'system',
+            )
+            .toList();
+        final results = await Future.wait(
+          candidates.map((p) async {
+            final ms = await NetProbe.tcpLatency(
+              p.host,
+              443,
+              timeout: const Duration(seconds: 2),
+            );
+            return ms == null ? null : (p.id, p, ms);
+          }),
+        );
         final valid = results.whereType<(String, DnsPreset, int)>().toList()
           ..sort((a, b) => a.$3.compareTo(b.$3));
         return valid.isEmpty ? null : valid.first;
@@ -52,7 +66,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       if (remoteBest == null && directBest == null) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(tr('DNS 测速失败：预设服务器均不可达', 'DNS test failed: no preset is reachable'))),
+            SnackBar(
+              content: Text(
+                tr(
+                  'DNS 测速失败：预设服务器均不可达',
+                  'DNS test failed: no preset is reachable',
+                ),
+              ),
+            ),
           );
         }
         return;
@@ -69,13 +90,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       }
       final parts = <String>[];
       if (remoteBest != null) {
-        parts.add(trArgs('远程 DNS：{0} {1} ms', 'Remote DNS: {0} {1} ms', [isZh ? remoteBest.$2.labelZh : remoteBest.$2.labelEn, remoteBest.$3]));
+        parts.add(
+          trArgs('远程 DNS：{0} {1} ms', 'Remote DNS: {0} {1} ms', [
+            isZh ? remoteBest.$2.labelZh : remoteBest.$2.labelEn,
+            remoteBest.$3,
+          ]),
+        );
       }
       if (directBest != null) {
-        parts.add(trArgs('直连 DNS：{0} {1} ms', 'Direct DNS: {0} {1} ms', [isZh ? directBest.$2.labelZh : directBest.$2.labelEn, directBest.$3]));
+        parts.add(
+          trArgs('直连 DNS：{0} {1} ms', 'Direct DNS: {0} {1} ms', [
+            isZh ? directBest.$2.labelZh : directBest.$2.labelEn,
+            directBest.$3,
+          ]),
+        );
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(parts.join(' · '))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(parts.join(' · '))));
       }
     } finally {
       if (mounted) setState(() => _probingDns = false);
@@ -84,8 +116,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   Future<void> _exportDiagnostics() async {
     final isZh = context.isZh;
-    final report = ref.read(appControllerProvider.notifier).buildDiagnosticsReport();
-    final stamp = DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
+    final report = ref
+        .read(appControllerProvider.notifier)
+        .buildDiagnosticsReport();
+    final stamp = DateTime.now().toIso8601String().replaceAll(
+      RegExp(r'[:.]'),
+      '-',
+    );
     try {
       final saved = await LocalDialog.saveTextFile(
         suggestedName: 'routa-diagnostics-$stamp.txt',
@@ -125,16 +162,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     if (parsed == null || parsed < min || parsed > max) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(trArgs('端口范围 {0}–{1}', 'Range: {0}–{1}', [min, max]))),
+        SnackBar(
+          content: Text(trArgs('端口范围 {0}–{1}', 'Range: {0}–{1}', [min, max])),
+        ),
       );
       return;
     }
     if (mustDifferFrom != null && parsed == mustDifferFrom) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('不能与另一个端口相同', 'Ports must be different')),
-        ),
+        SnackBar(content: Text(tr('不能与另一个端口相同', 'Ports must be different'))),
       );
       return;
     }
@@ -155,9 +192,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     if (!url.startsWith('http://') && !url.startsWith('https://')) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('请输入 http(s) 地址', 'Enter an http(s) URL')),
-        ),
+        SnackBar(content: Text(tr('请输入 http(s) 地址', 'Enter an http(s) URL'))),
       );
       return;
     }
@@ -168,7 +203,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final value = await showTextPromptDialog(
       context,
       title: tr('更新源地址', 'Update feed URL'),
-      label: tr('GitHub Releases API 或 JSON 清单（留空禁用）', 'GitHub Releases API or manifest JSON (empty to disable)'),
+      label: tr(
+        'GitHub Releases API 或 JSON 清单（留空禁用）',
+        'GitHub Releases API or manifest JSON (empty to disable)',
+      ),
       initial: settings.updateFeedUrl,
       hint: 'https://api.github.com/repos/<owner>/<repo>/releases/latest',
       confirmLabel: tr('保存', 'Save'),
@@ -183,9 +221,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              tr('请输入有效的 http(s) 地址', 'Enter a valid http(s) URL'),
-            ),
+            content: Text(tr('请输入有效的 http(s) 地址', 'Enter a valid http(s) URL')),
           ),
         );
         return;
@@ -244,7 +280,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       title: remote
           ? (tr('自定义远程 DNS', 'Custom remote DNS'))
           : (tr('自定义直连 DNS', 'Custom direct DNS')),
-      label: tr('DNS 地址（https:// / tls:// / udp:// / 纯 IP）', 'DNS URL (https:// / tls:// / udp:// / IP)'),
+      label: tr(
+        'DNS 地址（https:// / tls:// / udp:// / 纯 IP）',
+        'DNS URL (https:// / tls:// / udp:// / IP)',
+      ),
       initial: current,
       hint: remote
           ? 'https://1.1.1.1/dns-query'
@@ -265,7 +304,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('DNS 格式无效，请输入 https:// / tls:// / quic:// / udp:// / tcp:// / 纯 IP（可带端口）或 system', 'Invalid DNS. Use https:// / tls:// / quic:// / udp:// / tcp:// / IP[:port] / system'),
+            tr(
+              'DNS 格式无效，请输入 https:// / tls:// / quic:// / udp:// / tcp:// / 纯 IP（可带端口）或 system',
+              'Invalid DNS. Use https:// / tls:// / quic:// / udp:// / tcp:// / IP[:port] / system',
+            ),
           ),
         ),
       );
@@ -303,9 +345,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final trimmed = value.trim();
     if (!allowEmpty && trimmed.isEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('不能为空', 'Cannot be empty'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tr('不能为空', 'Cannot be empty'))));
       return;
     }
     _update(apply(trimmed));
@@ -351,9 +392,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         title: tr('导出备份', 'Export backup'),
       );
       if (saved != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('已导出备份', 'Backup exported'))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(tr('已导出备份', 'Backup exported'))));
       }
     } catch (e) {
       if (!mounted) return;
@@ -407,7 +448,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final offeredVersion = ref.watch(
       updateControllerProvider.select((s) => s.available?.version),
     );
-    final hPad = wide ? 28.0 : 16.0;
+    final hPad = wide ? 32.0 : 16.0;
 
     final appearance = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -478,7 +519,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 value: settings.language,
                 options: [
                   for (final language in AppLanguage.values)
-                    (language.code, language.code == 'zh' ? '中文' : language.nativeName),
+                    (
+                      language.code,
+                      language.code == 'zh' ? '中文' : language.nativeName,
+                    ),
                 ],
                 onChanged: (v) => controller.setLanguage(v),
               ),
@@ -540,17 +584,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 title: tr('分应用代理', 'Per-app proxy'),
                 trailing: _MenuValue(
                   label: switch (settings.perAppMode) {
-                    'exclude' =>
-                      trArgs('黑名单 ({0})', 'Bypass ({0})', [settings.perAppList.length]),
-                    'include' =>
-                      trArgs('白名单 ({0})', 'Only ({0})', [settings.perAppList.length]),
+                    'exclude' => trArgs('黑名单 ({0})', 'Bypass ({0})', [
+                      settings.perAppList.length,
+                    ]),
+                    'include' => trArgs('白名单 ({0})', 'Only ({0})', [
+                      settings.perAppList.length,
+                    ]),
                     _ => tr('关闭', 'Off'),
                   },
                   items: [
-                    PopupMenuItem(
-                      value: 'off',
-                      child: Text(tr('关闭', 'Off')),
-                    ),
+                    PopupMenuItem(value: 'off', child: Text(tr('关闭', 'Off'))),
                     PopupMenuItem(
                       value: 'exclude',
                       child: Text(tr('黑名单（绕过所选）', 'Bypass selected')),
@@ -579,7 +622,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               SettingRow(
                 icon: Icons.notifications_active_outlined,
                 title: tr('通知栏实时速率', 'Live speed in notification'),
-                subtitle: tr('仅亮屏时刷新，息屏自动暂停', 'Updates only while the screen is on'),
+                subtitle: tr(
+                  '仅亮屏时刷新，息屏自动暂停',
+                  'Updates only while the screen is on',
+                ),
                 trailing: Switch(
                   value: settings.notifyShowSpeed,
                   onChanged: (v) =>
@@ -589,7 +635,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               SettingRow(
                 icon: Icons.visibility_outlined,
                 title: tr('通知栏显示节点名称', 'Show node name in notification'),
-                subtitle: tr('关闭后锁屏与通知栏不显示节点', 'Hide node on lock screen and notification'),
+                subtitle: tr(
+                  '关闭后锁屏与通知栏不显示节点',
+                  'Hide node on lock screen and notification',
+                ),
                 trailing: Switch(
                   value: settings.notifyShowNode,
                   onChanged: (v) =>
@@ -599,14 +648,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               SettingRow(
                 icon: Icons.vpn_lock_outlined,
                 title: tr('系统 VPN 设置', 'System VPN settings'),
-                subtitle: tr('在系统设置中开启 Always-on VPN 或管理权限', 'Enable Always-on VPN or manage permissions in system settings'),
+                subtitle: tr(
+                  '在系统设置中开启 Always-on VPN 或管理权限',
+                  'Enable Always-on VPN or manage permissions in system settings',
+                ),
                 onTap: () async {
                   final opened = await AndroidVpnChannel.openVpnSettings();
                   if (!opened && context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          tr('无法打开系统 VPN 设置', 'Unable to open system VPN settings'),
+                          tr(
+                            '无法打开系统 VPN 设置',
+                            'Unable to open system VPN settings',
+                          ),
                         ),
                       ),
                     );
@@ -621,17 +676,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               SettingRow(
                 icon: Icons.straighten_rounded,
                 title: 'TUN MTU',
-                subtitle: tr('修改后会重启 VPN 连接', 'Restarts the VPN connection when changed'),
+                subtitle: tr(
+                  '修改后会重启 VPN 连接',
+                  'Restarts the VPN connection when changed',
+                ),
                 onTap: () => _editTunMtu(settings),
                 trailing: _MonoValue('${settings.tunMtu}'),
               ),
               SettingRow(
                 icon: Icons.gpp_maybe_outlined,
                 title: tr('严格路由', 'Strict route'),
-                subtitle: tr('禁止应用绕过 VPN（strict_route）', 'Prevent apps from bypassing the VPN (strict_route)'),
+                subtitle: tr(
+                  '禁止应用绕过 VPN（strict_route）',
+                  'Prevent apps from bypassing the VPN (strict_route)',
+                ),
                 trailing: Switch(
                   value: settings.tunStrictRoute,
-                  onChanged: (v) => _update(settings.copyWith(tunStrictRoute: v)),
+                  onChanged: (v) =>
+                      _update(settings.copyWith(tunStrictRoute: v)),
                 ),
               ),
             ],
@@ -772,10 +834,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             SettingRow(
               icon: Icons.speed_rounded,
               title: tr('DNS 测速并自动选择', 'Test & auto-select DNS'),
-              subtitle: tr('测量预设 DNS 的 TCP 延迟并选择最快', 'Measure TCP latency of presets and pick the fastest'),
+              subtitle: tr(
+                '测量预设 DNS 的 TCP 延迟并选择最快',
+                'Measure TCP latency of presets and pick the fastest',
+              ),
               onTap: _probingDns ? null : () => _testAndPickDns(settings),
               trailing: _probingDns
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : Icon(Icons.chevron_right_rounded, size: 18, color: p.muted),
             ),
           ],
@@ -794,7 +863,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             SettingRow(
               icon: Icons.vpn_lock_outlined,
               title: 'Tailscale',
-              subtitle: tr('连接尾网设备 / 接受子网路由 / 使用 Exit Node', 'Reach tailnet devices, accept routes, use an exit node'),
+              subtitle: tr(
+                '连接尾网设备 / 接受子网路由 / 使用 Exit Node',
+                'Reach tailnet devices, accept routes, use an exit node',
+              ),
               trailing: Switch(
                 value: settings.tailscaleEnabled,
                 onChanged: (v) =>
@@ -806,12 +878,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 icon: Icons.key_outlined,
                 title: 'Auth Key',
                 subtitle: settings.tailscaleAuthKey.isEmpty
-                    ? (tr('未设置（首次连接需切换日志级别为 Info 查看登录链接）', 'Not set (switch Logs level to Info to see the login URL)'))
+                    ? (tr(
+                        '未设置（首次连接需切换日志级别为 Info 查看登录链接）',
+                        'Not set (switch Logs level to Info to see the login URL)',
+                      ))
                     : '••••••${settings.tailscaleAuthKey.length > 4 ? settings.tailscaleAuthKey.substring(settings.tailscaleAuthKey.length - 4) : ''}',
                 onTap: () => _editTailscaleField(
                   settings: settings,
                   title: 'Tailscale Auth Key',
-                  label: tr('Auth Key（tskey-…，留空清除）', 'Auth Key (tskey-…, empty to clear)'),
+                  label: tr(
+                    'Auth Key（tskey-…，留空清除）',
+                    'Auth Key (tskey-…, empty to clear)',
+                  ),
                   current: settings.tailscaleAuthKey,
                   hint: 'tskey-auth-…',
                   allowEmpty: true,
@@ -877,7 +955,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 onTap: () => _editTailscaleField(
                   settings: settings,
                   title: 'Tailscale Exit Node',
-                  label: tr('Exit Node 名称或 IP（留空关闭）', 'Exit node name or IP (empty to disable)'),
+                  label: tr(
+                    'Exit Node 名称或 IP（留空关闭）',
+                    'Exit node name or IP (empty to disable)',
+                  ),
                   current: settings.tailscaleExitNode,
                   hint: 'exit-node-name',
                   allowEmpty: true,
@@ -892,7 +973,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               SettingRow(
                 icon: Icons.route_outlined,
                 title: tr('接受子网路由', 'Accept routes'),
-                subtitle: tr('接受尾网其他节点广播的子网路由', 'Accept subnet routes advertised by tailnet peers'),
+                subtitle: tr(
+                  '接受尾网其他节点广播的子网路由',
+                  'Accept subnet routes advertised by tailnet peers',
+                ),
                 trailing: Switch(
                   value: settings.tailscaleAcceptRoutes,
                   onChanged: (v) =>
@@ -944,8 +1028,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               subtitle: updateChecking
                   ? (tr('正在检查…', 'Checking…'))
                   : offeredVersion != null
-                  ? (trArgs('发现新版本 v{0}', 'New version v{0} available', [offeredVersion]))
-                  : (trArgs('当前 v{0} · 点按检查', 'Current v{0} · tap to check', [appVersionName ?? '1.0.0'])),
+                  ? (trArgs('发现新版本 v{0}', 'New version v{0} available', [
+                      offeredVersion,
+                    ]))
+                  : (trArgs('当前 v{0} · 点按检查', 'Current v{0} · tap to check', [
+                      appVersionName ?? '1.0.0',
+                    ])),
               onTap: updateChecking ? null : _checkUpdate,
               trailing: updateChecking
                   ? const SizedBox(
@@ -958,7 +1046,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             SettingRow(
               icon: Icons.sync_rounded,
               title: tr('自动检查更新', 'Auto check for updates'),
-              subtitle: tr('每 24 小时最多一次，需先配置更新源', 'At most once per 24 h, requires a feed URL'),
+              subtitle: tr(
+                '每 24 小时最多一次，需先配置更新源',
+                'At most once per 24 h, requires a feed URL',
+              ),
               trailing: Switch(
                 value: settings.autoCheckUpdate,
                 onChanged: (v) =>
@@ -1040,7 +1131,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             SettingRow(
               icon: Icons.network_check_rounded,
               title: tr('网络自检', 'Network check'),
-              subtitle: tr('检测内核、DNS、连通性、出口 IP 与当前节点延迟', 'Check core, DNS, connectivity, exit IP and active node latency'),
+              subtitle: tr(
+                '检测内核、DNS、连通性、出口 IP 与当前节点延迟',
+                'Check core, DNS, connectivity, exit IP and active node latency',
+              ),
               onTap: () => showNetworkCheckDialog(context),
               trailing: Icon(
                 Icons.chevron_right_rounded,
@@ -1051,7 +1145,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             SettingRow(
               icon: Icons.bug_report_outlined,
               title: tr('导出诊断日志', 'Export diagnostic logs'),
-              subtitle: tr('包含状态与日志，不含密钥与节点凭据', 'Status and logs, without keys or node credentials'),
+              subtitle: tr(
+                '包含状态与日志，不含密钥与节点凭据',
+                'Status and logs, without keys or node credentials',
+              ),
               onTap: _exportDiagnostics,
               trailing: Icon(
                 Icons.chevron_right_rounded,
@@ -1073,7 +1170,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             SettingRow(
               icon: Icons.cloud_sync_outlined,
               title: tr('备份与同步', 'Backup & sync'),
-              subtitle: tr('WebDAV · 局域网互传 · 自动快照', 'WebDAV · LAN transfer · auto snapshots'),
+              subtitle: tr(
+                'WebDAV · 局域网互传 · 自动快照',
+                'WebDAV · LAN transfer · auto snapshots',
+              ),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const BackupSyncPage()),
               ),
@@ -1147,7 +1247,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      tr('GPLv3 · 基于 hiddify-sing-box · 零遥测', 'GPLv3 · hiddify-sing-box · No telemetry'),
+                      tr(
+                        'GPLv3 · 基于 hiddify-sing-box · 零遥测',
+                        'GPLv3 · hiddify-sing-box · No telemetry',
+                      ),
                       style: TextStyle(fontSize: 12, color: p.muted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1291,13 +1394,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: p.isDark
-                            ? const Color(0xFF0B0E12)
-                            : p.surfaceAlt,
+                        color: p.surfaceAlt,
                         borderRadius: BorderRadius.circular(
                           RoutaTheme.radiusMd,
                         ),
-                        border: Border.all(color: p.border),
                       ),
                       child: SingleChildScrollView(
                         child: SelectableText(
@@ -1418,11 +1518,10 @@ class _MenuValue extends StatelessWidget {
       onSelected: onSelected,
       itemBuilder: (_) => items,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5.5),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: p.surfaceAlt,
-          borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
-          border: Border.all(color: p.border),
+          borderRadius: BorderRadius.circular(999),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1508,8 +1607,7 @@ Future<void> _showValidationDialog(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: p.surfaceAlt,
-                      borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
-                      border: Border.all(color: p.border),
+                      borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
                     ),
                     child: SingleChildScrollView(
                       child: SelectableText(
@@ -1627,7 +1725,10 @@ class _PasteBackupSheetState extends ConsumerState<_PasteBackupSheet> {
                         final ok = await showConfirmDialog(
                           context,
                           title: tr('恢复备份？', 'Restore backup?'),
-                          message: tr('当前配置将被覆盖。', 'Current configuration will be replaced.'),
+                          message: tr(
+                            '当前配置将被覆盖。',
+                            'Current configuration will be replaced.',
+                          ),
                           confirmLabel: tr('恢复', 'Restore'),
                           danger: true,
                         );
@@ -1673,7 +1774,9 @@ class _AndroidAppPickerDialogState extends State<_AndroidAppPickerDialog> {
   Widget build(BuildContext context) {
     final q = _query.trim().toLowerCase();
     final filtered = widget.apps.where((app) {
-      if (!_showSystem && app.isSystem && !_selected.contains(app.packageName)) {
+      if (!_showSystem &&
+          app.isSystem &&
+          !_selected.contains(app.packageName)) {
         return false;
       }
       if (q.isEmpty) return true;

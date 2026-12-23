@@ -16,8 +16,9 @@ import '../../core/models/routing.dart';
 import '../../core/utils/local_dialog.dart';
 
 class ActivityPage extends ConsumerStatefulWidget {
-  const ActivityPage({super.key, this.active = true});
+  const ActivityPage({super.key, this.active = true, this.embedded = false});
   final bool active;
+  final bool embedded;
 
   @override
   ConsumerState<ActivityPage> createState() => _ActivityPageState();
@@ -110,7 +111,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     final p = context.palette;
     final isZh = context.isZh;
     final wide = MediaQuery.sizeOf(context).width >= 960;
-    final hPad = wide ? 28.0 : 16.0;
+    final hPad = wide ? 32.0 : 16.0;
     final connected = state.engineStatus == EngineStatus.connected;
     final visibleLogs = _tab == 1 ? _filteredLogs(telemetry.logs) : const <LogEntry>[];
     ref.listen<EngineStatus>(
@@ -125,17 +126,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       },
     );
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(hPad, wide ? 14 : 6, hPad, 0),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1120),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              RoutaPageBar(
-                title: tr('监控', 'Activity'),
-                actions: _tab == 0
+    final actions = _tab == 0
                     ? [
                         IconButton(
                           tooltip: _paused
@@ -177,8 +168,30 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                           onPressed: telemetry.logs.isEmpty ? null : controller.clearLogs,
                           icon: Icon(Icons.delete_sweep_outlined, size: 20, color: p.textSecondary),
                         ),
-                      ],
-              ),
+                      ];
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        hPad,
+        widget.embedded ? 0 : (wide ? 14 : 6),
+        hPad,
+        0,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1120),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!widget.embedded)
+                RoutaPageBar(
+                  title: tr('监控', 'Monitor'),
+                  actions: actions,
+                )
+              else
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+                ),
               const SizedBox(height: 4),
               _FullTabBar(
                 index: _tab,
@@ -551,9 +564,8 @@ class _ConnectionTile extends StatelessWidget {
     final c = connection;
     final elapsed = DateTime.now().difference(c.start);
     return RoutaCard(
-      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+      padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
       onTap: onTap,
-      borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

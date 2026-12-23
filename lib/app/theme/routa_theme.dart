@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
-/// Semantic color tokens for Routa's obsidian-precision interface.
+/// Semantic color tokens for Routa's Material 3 interface.
 @immutable
 class RoutaPalette extends ThemeExtension<RoutaPalette> {
   const RoutaPalette({
@@ -47,10 +47,10 @@ class RoutaPalette extends ThemeExtension<RoutaPalette> {
 
   bool get isDark => brightness == Brightness.dark;
 
-  static const obsidian = Color(0xFF15181E);
-  static const emerald = Color(0xFF0FA97F);
-  static const cobalt = Color(0xFF356CF4);
-  static const amber = Color(0xFFD97E1F);
+  static const obsidian = Color(0xFF1B1F24);
+  static const emerald = Color(0xFF0E9F6E);
+  static const cobalt = Color(0xFF3367D6);
+  static const amber = Color(0xFFD97706);
 
   static const accentOptions = <AccentChoice>[
     AccentChoice('obsidian', '曜石', 'Obsidian', obsidian),
@@ -68,52 +68,64 @@ class RoutaPalette extends ThemeExtension<RoutaPalette> {
 
   static RoutaPalette light(Color accent) {
     final isObsidian = accent == obsidian;
-    final tunedAccent = isObsidian ? const Color(0xFF15181E) : Color.lerp(accent, Colors.black, 0.12)!;
+    final tunedAccent = isObsidian
+        ? const Color(0xFF1F2937)
+        : Color.lerp(accent, Colors.black, 0.08)!;
     return RoutaPalette(
       brightness: Brightness.light,
-      bg: const Color(0xFFF3F4F7),
+      bg: const Color(0xFFF3F5F9),
       surface: const Color(0xFFFFFFFF),
-      surfaceAlt: const Color(0xFFF1F3F7),
+      surfaceAlt: const Color(0xFFEDF0F6),
       surfaceRaised: const Color(0xFFFFFFFF),
-      border: const Color(0xFFE6E8EE),
-      borderStrong: const Color(0xFFD2D6DF),
-      text: const Color(0xFF111318),
-      textSecondary: const Color(0xFF4B5361),
-      muted: const Color(0xFF6F7787),
+      border: const Color(0xFFE2E6EF),
+      borderStrong: const Color(0xFFC8CEDB),
+      text: const Color(0xFF1A1C20),
+      textSecondary: const Color(0xFF5A606B),
+      muted: const Color(0xFF7A808C),
       accent: tunedAccent,
-      accentSoft: Color.alphaBlend(tunedAccent.withValues(alpha: isObsidian ? 0.07 : 0.10), Colors.white),
+      accentSoft: Color.alphaBlend(
+        tunedAccent.withValues(alpha: isObsidian ? 0.09 : 0.13),
+        Colors.white,
+      ),
       accentContrast: Colors.white,
-      success: const Color(0xFF108A64),
-      warning: const Color(0xFFC77B12),
-      danger: const Color(0xFFD93F3F),
-      shadow: const Color(0x100F172A),
-      track: const Color(0xFFE8EBF1),
+      success: const Color(0xFF1E8E5A),
+      warning: const Color(0xFFC77700),
+      danger: const Color(0xFFD93025),
+      shadow: const Color(0x141A1C20),
+      track: const Color(0xFFE4E8F0),
     );
   }
 
   static RoutaPalette dark(Color accent) {
     final isObsidian = accent == obsidian;
-    final brightAccent = isObsidian ? const Color(0xFFF2F4F8) : Color.lerp(accent, Colors.white, 0.18)!;
-    const surface = Color(0xFF12161E);
+    final brightAccent = isObsidian
+        ? const Color(0xFFDCE3EE)
+        : Color.lerp(accent, Colors.white, 0.38)!;
+    const surface = Color(0xFF191C21);
     return RoutaPalette(
       brightness: Brightness.dark,
-      bg: const Color(0xFF090B0F),
+      bg: const Color(0xFF0E1014),
       surface: surface,
-      surfaceAlt: const Color(0xFF1A202B),
-      surfaceRaised: const Color(0xFF202632),
-      border: const Color(0xFF1E2430),
-      borderStrong: const Color(0xFF2C3442),
-      text: const Color(0xFFF2F4F8),
-      textSecondary: const Color(0xFFAEB6C4),
-      muted: const Color(0xFF8A93A3),
+      surfaceAlt: const Color(0xFF23272E),
+      surfaceRaised: const Color(0xFF2B3038),
+      border: const Color(0xFF262A32),
+      borderStrong: const Color(0xFF3A404B),
+      text: const Color(0xFFE4E7EE),
+      textSecondary: const Color(0xFFB4BAC6),
+      muted: const Color(0xFF8D94A1),
       accent: brightAccent,
-      accentSoft: Color.alphaBlend(brightAccent.withValues(alpha: isObsidian ? 0.13 : 0.15), surface),
-      accentContrast: isObsidian ? const Color(0xFF0B0D11) : const Color(0xFF07110D),
-      success: const Color(0xFF34D399),
-      warning: const Color(0xFFF5B041),
-      danger: const Color(0xFFF87171),
-      shadow: const Color(0x55000000),
-      track: const Color(0xFF232A36),
+      accentSoft: Color.alphaBlend(
+        brightAccent.withValues(alpha: isObsidian ? 0.14 : 0.18),
+        surface,
+      ),
+      accentContrast: isObsidian
+          ? const Color(0xFF101418)
+          : const Color(0xFF101418),
+      success: const Color(0xFF7ADBA4),
+      warning: const Color(0xFFF7B955),
+      danger: const Color(0xFFFF8A80),
+      shadow: const Color(0x66000000),
+      track: const Color(0xFF2E333C),
     );
   }
 
@@ -195,13 +207,12 @@ class AccentChoice {
 }
 
 class RoutaTheme {
-  /// Global concentric radius tokens (outer = inner + padding):
-  /// XS micro badges, SM inner controls, MD segmented/input shells, LG cards.
-  static const double radiusXs = 6;
-  static const double radiusSm = 10;
-  static const double radiusMd = 14;
-  static const double radiusLg = 20;
-  static const double gap = 12;
+  /// Global concentric radius tokens (outer = inner + padding).
+  static const double radiusXs = 8;
+  static const double radiusSm = 12;
+  static const double radiusMd = 16;
+  static const double radiusLg = 24;
+  static const double gap = 16;
 
   /// Consolas exists on Windows; Android/iOS fall back to their system
   /// monospace families so numeric columns stay aligned everywhere.
@@ -212,29 +223,39 @@ class RoutaTheme {
     if (Platform.isMacOS) return 'Menlo';
     return 'monospace';
   }
+
   static const List<FontFeature> tabular = [FontFeature.tabularFigures()];
 
   static ThemeData light(Color accent) => _base(RoutaPalette.light(accent));
   static ThemeData dark(Color accent) => _base(RoutaPalette.dark(accent));
 
   static ThemeData _base(RoutaPalette p) {
-    final seed = ColorScheme.fromSeed(seedColor: p.accent, brightness: p.brightness);
+    final seed = ColorScheme.fromSeed(
+      seedColor: p.accent,
+      brightness: p.brightness,
+    );
     final scheme = seed.copyWith(
       primary: p.accent,
       onPrimary: p.accentContrast,
       primaryContainer: p.accentSoft,
       onPrimaryContainer: p.text,
-      secondary: p.accent,
-      onSecondary: p.accentContrast,
+      secondary: p.textSecondary,
+      onSecondary: p.isDark ? p.bg : Colors.white,
       secondaryContainer: p.surfaceAlt,
       onSecondaryContainer: p.text,
       tertiary: p.success,
       onTertiary: Colors.white,
-      tertiaryContainer: Color.alphaBlend(p.success.withValues(alpha: 0.14), p.surface),
+      tertiaryContainer: Color.alphaBlend(
+        p.success.withValues(alpha: 0.16),
+        p.surface,
+      ),
       onTertiaryContainer: p.text,
       error: p.danger,
       onError: Colors.white,
-      errorContainer: Color.alphaBlend(p.danger.withValues(alpha: 0.12), p.surface),
+      errorContainer: Color.alphaBlend(
+        p.danger.withValues(alpha: 0.14),
+        p.surface,
+      ),
       onErrorContainer: p.danger,
       surface: p.surface,
       onSurface: p.text,
@@ -255,20 +276,25 @@ class RoutaTheme {
     final baseText = Typography.material2021(platform: TargetPlatform.android)
         .black
         .apply(bodyColor: p.text, displayColor: p.text);
-    TextStyle t(double size, FontWeight w, {double? height, double? spacing, Color? color}) => TextStyle(
-          fontSize: size,
-          fontWeight: w,
-          height: height,
-          letterSpacing: spacing,
-          color: color ?? p.text,
-          decoration: TextDecoration.none,
-        );
+    TextStyle t(
+      double size,
+      FontWeight w, {
+      double? height,
+      double? spacing,
+      Color? color,
+    }) => TextStyle(
+      fontSize: size,
+      fontWeight: w,
+      height: height,
+      letterSpacing: spacing,
+      color: color ?? p.text,
+      decoration: TextDecoration.none,
+    );
 
     final cardShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radiusLg),
-      side: BorderSide(color: p.border),
     );
-    final controlShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusSm));
+    final pillShape = const StadiumBorder();
 
     return ThemeData(
       useMaterial3: true,
@@ -276,24 +302,29 @@ class RoutaTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: p.bg,
       canvasColor: p.bg,
-      splashFactory: InkRipple.splashFactory,
+      splashFactory: InkSparkle.splashFactory,
       visualDensity: VisualDensity.standard,
       extensions: [p],
       textTheme: baseText.copyWith(
-        displayLarge: t(34, FontWeight.w700, height: 1.1, spacing: -0.8),
-        displayMedium: t(28, FontWeight.w700, height: 1.15, spacing: -0.5),
-        displaySmall: t(22, FontWeight.w700, height: 1.2, spacing: -0.35),
-        headlineMedium: t(20, FontWeight.w700, height: 1.25, spacing: -0.25),
-        headlineSmall: t(17, FontWeight.w700, height: 1.3),
-        titleLarge: t(15.5, FontWeight.w700, height: 1.3),
-        titleMedium: t(14, FontWeight.w600, height: 1.35),
-        titleSmall: t(13, FontWeight.w600, height: 1.35),
-        bodyLarge: t(14, FontWeight.w400, height: 1.45),
-        bodyMedium: t(13, FontWeight.w400, height: 1.45),
-        bodySmall: t(12, FontWeight.w400, height: 1.4, color: p.textSecondary),
-        labelLarge: t(13, FontWeight.w600, height: 1.2),
-        labelMedium: t(12, FontWeight.w500, height: 1.2),
-        labelSmall: t(11, FontWeight.w500, height: 1.2, color: p.muted),
+        displayLarge: t(40, FontWeight.w600, height: 1.12, spacing: -0.6),
+        displayMedium: t(34, FontWeight.w600, height: 1.15, spacing: -0.4),
+        displaySmall: t(30, FontWeight.w600, height: 1.2, spacing: -0.2),
+        headlineMedium: t(26, FontWeight.w600, height: 1.25),
+        headlineSmall: t(22, FontWeight.w600, height: 1.3),
+        titleLarge: t(20, FontWeight.w600, height: 1.3),
+        titleMedium: t(16, FontWeight.w600, height: 1.35),
+        titleSmall: t(14, FontWeight.w600, height: 1.4),
+        bodyLarge: t(15, FontWeight.w400, height: 1.5),
+        bodyMedium: t(14, FontWeight.w400, height: 1.5),
+        bodySmall: t(
+          12.5,
+          FontWeight.w400,
+          height: 1.45,
+          color: p.textSecondary,
+        ),
+        labelLarge: t(14, FontWeight.w600, height: 1.3),
+        labelMedium: t(12.5, FontWeight.w500, height: 1.3),
+        labelSmall: t(11.5, FontWeight.w500, height: 1.3, color: p.muted),
       ),
       dividerTheme: DividerThemeData(color: p.border, thickness: 1, space: 1),
       cardTheme: CardThemeData(
@@ -311,135 +342,198 @@ class RoutaTheme {
           disabledBackgroundColor: p.track,
           disabledForegroundColor: p.muted,
           elevation: 0,
-          shape: controlShape,
-          minimumSize: const Size(0, 40),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+          shape: pillShape,
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          textStyle: const TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: p.textSecondary,
-          shape: controlShape,
-          minimumSize: const Size(0, 36),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          foregroundColor: p.accent,
+          shape: pillShape,
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: p.text,
           side: BorderSide(color: p.borderStrong),
-          shape: controlShape,
-          minimumSize: const Size(0, 40),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+          shape: pillShape,
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          textStyle: const TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: p.surface,
+          backgroundColor: p.surfaceRaised,
           foregroundColor: p.text,
-          elevation: 1,
+          elevation: 0,
           shadowColor: p.shadow,
-          shape: controlShape,
-          minimumSize: const Size(0, 40),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+          shape: pillShape,
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          textStyle: const TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          shape: const WidgetStatePropertyAll(CircleBorder()),
+          minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? p.muted.withValues(alpha: 0.45)
+                : p.textSecondary,
+          ),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        height: 62,
+        height: 80,
         indicatorColor: p.accentSoft,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
-            size: 22,
-            color: states.contains(WidgetState.selected) ? p.accent : p.muted,
+            size: 24,
+            color: states.contains(WidgetState.selected)
+                ? p.accent
+                : p.textSecondary,
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
-            fontSize: 11,
-            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-            color: states.contains(WidgetState.selected) ? p.accent : p.muted,
+            fontSize: 12,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? p.accent
+                : p.textSecondary,
           ),
         ),
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: p.surface,
         indicatorColor: p.accentSoft,
-        selectedIconTheme: IconThemeData(color: p.accent, size: 21),
-        unselectedIconTheme: IconThemeData(color: p.muted, size: 21),
-        selectedLabelTextStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: p.text),
-        unselectedLabelTextStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: p.muted),
+        selectedIconTheme: IconThemeData(color: p.accent, size: 24),
+        unselectedIconTheme: IconThemeData(color: p.textSecondary, size: 24),
+        selectedLabelTextStyle: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: p.accent,
+        ),
+        unselectedLabelTextStyle: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: p.textSecondary,
+        ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
-          shape: WidgetStatePropertyAll(controlShape),
+          shape: const WidgetStatePropertyAll(StadiumBorder()),
           side: WidgetStateProperty.resolveWith(
             (states) => BorderSide(
-              color: states.contains(WidgetState.selected) ? p.accent.withValues(alpha: 0.5) : p.border,
+              color: states.contains(WidgetState.selected)
+                  ? Colors.transparent
+                  : p.border,
             ),
           ),
           backgroundColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.selected) ? p.accentSoft : p.surface,
+            (states) => states.contains(WidgetState.selected)
+                ? p.accentSoft
+                : p.surface,
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.disabled)
                 ? p.muted
-                : (states.contains(WidgetState.selected) ? p.accent : p.textSecondary),
+                : (states.contains(WidgetState.selected)
+                      ? p.accent
+                      : p.textSecondary),
           ),
-          textStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-          visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
+          textStyle: const WidgetStatePropertyAll(
+            TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          ),
+          visualDensity: const VisualDensity(horizontal: 0, vertical: 0),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: p.surfaceAlt,
-        isDense: true,
-        hintStyle: TextStyle(color: p.muted, fontSize: 13),
-        labelStyle: TextStyle(color: p.textSecondary, fontSize: 13),
-        floatingLabelStyle: TextStyle(color: p.accent, fontSize: 12.5),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+        isDense: false,
+        hintStyle: TextStyle(color: p.muted, fontSize: 14),
+        labelStyle: TextStyle(color: p.textSecondary, fontSize: 14),
+        floatingLabelStyle: TextStyle(color: p.accent, fontSize: 13),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
-          borderSide: BorderSide(color: p.border),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
-          borderSide: BorderSide(color: p.border),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
-          borderSide: BorderSide(color: p.accent, width: 1.3),
+          borderSide: BorderSide(color: p.accent, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
-          borderSide: BorderSide(color: p.danger),
+          borderSide: BorderSide(color: p.danger, width: 1.5),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+          borderSide: BorderSide(color: p.danger, width: 2),
         ),
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? (p.isDark && p.accentContrast.computeLuminance() < 0.5 ? p.accentContrast : Colors.white) : (p.isDark ? p.textSecondary : Colors.white)),
-        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.accent : p.track),
-        trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.transparent : p.borderStrong),
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        thumbColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? (p.accent.computeLuminance() > 0.62
+                    ? p.accentContrast
+                    : Colors.white)
+              : (p.isDark ? p.textSecondary : Colors.white),
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.accent : p.track,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? Colors.transparent
+              : p.borderStrong,
+        ),
+        materialTapTargetSize: MaterialTapTargetSize.padded,
       ),
       checkboxTheme: CheckboxThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        side: BorderSide(color: p.borderStrong, width: 1.5),
-        fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.accent : Colors.transparent),
+        side: BorderSide(color: p.borderStrong, width: 1.6),
+        fillColor: WidgetStateProperty.resolveWith(
+          (s) =>
+              s.contains(WidgetState.selected) ? p.accent : Colors.transparent,
+        ),
         checkColor: WidgetStatePropertyAll(p.accentContrast),
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: p.accent,
@@ -448,30 +542,54 @@ class RoutaTheme {
       listTileTheme: ListTileThemeData(
         iconColor: p.textSecondary,
         textColor: p.text,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusSm)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        minVerticalPadding: 10,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+        ),
+        titleTextStyle: t(15, FontWeight.w500),
+        subtitleTextStyle: t(12.5, FontWeight.w400, color: p.textSecondary),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: p.surfaceAlt,
         selectedColor: p.accentSoft,
-        side: BorderSide(color: p.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusSm)),
-        labelStyle: TextStyle(fontSize: 12.5, color: p.textSecondary),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        disabledColor: p.surfaceAlt,
+        side: const BorderSide(color: Colors.transparent),
+        shape: const StadiumBorder(),
+        labelStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: p.textSecondary,
+        ),
+        secondaryLabelStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: p.accent,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: p.isDark ? p.surfaceRaised : p.text,
-        contentTextStyle: TextStyle(color: p.isDark ? p.text : Colors.white, fontSize: 13),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusMd)),
+        contentTextStyle: TextStyle(
+          color: p.isDark ? p.text : Colors.white,
+          fontSize: 14,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         elevation: 0,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusLg),
-          side: BorderSide(color: p.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        titleTextStyle: t(22, FontWeight.w600, height: 1.3),
+        contentTextStyle: t(
+          14,
+          FontWeight.w400,
+          height: 1.5,
+          color: p.textSecondary,
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -483,26 +601,25 @@ class RoutaTheme {
         showDragHandle: true,
         dragHandleColor: p.borderStrong,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(radiusLg)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: p.surface,
+        color: p.surfaceRaised,
         surfaceTintColor: Colors.transparent,
         elevation: 2,
         shadowColor: p.shadow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusMd),
-          side: BorderSide(color: p.border),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
           color: p.isDark ? p.surfaceRaised : p.text,
           borderRadius: BorderRadius.circular(radiusXs),
-          border: Border.all(color: p.border),
         ),
-        textStyle: TextStyle(color: p.isDark ? p.text : Colors.white, fontSize: 12),
+        textStyle: TextStyle(
+          color: p.isDark ? p.text : Colors.white,
+          fontSize: 12,
+        ),
         waitDuration: const Duration(milliseconds: 450),
       ),
     );

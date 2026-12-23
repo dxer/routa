@@ -12,7 +12,7 @@ import 'package:routa/core/routing/rule_set_manager.dart';
 import 'package:routa/core/storage/app_repository.dart';
 
 void main() {
-  testWidgets('Routa shell renders 5 main navigation destinations', (WidgetTester tester) async {
+  testWidgets('Routa shell renders 4 main navigation destinations with monitor in home', (WidgetTester tester) async {
     final repo = await tester.runAsync(() => AppRepository.load());
     final tempDir = Directory.systemTemp.createTempSync('routa_widget_test_');
     addTearDown(() {
@@ -37,18 +37,20 @@ void main() {
     expect(find.text('首页'), findsAtLeastNWidgets(1));
     expect(find.text('节点'), findsAtLeastNWidgets(1));
     expect(find.text('分流'), findsAtLeastNWidgets(1));
-    expect(find.text('监控'), findsAtLeastNWidgets(1));
     expect(find.text('设置'), findsAtLeastNWidgets(1));
+    expect(find.text('监控'), findsAtLeastNWidgets(1));
+
+    // Monitoring is hosted inside Home as a secondary tab.
+    await tester.tap(find.text('监控').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('概览'), findsAtLeastNWidgets(1));
 
     await tester.tap(find.text('节点').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
     await tester.tap(find.text('分流').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.tap(find.text('监控').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
@@ -59,7 +61,7 @@ void main() {
     await tester.runAsync(() => engine.dispose());
   });
 
-  testWidgets('Populated 5 tabs have no layout overflow on narrow phone (360x780)', (WidgetTester tester) async {
+  testWidgets('Populated 4 tabs and home monitor have no layout overflow on narrow phone (360x780)', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -96,11 +98,16 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 4));
 
-    for (final tab in ['首页', '节点', '分流', '监控', '设置']) {
+    for (final tab in ['首页', '节点', '分流', '设置']) {
       await tester.tap(find.text(tab).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
     }
+    await tester.tap(find.text('首页').last);
+    await tester.pump();
+    await tester.tap(find.text('监控').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
 
     // Check English mode and dark theme on the same narrow viewport too.
     container.read(appControllerProvider.notifier).setLanguage('en');
@@ -109,11 +116,16 @@ void main() {
         );
     await tester.pump();
     await tester.pump(const Duration(seconds: 4));
-    for (final tab in ['Home', 'Proxies', 'Routing', 'Activity', 'Settings']) {
+    for (final tab in ['Home', 'Proxies', 'Routing', 'Settings']) {
       await tester.tap(find.text(tab).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
     }
+    await tester.tap(find.text('Home').last);
+    await tester.pump();
+    await tester.tap(find.text('Monitor').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
 
     await tester.runAsync(() => engine.dispose());
   });

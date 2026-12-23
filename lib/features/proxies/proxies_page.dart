@@ -54,7 +54,11 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
     });
   }
 
-  Future<void> _testSection(String key, List<ProxyNode> nodes, AppController controller) async {
+  Future<void> _testSection(
+    String key,
+    List<ProxyNode> nodes,
+    AppController controller,
+  ) async {
     if (_testingKeys.contains(key) || nodes.isEmpty) return;
     setState(() => _testingKeys.add(key));
     try {
@@ -102,21 +106,28 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
     return true;
   }
 
-  Future<void> _editSubscription(Subscription sub, AppController controller) async {
-    final result = await showDialog<
-        ({
-          String name,
-          String url,
-          String userAgent,
-          Map<String, String> headers,
-          int autoUpdateMinutes
-        })>(
-      context: context,
-      builder: (_) => _SubscriptionEditorDialog(subscription: sub),
-    );
+  Future<void> _editSubscription(
+    Subscription sub,
+    AppController controller,
+  ) async {
+    final result =
+        await showDialog<
+          ({
+            String name,
+            String url,
+            String userAgent,
+            Map<String, String> headers,
+            int autoUpdateMinutes,
+          })
+        >(
+          context: context,
+          builder: (_) => _SubscriptionEditorDialog(subscription: sub),
+        );
     if (result == null) return;
-    final urlChanged = result.url.trim().isNotEmpty && result.url.trim() != (sub.url ?? '');
-    final fetchChanged = result.userAgent.trim() != sub.userAgent.trim() ||
+    final urlChanged =
+        result.url.trim().isNotEmpty && result.url.trim() != (sub.url ?? '');
+    final fetchChanged =
+        result.userAgent.trim() != sub.userAgent.trim() ||
         !_sameHeaders(result.headers, sub.extraHeaders);
     controller.editSubscription(
       sub.id,
@@ -131,11 +142,16 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
     }
   }
 
-  Future<void> _deleteSubscription(Subscription sub, AppController controller) async {
+  Future<void> _deleteSubscription(
+    Subscription sub,
+    AppController controller,
+  ) async {
     final ok = await showConfirmDialog(
       context,
       title: trArgs('删除「{0}」？', 'Delete "{0}"?', [sub.name]),
-      message: trArgs('将移除该订阅的 {0} 个节点。', '{0} nodes will be removed.', [sub.nodes.length]),
+      message: trArgs('将移除该订阅的 {0} 个节点。', '{0} nodes will be removed.', [
+        sub.nodes.length,
+      ]),
       confirmLabel: tr('删除', 'Delete'),
       danger: true,
     );
@@ -169,12 +185,13 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
 
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 960;
-    final hPad = wide ? 28.0 : 16.0;
+    final hPad = wide ? 32.0 : 16.0;
     final q = _query.trim().toLowerCase();
     final autoSelected = connected
-        ? state.groupSelections[SingboxConfigCompiler.proxyTag] == SingboxConfigCompiler.autoTag
+        ? state.groupSelections[SingboxConfigCompiler.proxyTag] ==
+              SingboxConfigCompiler.autoTag
         : (state.settings.selectedNodeTag == null ||
-            state.settings.selectedNodeTag == SingboxConfigCompiler.autoTag);
+              state.settings.selectedNodeTag == SingboxConfigCompiler.autoTag);
 
     bool nodeVisible(ProxyNode n) {
       if (!_matchesNode(n, q)) return false;
@@ -189,7 +206,9 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
       if (_sort == _NodeSort.order || list.length < 2) return list;
       final copy = List<ProxyNode>.of(list);
       if (_sort == _NodeSort.name) {
-        copy.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        copy.sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
       } else {
         copy.sort((a, b) {
           final la = state.latencies[a.tag];
@@ -223,17 +242,30 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                         IconButton(
                           tooltip: tr('扫码导入', 'Scan QR'),
                           onPressed: () => scanAndImport(context, ref),
-                          icon: Icon(Icons.qr_code_scanner_rounded, size: 20, color: p.textSecondary),
+                          icon: Icon(
+                            Icons.qr_code_scanner_rounded,
+                            size: 20,
+                            color: p.textSecondary,
+                          ),
                         ),
                         IconButton(
                           tooltip: tr('添加订阅', 'Add subscription'),
                           onPressed: () => showAddSubscriptionSheet(context),
-                          icon: Icon(Icons.add_link_rounded, size: 21, color: p.textSecondary),
+                          icon: Icon(
+                            Icons.add_link_rounded,
+                            size: 21,
+                            color: p.textSecondary,
+                          ),
                         ),
                         IconButton(
                           tooltip: tr('新建节点组', 'New group'),
-                          onPressed: () => showCustomGroupEditorSheet(context, ref),
-                          icon: Icon(Icons.workspaces_outlined, size: 20, color: p.textSecondary),
+                          onPressed: () =>
+                              showCustomGroupEditorSheet(context, ref),
+                          icon: Icon(
+                            Icons.workspaces_outlined,
+                            size: 20,
+                            color: p.textSecondary,
+                          ),
                         ),
                         PopupMenuButton<String>(
                           tooltip: tr('更多', 'More'),
@@ -244,15 +276,24 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                               showNodeEditorSheet(context, ref);
                             }
                           },
-                          icon: Icon(Icons.more_vert_rounded, size: 20, color: p.textSecondary),
+                          icon: Icon(
+                            Icons.more_vert_rounded,
+                            size: 20,
+                            color: p.textSecondary,
+                          ),
                           itemBuilder: (_) => [
                             if (hasRemote)
                               PopupMenuItem(
                                 value: 'update_all',
                                 enabled: !_updatingAll,
-                                child: Text(tr('更新全部订阅', 'Update all subscriptions')),
+                                child: Text(
+                                  tr('更新全部订阅', 'Update all subscriptions'),
+                                ),
                               ),
-                            PopupMenuItem(value: 'node', child: Text(tr('手动添加节点', 'Add node manually'))),
+                            PopupMenuItem(
+                              value: 'node',
+                              child: Text(tr('手动添加节点', 'Add node manually')),
+                            ),
                           ],
                         ),
                       ],
@@ -263,7 +304,10 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                         child: EmptyState(
                           icon: Icons.hub_outlined,
                           title: tr('暂无订阅', 'No subscriptions'),
-                          description: tr('导入订阅或创建自定义节点组', 'Import a subscription or create a group'),
+                          description: tr(
+                            '导入订阅或创建自定义节点组',
+                            'Import a subscription or create a group',
+                          ),
                           action: Wrap(
                             spacing: 8,
                             runSpacing: 8,
@@ -272,7 +316,8 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                               RoutaButton(
                                 label: tr('导入订阅', 'Import'),
                                 icon: Icons.add_link_rounded,
-                                onPressed: () => showAddSubscriptionSheet(context),
+                                onPressed: () =>
+                                    showAddSubscriptionSheet(context),
                               ),
                               RoutaButton(
                                 label: tr('示例数据', 'Demo'),
@@ -289,12 +334,23 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                         controller: _searchCtrl,
                         onChanged: (v) => setState(() => _query = v),
                         decoration: InputDecoration(
-                          hintText: tr('搜索订阅 / 节点组 / 节点', 'Search subscriptions / groups / nodes'),
-                          prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.muted),
+                          hintText: tr(
+                            '搜索订阅 / 节点组 / 节点',
+                            'Search subscriptions / groups / nodes',
+                          ),
+                          prefixIcon: Icon(
+                            Icons.search_rounded,
+                            size: 18,
+                            color: p.muted,
+                          ),
                           suffixIcon: _query.isEmpty
                               ? null
                               : IconButton(
-                                  icon: Icon(Icons.close_rounded, size: 16, color: p.muted),
+                                  icon: Icon(
+                                    Icons.close_rounded,
+                                    size: 16,
+                                    color: p.muted,
+                                  ),
                                   onPressed: () {
                                     _searchCtrl.clear();
                                     setState(() => _query = '');
@@ -323,7 +379,9 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                               active: _onlyAvailable,
                               onTap: () {
                                 hapticSelect();
-                                setState(() => _onlyAvailable = !_onlyAvailable);
+                                setState(
+                                  () => _onlyAvailable = !_onlyAvailable,
+                                );
                               },
                             ),
                             const SizedBox(width: 6),
@@ -345,7 +403,9 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                           nodeCount: enabledNodes.length,
                           onTap: () {
                             hapticSelect();
-                            controller.selectTarget(SingboxConfigCompiler.autoTag);
+                            controller.selectTarget(
+                              SingboxConfigCompiler.autoTag,
+                            );
                           },
                         ),
                         const SizedBox(height: 10),
@@ -369,123 +429,199 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                     children: [
                       // Custom node groups (with explicit "节点组" badge)
                       for (final group in customGroups) ...[
-                        Builder(builder: (context) {
-                          final key = 'grp:${group.id}';
-                          final memberTags = group.resolveMembers(enabledNodes).toSet();
-                          final groupNodes = enabledNodes.where((n) => memberTags.contains(n.tag)).toList();
-                          final nameMatch = q.isEmpty || group.name.toLowerCase().contains(q);
-                          final filteredNodes = sortNodes(groupNodes.where(nodeVisible).toList());
-                          if (q.isNotEmpty && !nameMatch && filteredNodes.isEmpty) {
-                            return const SizedBox.shrink();
-                          }
-                          final isExpanded = _expanded.contains(key) || (q.isNotEmpty && filteredNodes.isNotEmpty);
-                          final groupTag = SingboxConfigCompiler.customGroupTag(group.id);
-                          final groupSelected = connected
-                              ? state.groupSelections[SingboxConfigCompiler.proxyTag] == groupTag
-                              : state.settings.selectedNodeTag == groupTag;
+                        Builder(
+                          builder: (context) {
+                            final key = 'grp:${group.id}';
+                            final memberTags = group
+                                .resolveMembers(enabledNodes)
+                                .toSet();
+                            final groupNodes = enabledNodes
+                                .where((n) => memberTags.contains(n.tag))
+                                .toList();
+                            final nameMatch =
+                                q.isEmpty ||
+                                group.name.toLowerCase().contains(q);
+                            final filteredNodes = sortNodes(
+                              groupNodes.where(nodeVisible).toList(),
+                            );
+                            if (q.isNotEmpty &&
+                                !nameMatch &&
+                                filteredNodes.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            final isExpanded =
+                                _expanded.contains(key) ||
+                                (q.isNotEmpty && filteredNodes.isNotEmpty);
+                            final groupTag =
+                                SingboxConfigCompiler.customGroupTag(group.id);
+                            final groupSelected = connected
+                                ? state.groupSelections[SingboxConfigCompiler
+                                          .proxyTag] ==
+                                      groupTag
+                                : state.settings.selectedNodeTag == groupTag;
 
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: _GroupSectionCard(
-                              group: group,
-                              totalCount: groupNodes.length,
-                              nodes: filteredNodes,
-                              expanded: isExpanded,
-                              testing: _testingKeys.contains(key),
-                              canTest: connected && groupNodes.isNotEmpty,
-                              selectedAsExit: groupSelected,
-                              compact: false,
-                              state: state,
-                              onToggleExpand: () => _toggleExpand(key, allow: true),
-                              onTestAll: () => _testSection(key, groupNodes, controller),
-                              onSetExit: () {
-                                hapticSelect();
-                                controller.selectTarget(groupTag);
-                              },
-                              onEdit: () => showCustomGroupEditorSheet(context, ref, group: group),
-                              onDelete: () async {
-                                final ok = await showConfirmDialog(
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: _GroupSectionCard(
+                                group: group,
+                                totalCount: groupNodes.length,
+                                nodes: filteredNodes,
+                                expanded: isExpanded,
+                                testing: _testingKeys.contains(key),
+                                canTest: connected && groupNodes.isNotEmpty,
+                                selectedAsExit: groupSelected,
+                                compact: false,
+                                state: state,
+                                onToggleExpand: () =>
+                                    _toggleExpand(key, allow: true),
+                                onTestAll: () =>
+                                    _testSection(key, groupNodes, controller),
+                                onSetExit: () {
+                                  hapticSelect();
+                                  controller.selectTarget(groupTag);
+                                },
+                                onEdit: () => showCustomGroupEditorSheet(
                                   context,
-                                  title: trArgs('删除「{0}」？', 'Delete "{0}"?', [group.name]),
-                                  message: tr('引用该组的场景与规则将回退至默认代理。', 'References will fall back to default proxy.'),
-                                  confirmLabel: tr('删除', 'Delete'),
-                                  danger: true,
-                                );
-                                if (ok) {
-                                  controller.deleteCustomGroup(group.id);
-                                  if (mounted) setState(() => _expanded.remove(key));
-                                }
-                              },
-                              onSelectNode: (node) {
-                                hapticSelect();
-                                controller.selectTarget(node.tag, group: groupTag);
-                              },
-                              onTestNode: connected ? (node) => controller.testNodeDelay(node.tag) : null,
-                              onShowNode: (node) => showNodeDetailSheet(
-                                context,
-                                node,
-                                onEdit: () => showNodeEditorSheet(context, ref, node: node),
+                                  ref,
+                                  group: group,
+                                ),
+                                onDelete: () async {
+                                  final ok = await showConfirmDialog(
+                                    context,
+                                    title: trArgs('删除「{0}」？', 'Delete "{0}"?', [
+                                      group.name,
+                                    ]),
+                                    message: tr(
+                                      '引用该组的场景与规则将回退至默认代理。',
+                                      'References will fall back to default proxy.',
+                                    ),
+                                    confirmLabel: tr('删除', 'Delete'),
+                                    danger: true,
+                                  );
+                                  if (ok) {
+                                    controller.deleteCustomGroup(group.id);
+                                    if (mounted) {
+                                      setState(() => _expanded.remove(key));
+                                    }
+                                  }
+                                },
+                                onSelectNode: (node) {
+                                  hapticSelect();
+                                  controller.selectTarget(
+                                    node.tag,
+                                    group: groupTag,
+                                  );
+                                },
+                                onTestNode: connected
+                                    ? (node) =>
+                                          controller.testNodeDelay(node.tag)
+                                    : null,
+                                onShowNode: (node) => showNodeDetailSheet(
+                                  context,
+                                  node,
+                                  onEdit: () => showNodeEditorSheet(
+                                    context,
+                                    ref,
+                                    node: node,
+                                  ),
+                                ),
+                                activeNodeTag:
+                                    state.groupSelections[groupTag] ??
+                                    (groupSelected
+                                        ? state.activeNodeTag
+                                        : null),
+                                connected: connected,
                               ),
-                              activeNodeTag: state.groupSelections[groupTag] ??
-                                  (groupSelected ? state.activeNodeTag : null),
-                              connected: connected,
-                            ),
-                          );
-                        }),
+                            );
+                          },
+                        ),
                       ],
                       // All subscriptions (enabled & disabled; disabled cannot expand)
                       for (final sub in subs) ...[
-                        Builder(builder: (context) {
-                          final key = 'sub:${sub.id}';
-                          final nameMatch = q.isEmpty || sub.name.toLowerCase().contains(q);
-                          final filteredNodes = sortNodes(sub.nodes.where(nodeVisible).toList());
-                          if (q.isNotEmpty && !nameMatch && filteredNodes.isEmpty) {
-                            return const SizedBox.shrink();
-                          }
-                          final isExpanded = sub.enabled && (_expanded.contains(key) || (q.isNotEmpty && filteredNodes.isNotEmpty));
+                        Builder(
+                          builder: (context) {
+                            final key = 'sub:${sub.id}';
+                            final nameMatch =
+                                q.isEmpty || sub.name.toLowerCase().contains(q);
+                            final filteredNodes = sortNodes(
+                              sub.nodes.where(nodeVisible).toList(),
+                            );
+                            if (q.isNotEmpty &&
+                                !nameMatch &&
+                                filteredNodes.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            final isExpanded =
+                                sub.enabled &&
+                                (_expanded.contains(key) ||
+                                    (q.isNotEmpty && filteredNodes.isNotEmpty));
 
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: _SubscriptionSectionCard(
-                              subscription: sub,
-                              nodes: filteredNodes,
-                              expanded: isExpanded,
-                              testing: _testingKeys.contains(key),
-                              updating: _updatingSubIds.contains(sub.id),
-                              canTest: connected && sub.enabled && sub.nodes.isNotEmpty,
-                              compact: false,
-                              state: state,
-                              onToggleExpand: () => _toggleExpand(key, allow: sub.enabled),
-                              onToggleEnabled: (enabled) {
-                                hapticSelect();
-                                if (!enabled) {
-                                  setState(() => _expanded.remove(key));
-                                }
-                                controller.toggleSubscription(sub.id, enabled);
-                              },
-                              onTestAll: () => _testSection(key, sub.nodes, controller),
-                              onUpdate: sub.url == null ? null : () => _updateSingle(sub, controller),
-                              onEdit: () => _editSubscription(sub, controller),
-                              onCopy: sub.url == null ? null : () => _copySubUrl(sub),
-                              onDelete: () => _deleteSubscription(sub, controller),
-                              onSelectNode: (node) {
-                                hapticSelect();
-                                controller.selectTarget(node.tag);
-                              },
-                              onTestNode: connected && sub.enabled ? (node) => controller.testNodeDelay(node.tag) : null,
-                              onShowNode: (node) => showNodeDetailSheet(
-                                context,
-                                node,
-                                onEdit: () => showNodeEditorSheet(context, ref, node: node),
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: _SubscriptionSectionCard(
+                                subscription: sub,
+                                nodes: filteredNodes,
+                                expanded: isExpanded,
+                                testing: _testingKeys.contains(key),
+                                updating: _updatingSubIds.contains(sub.id),
+                                canTest:
+                                    connected &&
+                                    sub.enabled &&
+                                    sub.nodes.isNotEmpty,
+                                compact: false,
+                                state: state,
+                                onToggleExpand: () =>
+                                    _toggleExpand(key, allow: sub.enabled),
+                                onToggleEnabled: (enabled) {
+                                  hapticSelect();
+                                  if (!enabled) {
+                                    setState(() => _expanded.remove(key));
+                                  }
+                                  controller.toggleSubscription(
+                                    sub.id,
+                                    enabled,
+                                  );
+                                },
+                                onTestAll: () =>
+                                    _testSection(key, sub.nodes, controller),
+                                onUpdate: sub.url == null
+                                    ? null
+                                    : () => _updateSingle(sub, controller),
+                                onEdit: () =>
+                                    _editSubscription(sub, controller),
+                                onCopy: sub.url == null
+                                    ? null
+                                    : () => _copySubUrl(sub),
+                                onDelete: () =>
+                                    _deleteSubscription(sub, controller),
+                                onSelectNode: (node) {
+                                  hapticSelect();
+                                  controller.selectTarget(node.tag);
+                                },
+                                onTestNode: connected && sub.enabled
+                                    ? (node) =>
+                                          controller.testNodeDelay(node.tag)
+                                    : null,
+                                onShowNode: (node) => showNodeDetailSheet(
+                                  context,
+                                  node,
+                                  onEdit: () => showNodeEditorSheet(
+                                    context,
+                                    ref,
+                                    node: node,
+                                  ),
+                                ),
+                                activeNodeTag: connected
+                                    ? (state.groupSelections[SingboxConfigCompiler
+                                                  .proxyTag] ==
+                                              SingboxConfigCompiler.autoTag
+                                          ? null
+                                          : state.activeNodeTag)
+                                    : state.settings.selectedNodeTag,
                               ),
-                              activeNodeTag: connected
-                                  ? (state.groupSelections[SingboxConfigCompiler.proxyTag] == SingboxConfigCompiler.autoTag
-                                      ? null
-                                      : state.activeNodeTag)
-                                  : state.settings.selectedNodeTag,
-                            ),
-                          );
-                        }),
+                            );
+                          },
+                        ),
                       ],
                     ],
                   ),
@@ -527,8 +663,12 @@ class _FilterChipButton extends StatelessWidget {
       ),
       backgroundColor: p.surface,
       selectedColor: p.accentSoft,
-      side: BorderSide(color: active ? p.accent.withValues(alpha: 0.45) : p.border),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(RoutaTheme.radiusSm)),
+      side: BorderSide(
+        color: active ? p.accent.withValues(alpha: 0.45) : p.border,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -537,7 +677,11 @@ class _FilterChipButton extends StatelessWidget {
 }
 
 class _SortMenu extends StatelessWidget {
-  const _SortMenu({required this.sort, required this.isZh, required this.onChanged});
+  const _SortMenu({
+    required this.sort,
+    required this.isZh,
+    required this.onChanged,
+  });
   final _NodeSort sort;
   final bool isZh;
   final ValueChanged<_NodeSort> onChanged;
@@ -560,7 +704,9 @@ class _SortMenu extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  mode == sort ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
+                  mode == sort
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_unchecked_rounded,
                   size: 16,
                   color: mode == sort ? p.accent : p.muted,
                 ),
@@ -575,19 +721,29 @@ class _SortMenu extends StatelessWidget {
           ),
       ],
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
-          border: Border.all(color: p.border),
+          color: p.surfaceAlt,
+          borderRadius: BorderRadius.circular(999),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.sort_rounded, size: 14, color: p.muted),
-            const SizedBox(width: 5),
-            Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: p.textSecondary)),
-            Icon(Icons.arrow_drop_down_rounded, size: 16, color: p.muted),
+            Icon(Icons.sort_rounded, size: 16, color: p.textSecondary),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: p.textSecondary,
+              ),
+            ),
+            Icon(
+              Icons.arrow_drop_down_rounded,
+              size: 18,
+              color: p.textSecondary,
+            ),
           ],
         ),
       ),
@@ -596,7 +752,11 @@ class _SortMenu extends StatelessWidget {
 }
 
 class _AutoTile extends StatelessWidget {
-  const _AutoTile({required this.selected, required this.nodeCount, required this.onTap});
+  const _AutoTile({
+    required this.selected,
+    required this.nodeCount,
+    required this.onTap,
+  });
   final bool selected;
   final int nodeCount;
   final VoidCallback onTap;
@@ -605,35 +765,52 @@ class _AutoTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return RoutaCard(
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-      borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       onTap: onTap,
       color: selected ? p.accentSoft : null,
-      border: Border.all(color: selected ? p.accent.withValues(alpha: 0.55) : p.border),
+      border: selected
+          ? Border.all(color: p.accent.withValues(alpha: 0.32))
+          : null,
       child: Row(
         children: [
           Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(RoutaTheme.radiusXs)),
-            child: Icon(Icons.auto_awesome_rounded, size: 17, color: p.accent),
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: p.accentSoft,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.auto_awesome_rounded, size: 20, color: p.accent),
           ),
-          const SizedBox(width: 11),
+          const SizedBox(width: 14),
           Expanded(
             child: Text(
               tr('自动优选', 'Auto select'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: selected ? p.accent : p.text),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 15,
+                color: selected ? p.accent : p.text,
+              ),
             ),
           ),
           const SizedBox(width: 6),
           Text(
             trArgs('{0} 节点', '{0} nodes', [nodeCount]),
-            style: TextStyle(fontSize: 11.5, color: p.muted, fontFeatures: RoutaTheme.tabular),
+            style: TextStyle(
+              fontSize: 11.5,
+              color: p.muted,
+              fontFeatures: RoutaTheme.tabular,
+            ),
           ),
           const SizedBox(width: 6),
-          RoutaPill(label: 'URLTest', color: p.accent, mono: true, fontSize: 10),
+          RoutaPill(
+            label: 'URLTest',
+            color: p.accent,
+            mono: true,
+            fontSize: 10,
+          ),
           if (selected) ...[
             const SizedBox(width: 6),
             Icon(Icons.check_circle_rounded, size: 17, color: p.accent),
@@ -654,12 +831,12 @@ class _GroupExitChip extends StatelessWidget {
     final p = context.palette;
     return Material(
       color: selected ? p.accent : p.accentSoft,
-      borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
         onTap: selected ? null : onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -734,28 +911,40 @@ class _GroupSectionCard extends StatelessWidget {
     final isAuto = group.kind == NodeGroupKind.urltest;
     final isFallback = group.kind == NodeGroupKind.fallback;
     final groupKindZh = isAuto ? '自动优选' : (isFallback ? '故障转移' : '手动选择');
-    final groupKindEn = isAuto ? 'URLTest' : (isFallback ? 'Failover' : 'Selector');
+    final groupKindEn = isAuto
+        ? 'URLTest'
+        : (isFallback ? 'Failover' : 'Selector');
 
     return RoutaCard(
       padding: EdgeInsets.zero,
-      borderRadius: BorderRadius.circular(RoutaTheme.radiusLg),
-      border: Border.all(color: selectedAsExit ? p.accent.withValues(alpha: 0.55) : p.border),
+      border: selectedAsExit
+          ? Border.all(color: p.accent.withValues(alpha: 0.35))
+          : null,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Material(
-            color: expanded ? Color.alphaBlend(p.accent.withValues(alpha: p.isDark ? 0.07 : 0.03), p.surface) : Colors.transparent,
+            color: expanded
+                ? Color.alphaBlend(
+                    p.accent.withValues(alpha: p.isDark ? 0.07 : 0.03),
+                    p.surface,
+                  )
+                : Colors.transparent,
             child: InkWell(
               onTap: onToggleExpand,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 2, 10),
+                padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
                 child: Row(
                   children: [
                     AnimatedRotation(
                       turns: expanded ? 0.25 : 0,
                       duration: const Duration(milliseconds: 160),
-                      child: Icon(Icons.chevron_right_rounded, size: 20, color: p.muted),
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: p.muted,
+                      ),
                     ),
                     const SizedBox(width: 4),
                     Expanded(
@@ -769,7 +958,11 @@ class _GroupSectionCard extends StatelessWidget {
                                   group.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: p.text),
+                                  style: TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.text,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 6),
@@ -782,10 +975,22 @@ class _GroupSectionCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            trArgs('{0} · {1} 节点{2}', '{3} · {1} nodes{4}', [groupKindZh, totalCount, activeNodeTag != null ? " · 当前 $activeNodeTag" : "", groupKindEn, activeNodeTag != null ? " · $activeNodeTag" : ""]),
+                            trArgs('{0} · {1} 节点{2}', '{3} · {1} nodes{4}', [
+                              groupKindZh,
+                              totalCount,
+                              activeNodeTag != null
+                                  ? " · 当前 $activeNodeTag"
+                                  : "",
+                              groupKindEn,
+                              activeNodeTag != null ? " · $activeNodeTag" : "",
+                            ]),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 11.5, color: p.muted, fontFeatures: RoutaTheme.tabular),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: p.textSecondary,
+                              fontFeatures: RoutaTheme.tabular,
+                            ),
                           ),
                         ],
                       ),
@@ -797,11 +1002,28 @@ class _GroupSectionCard extends StatelessWidget {
                       visualDensity: VisualDensity.compact,
                       onPressed: canTest && !testing ? onTestAll : null,
                       icon: testing
-                          ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: p.accent))
-                          : Icon(Icons.bolt_rounded, size: 20, color: canTest ? p.accent : p.muted.withValues(alpha: 0.5)),
+                          ? SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: p.accent,
+                              ),
+                            )
+                          : Icon(
+                              Icons.bolt_rounded,
+                              size: 20,
+                              color: canTest
+                                  ? p.accent
+                                  : p.muted.withValues(alpha: 0.5),
+                            ),
                     ),
                     PopupMenuButton<String>(
-                      icon: Icon(Icons.more_vert_rounded, size: 18, color: p.muted),
+                      icon: Icon(
+                        Icons.more_vert_rounded,
+                        size: 18,
+                        color: p.muted,
+                      ),
                       onSelected: (v) {
                         if (v == 'edit') {
                           onEdit();
@@ -810,8 +1032,17 @@ class _GroupSectionCard extends StatelessWidget {
                         }
                       },
                       itemBuilder: (_) => [
-                        PopupMenuItem(value: 'edit', child: Text(tr('编辑节点组', 'Edit group'))),
-                        PopupMenuItem(value: 'delete', child: Text(tr('删除', 'Delete'), style: TextStyle(color: p.danger))),
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Text(tr('编辑节点组', 'Edit group')),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(
+                            tr('删除', 'Delete'),
+                            style: TextStyle(color: p.danger),
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -823,7 +1054,10 @@ class _GroupSectionCard extends StatelessWidget {
             Divider(height: 1, color: p.border),
             if (nodes.isEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 child: Text(
                   tr('暂无匹配节点，点击右上角编辑添加', 'No matching nodes'),
                   style: TextStyle(fontSize: 12.5, color: p.muted),
@@ -896,7 +1130,8 @@ class _SubscriptionSectionCard extends StatelessWidget {
     final sub = subscription;
     final traffic = sub.traffic;
     final updated = sub.updatedAt;
-    final stamp = '${updated.month.toString().padLeft(2, '0')}-${updated.day.toString().padLeft(2, '0')} '
+    final stamp =
+        '${updated.month.toString().padLeft(2, '0')}-${updated.day.toString().padLeft(2, '0')} '
         '${updated.hour.toString().padLeft(2, '0')}:${updated.minute.toString().padLeft(2, '0')}';
     final quotaText = (traffic != null && traffic.hasQuota)
         ? ' · ${formatBytes(traffic.used)}/${formatBytes(traffic.total)}'
@@ -908,7 +1143,6 @@ class _SubscriptionSectionCard extends StatelessWidget {
       opacity: sub.enabled ? 1 : 0.62,
       child: RoutaCard(
         padding: EdgeInsets.zero,
-        borderRadius: BorderRadius.circular(RoutaTheme.radiusLg),
         color: sub.enabled ? p.surface : p.surfaceAlt,
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -919,7 +1153,7 @@ class _SubscriptionSectionCard extends StatelessWidget {
               child: InkWell(
                 onTap: sub.enabled ? onToggleExpand : null,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 10, 2, 10),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -949,15 +1183,25 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                         style: TextStyle(
                                           fontSize: 14.5,
                                           fontWeight: FontWeight.w700,
-                                          color: sub.enabled ? p.text : p.textSecondary,
+                                          color: sub.enabled
+                                              ? p.text
+                                              : p.textSecondary,
                                         ),
                                       ),
                                     ),
                                     if (updateFailed) ...[
                                       const SizedBox(width: 6),
                                       Tooltip(
-                                        message: trArgs('上次更新失败：{0}', 'Last update failed: {0}', [updateError]),
-                                        child: Icon(Icons.error_outline_rounded, size: 15, color: p.danger),
+                                        message: trArgs(
+                                          '上次更新失败：{0}',
+                                          'Last update failed: {0}',
+                                          [updateError],
+                                        ),
+                                        child: Icon(
+                                          Icons.error_outline_rounded,
+                                          size: 15,
+                                          color: p.danger,
+                                        ),
                                       ),
                                     ],
                                   ],
@@ -965,11 +1209,31 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                 const SizedBox(height: 2),
                                 Text(
                                   sub.enabled
-                                      ? (trArgs('{0} 节点{1} · 更新 {2}{3}', '{0} nodes{1} · {2}{4}', [sub.nodes.length, quotaText, stamp, updateFailed ? ' · 上次失败' : '', updateFailed ? ' · last failed' : '']))
-                                      : (trArgs('已关闭 · {0} 节点', 'Disabled · {0} nodes', [sub.nodes.length])),
+                                      ? (trArgs(
+                                          '{0} 节点{1} · 更新 {2}{3}',
+                                          '{0} nodes{1} · {2}{4}',
+                                          [
+                                            sub.nodes.length,
+                                            quotaText,
+                                            stamp,
+                                            updateFailed ? ' · 上次失败' : '',
+                                            updateFailed
+                                                ? ' · last failed'
+                                                : '',
+                                          ],
+                                        ))
+                                      : (trArgs(
+                                          '已关闭 · {0} 节点',
+                                          'Disabled · {0} nodes',
+                                          [sub.nodes.length],
+                                        )),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 11.5, color: p.muted, fontFeatures: RoutaTheme.tabular),
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: p.textSecondary,
+                                    fontFeatures: RoutaTheme.tabular,
+                                  ),
                                 ),
                               ],
                             ),
@@ -979,15 +1243,35 @@ class _SubscriptionSectionCard extends StatelessWidget {
                             visualDensity: VisualDensity.compact,
                             onPressed: canTest && !testing ? onTestAll : null,
                             icon: testing
-                                ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: p.accent))
-                                : Icon(Icons.bolt_rounded, size: 20, color: canTest ? p.accent : p.muted.withValues(alpha: 0.45)),
+                                ? SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: p.accent,
+                                    ),
+                                  )
+                                : Icon(
+                                    Icons.bolt_rounded,
+                                    size: 20,
+                                    color: canTest
+                                        ? p.accent
+                                        : p.muted.withValues(alpha: 0.45),
+                                  ),
                           ),
                           Transform.scale(
-                            scale: 0.82,
-                            child: Switch(value: sub.enabled, onChanged: onToggleEnabled),
+                            scale: 0.88,
+                            child: Switch(
+                              value: sub.enabled,
+                              onChanged: onToggleEnabled,
+                            ),
                           ),
                           PopupMenuButton<String>(
-                            icon: Icon(Icons.more_vert_rounded, size: 18, color: p.muted),
+                            icon: Icon(
+                              Icons.more_vert_rounded,
+                              size: 18,
+                              color: p.muted,
+                            ),
                             onSelected: (v) {
                               switch (v) {
                                 case 'update':
@@ -1008,9 +1292,19 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                   child: Row(
                                     children: [
                                       if (updating)
-                                        const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.8))
+                                        const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 1.8,
+                                          ),
+                                        )
                                       else
-                                        Icon(Icons.refresh_rounded, size: 16, color: p.textSecondary),
+                                        Icon(
+                                          Icons.refresh_rounded,
+                                          size: 16,
+                                          color: p.textSecondary,
+                                        ),
                                       const SizedBox(width: 8),
                                       Text(tr('更新订阅', 'Update')),
                                     ],
@@ -1021,10 +1315,16 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                 child: Text(tr('编辑名称与链接', 'Edit name & URL')),
                               ),
                               if (onCopy != null)
-                                PopupMenuItem(value: 'copy', child: Text(tr('复制订阅链接', 'Copy URL'))),
+                                PopupMenuItem(
+                                  value: 'copy',
+                                  child: Text(tr('复制订阅链接', 'Copy URL')),
+                                ),
                               PopupMenuItem(
                                 value: 'delete',
-                                child: Text(tr('删除', 'Delete'), style: TextStyle(color: p.danger)),
+                                child: Text(
+                                  tr('删除', 'Delete'),
+                                  style: TextStyle(color: p.danger),
+                                ),
                               ),
                             ],
                           ),
@@ -1032,7 +1332,11 @@ class _SubscriptionSectionCard extends StatelessWidget {
                       ),
                       if (sub.enabled && traffic != null && traffic.hasQuota)
                         Padding(
-                          padding: const EdgeInsets.only(left: 26, right: 12, top: 6),
+                          padding: const EdgeInsets.only(
+                            left: 26,
+                            right: 12,
+                            top: 6,
+                          ),
                           child: _TrafficStrip(traffic: traffic),
                         ),
                     ],
@@ -1044,8 +1348,14 @@ class _SubscriptionSectionCard extends StatelessWidget {
               Divider(height: 1, color: p.border),
               if (nodes.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  child: Text(tr('无匹配节点', 'No matching nodes'), style: TextStyle(fontSize: 12.5, color: p.muted)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Text(
+                    tr('无匹配节点', 'No matching nodes'),
+                    style: TextStyle(fontSize: 12.5, color: p.muted),
+                  ),
                 )
               else
                 _NodeListBody(
@@ -1074,13 +1384,19 @@ class _TrafficStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final ratio = traffic.ratio;
-    final color = ratio >= 0.9 ? p.danger : ratio >= 0.7 ? p.warning : p.accent;
+    final color = ratio >= 0.9
+        ? p.danger
+        : ratio >= 0.7
+        ? p.warning
+        : p.accent;
     final expire = traffic.expireAt;
     final expireText = expire == null
         ? (tr('长期有效', 'No expiry'))
         : traffic.expired
-            ? (tr('已过期', 'Expired'))
-            : (trArgs('{0} 天后到期', '{0}d left', [expire.difference(DateTime.now()).inDays]));
+        ? (tr('已过期', 'Expired'))
+        : (trArgs('{0} 天后到期', '{0}d left', [
+            expire.difference(DateTime.now()).inDays,
+          ]));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1160,7 +1476,10 @@ class _NodeListBodyState extends State<_NodeListBody> {
           if (i > 0)
             Padding(
               padding: const EdgeInsets.only(left: 56, right: 14),
-              child: Divider(height: 1, color: p.border.withValues(alpha: 0.55)),
+              child: Divider(
+                height: 1,
+                color: p.border.withValues(alpha: 0.55),
+              ),
             ),
           _EmbeddedNodeRow(
             node: nodes[i],
@@ -1170,7 +1489,9 @@ class _NodeListBodyState extends State<_NodeListBody> {
             tested: widget.state.latencies.containsKey(nodes[i].tag),
             health: widget.state.health[nodes[i].tag] ?? const [],
             onTap: () => widget.onSelectNode(nodes[i]),
-            onTest: widget.onTestNode == null ? null : () => widget.onTestNode!(nodes[i]),
+            onTest: widget.onTestNode == null
+                ? null
+                : () => widget.onTestNode!(nodes[i]),
             onLongPress: () => widget.onShowNode(nodes[i]),
           ),
         ],
@@ -1180,8 +1501,14 @@ class _NodeListBodyState extends State<_NodeListBody> {
             child: TextButton(
               onPressed: () => setState(() => _limit += _pageSize),
               child: Text(
-                trArgs('显示更多（剩余 {0} 个）', 'Show more ({0} left)', [nodes.length - visibleCount]),
-                style: TextStyle(fontSize: 12, color: p.accent, fontWeight: FontWeight.w600),
+                trArgs('显示更多（剩余 {0} 个）', 'Show more ({0} left)', [
+                  nodes.length - visibleCount,
+                ]),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: p.accent,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
@@ -1222,7 +1549,10 @@ class _EmbeddedNodeRow extends StatelessWidget {
         onTap: onTap,
         onLongPress: onLongPress,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 14, vertical: compact ? 8 : 10),
+          padding: EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: compact ? 10 : 12,
+          ),
           child: Row(
             children: [
               Expanded(
@@ -1234,8 +1564,10 @@ class _EmbeddedNodeRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: compact ? 13 : 13.5,
-                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                          fontSize: compact ? 14 : 14.5,
+                          fontWeight: selected
+                              ? FontWeight.w600
+                              : FontWeight.w400,
                           color: selected ? p.accent : p.text,
                         ),
                       ),
@@ -1251,7 +1583,9 @@ class _EmbeddedNodeRow extends StatelessWidget {
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
                           fontFamily: RoutaTheme.monoFont,
-                          color: selected ? p.accent.withValues(alpha: 0.9) : p.muted,
+                          color: selected
+                              ? p.accent.withValues(alpha: 0.9)
+                              : p.muted,
                         ),
                       ),
                     ),
@@ -1267,7 +1601,10 @@ class _EmbeddedNodeRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
                 onTap: onTest,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 3,
+                  ),
                   child: LatencyPill(latency: latency, untested: !tested),
                 ),
               ),
@@ -1288,7 +1625,8 @@ class _SubscriptionEditorDialog extends StatefulWidget {
   final Subscription subscription;
 
   @override
-  State<_SubscriptionEditorDialog> createState() => _SubscriptionEditorDialogState();
+  State<_SubscriptionEditorDialog> createState() =>
+      _SubscriptionEditorDialogState();
 }
 
 class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
@@ -1313,18 +1651,31 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
 
   void _submit() {
     final url = _urlCtrl.text.trim();
-    final editableUrl = widget.subscription.kind == SubscriptionKind.remote || widget.subscription.url != null;
+    final editableUrl =
+        widget.subscription.kind == SubscriptionKind.remote ||
+        widget.subscription.url != null;
     var headers = widget.subscription.extraHeaders;
     if (editableUrl) {
       final uri = Uri.tryParse(url);
-      if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https') || uri.host.isEmpty) {
-        setState(() => _error = tr('请输入有效的 http(s) 订阅链接', 'Enter a valid http(s) subscription URL'));
+      if (uri == null ||
+          (uri.scheme != 'http' && uri.scheme != 'https') ||
+          uri.host.isEmpty) {
+        setState(
+          () => _error = tr(
+            '请输入有效的 http(s) 订阅链接',
+            'Enter a valid http(s) subscription URL',
+          ),
+        );
         return;
       }
       final parsed = SubscriptionFetcher.parseHeaders(_headersCtrl.text);
       if (parsed.badLine != null) {
         setState(() {
-          _error = trArgs('请求头第 {0} 行格式应为 Key: Value', 'Header line {0} must be Key: Value', [parsed.badLine]);
+          _error = trArgs(
+            '请求头第 {0} 行格式应为 Key: Value',
+            'Header line {0} must be Key: Value',
+            [parsed.badLine],
+          );
         });
         return;
       }
@@ -1333,7 +1684,9 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
     Navigator.of(context).pop((
       name: _nameCtrl.text,
       url: url,
-      userAgent: editableUrl ? _uaCtrl.text.trim() : widget.subscription.userAgent,
+      userAgent: editableUrl
+          ? _uaCtrl.text.trim()
+          : widget.subscription.userAgent,
       headers: headers,
       autoUpdateMinutes: _autoUpdateMinutes,
     ));
@@ -1363,7 +1716,9 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final isZh = context.isZh;
-    final editableUrl = widget.subscription.kind == SubscriptionKind.remote || widget.subscription.url != null;
+    final editableUrl =
+        widget.subscription.kind == SubscriptionKind.remote ||
+        widget.subscription.url != null;
     final intervalOptions = <int>[0, 360, 720, 1440, 4320];
     if (!intervalOptions.contains(_autoUpdateMinutes)) {
       intervalOptions.add(_autoUpdateMinutes);
@@ -1371,7 +1726,10 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
     }
     return AlertDialog(
       scrollable: true,
-      title: Text(tr('编辑订阅', 'Edit subscription'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+      title: Text(
+        tr('编辑订阅', 'Edit subscription'),
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+      ),
       content: SizedBox(
         width: 340,
         child: Column(
@@ -1391,7 +1749,9 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
                 maxLines: 3,
                 minLines: 1,
                 style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
-                decoration: InputDecoration(labelText: tr('订阅链接', 'Subscription URL')),
+                decoration: InputDecoration(
+                  labelText: tr('订阅链接', 'Subscription URL'),
+                ),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -1408,14 +1768,19 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
                 minLines: 2,
                 style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
                 decoration: InputDecoration(
-                  labelText: tr('请求头（每行 Key: Value）', 'Headers (Key: Value per line)'),
+                  labelText: tr(
+                    '请求头（每行 Key: Value）',
+                    'Headers (Key: Value per line)',
+                  ),
                   hintText: 'X-Token: ...\nReferer: https://...',
                 ),
               ),
             ],
             const SizedBox(height: 10),
             InputDecorator(
-              decoration: InputDecoration(labelText: tr('订阅自动更新', 'Subscription auto-update')),
+              decoration: InputDecoration(
+                labelText: tr('订阅自动更新', 'Subscription auto-update'),
+              ),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<int>(
                   value: _autoUpdateMinutes,
@@ -1441,7 +1806,10 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
             ],
             const SizedBox(height: 8),
             Text(
-              tr('修改链接或抓取设置后会自动重新拉取节点', 'Changing URL or fetch settings re-fetches nodes automatically'),
+              tr(
+                '修改链接或抓取设置后会自动重新拉取节点',
+                'Changing URL or fetch settings re-fetches nodes automatically',
+              ),
               style: TextStyle(fontSize: 11.5, color: p.muted),
             ),
           ],
@@ -1452,10 +1820,7 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(tr('取消', 'Cancel')),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: Text(tr('保存', 'Save')),
-        ),
+        FilledButton(onPressed: _submit, child: Text(tr('保存', 'Save'))),
       ],
     );
   }

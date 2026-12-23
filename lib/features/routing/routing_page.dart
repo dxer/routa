@@ -34,7 +34,8 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
   }
 
   bool _isAppRule(CustomRule r) =>
-      r.matcher.kind == MatchKind.packageName || r.matcher.kind == MatchKind.processName;
+      r.matcher.kind == MatchKind.packageName ||
+      r.matcher.kind == MatchKind.processName;
 
   void _reorderRules(
     List<CustomRule> all,
@@ -73,7 +74,7 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
     final p = context.palette;
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 960;
-    final hPad = wide ? 28.0 : 16.0;
+    final hPad = wide ? 32.0 : 16.0;
     final enabledScenes = state.scenes.where((s) => s.enabled).length;
     final enabledRules = state.customRules.where((r) => r.enabled).length;
     final filteredRules = state.customRules.where((r) {
@@ -101,12 +102,20 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                   IconButton(
                     tooltip: tr('规则集 (.srs)', 'Rule-sets (.srs)'),
                     onPressed: () => _showRuleSetsDialog(context, ref),
-                    icon: Icon(Icons.dataset_outlined, size: 20, color: p.textSecondary),
+                    icon: Icon(
+                      Icons.dataset_outlined,
+                      size: 20,
+                      color: p.textSecondary,
+                    ),
                   ),
                   IconButton(
                     tooltip: tr('应用分流', 'Per-app rule'),
                     onPressed: () => showAppRuleEditorSheet(context, ref),
-                    icon: Icon(Icons.apps_rounded, size: 20, color: p.textSecondary),
+                    icon: Icon(
+                      Icons.apps_rounded,
+                      size: 20,
+                      color: p.textSecondary,
+                    ),
                   ),
                   PopupMenuButton<String>(
                     tooltip: tr('新建', 'New'),
@@ -119,11 +128,24 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                         showAppRuleEditorSheet(context, ref);
                       }
                     },
-                    icon: Icon(Icons.add_rounded, size: 22, color: p.textSecondary),
+                    icon: Icon(
+                      Icons.add_rounded,
+                      size: 22,
+                      color: p.textSecondary,
+                    ),
                     itemBuilder: (_) => [
-                      PopupMenuItem(value: 'rule', child: Text(tr('新建自定义规则', 'New rule'))),
-                      PopupMenuItem(value: 'app', child: Text(tr('新建应用分流', 'New app rule'))),
-                      PopupMenuItem(value: 'scene', child: Text(tr('新建场景卡片', 'New scene'))),
+                      PopupMenuItem(
+                        value: 'rule',
+                        child: Text(tr('新建自定义规则', 'New rule')),
+                      ),
+                      PopupMenuItem(
+                        value: 'app',
+                        child: Text(tr('新建应用分流', 'New app rule')),
+                      ),
+                      PopupMenuItem(
+                        value: 'scene',
+                        child: Text(tr('新建场景卡片', 'New scene')),
+                      ),
                     ],
                   ),
                 ],
@@ -141,25 +163,38 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
               ),
               const SizedBox(height: 18),
               SectionHeader(
-                title: trArgs('场景 ({0}/{1})', 'Scenes ({0}/{1})', [enabledScenes, state.scenes.length]),
+                title: trArgs('场景 ({0}/{1})', 'Scenes ({0}/{1})', [
+                  enabledScenes,
+                  state.scenes.length,
+                ]),
                 trailing: TextButton.icon(
                   onPressed: () => showSceneEditorSheet(context, ref),
                   style: TextButton.styleFrom(
                     foregroundColor: p.accent,
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    minimumSize: const Size(0, 40),
                   ),
                   icon: const Icon(Icons.add_rounded, size: 16),
-                  label: Text(tr('新建', 'New'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  label: Text(
+                    tr('新建', 'New'),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
               LayoutBuilder(
                 builder: (context, constraints) {
-                  final cols = constraints.maxWidth >= 900 ? 3 : (constraints.maxWidth >= 330 ? 2 : 1);
-                  const spacing = 10.0;
-                  final itemW = (constraints.maxWidth - spacing * (cols - 1)) / cols;
+                  final cols = constraints.maxWidth >= 900
+                      ? 3
+                      : (constraints.maxWidth >= 330 ? 2 : 1);
+                  const spacing = 12.0;
+                  final itemW =
+                      (constraints.maxWidth - spacing * (cols - 1)) / cols;
                   return Wrap(
                     spacing: spacing,
                     runSpacing: spacing,
@@ -171,10 +206,22 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                             scene: scene,
                             state: state,
                             onToggle: () => controller.toggleScene(scene.id),
-                            onEdit: () => showSceneEditorSheet(context, ref, scene: scene),
+                            onEdit: () => showSceneEditorSheet(
+                              context,
+                              ref,
+                              scene: scene,
+                            ),
                             onPickTarget: () async {
-                              final picked = await pickRouteTarget(context, ref, current: scene.target);
-                              if (picked != null) controller.updateScene(scene.copyWith(target: picked));
+                              final picked = await pickRouteTarget(
+                                context,
+                                ref,
+                                current: scene.target,
+                              );
+                              if (picked != null) {
+                                controller.updateScene(
+                                  scene.copyWith(target: picked),
+                                );
+                              }
                             },
                           ),
                         ),
@@ -184,18 +231,30 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
               ),
               const SizedBox(height: 20),
               SectionHeader(
-                title: trArgs('自定义规则 ({0}/{1})', 'Custom rules ({0}/{1})', [enabledRules, state.customRules.length]),
+                title: trArgs('自定义规则 ({0}/{1})', 'Custom rules ({0}/{1})', [
+                  enabledRules,
+                  state.customRules.length,
+                ]),
                 trailing: TextButton.icon(
                   onPressed: () => showRuleEditorSheet(context, ref),
                   style: TextButton.styleFrom(
                     foregroundColor: p.accent,
                     visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   icon: const Icon(Icons.add_rounded, size: 16),
-                  label: Text(tr('添加', 'Add'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  label: Text(
+                    tr('添加', 'Add'),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
               if (state.customRules.isNotEmpty) ...[
@@ -231,12 +290,19 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                   padding: const EdgeInsets.all(16),
                   child: Row(
                     children: [
-                      Icon(Icons.playlist_add_rounded, size: 20, color: p.muted),
+                      Icon(
+                        Icons.playlist_add_rounded,
+                        size: 20,
+                        color: p.muted,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           tr('暂无自定义规则', 'No custom rules'),
-                          style: TextStyle(fontSize: 13.5, color: p.textSecondary),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: p.textSecondary,
+                          ),
                         ),
                       ),
                       RoutaButton(
@@ -262,8 +328,13 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                   physics: const NeverScrollableScrollPhysics(),
                   buildDefaultDragHandles: false,
                   itemCount: filteredRules.length,
-                  onReorderItem: (oldIndex, newIndex) =>
-                      _reorderRules(state.customRules, filteredRules, oldIndex, newIndex, controller),
+                  onReorderItem: (oldIndex, newIndex) => _reorderRules(
+                    state.customRules,
+                    filteredRules,
+                    oldIndex,
+                    newIndex,
+                    controller,
+                  ),
                   proxyDecorator: (child, index, animation) => Material(
                     color: Colors.transparent,
                     elevation: 0,
@@ -279,7 +350,8 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                         index: index,
                         state: state,
                         onToggle: () => controller.toggleCustomRule(rule.id),
-                        onEdit: () => showRuleEditorSheet(context, ref, rule: rule),
+                        onEdit: () =>
+                            showRuleEditorSheet(context, ref, rule: rule),
                         onDelete: () => controller.deleteCustomRule(rule.id),
                       ),
                     );
@@ -289,7 +361,11 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
               _FinalPolicyCard(
                 state: state,
                 onPick: () async {
-                  final picked = await pickRouteTarget(context, ref, current: state.settings.finalTarget);
+                  final picked = await pickRouteTarget(
+                    context,
+                    ref,
+                    current: state.settings.finalTarget,
+                  );
                   if (picked != null) controller.setFinalTarget(picked);
                 },
               ),
@@ -341,7 +417,8 @@ class _InspectorCard extends StatelessWidget {
         );
       }
     }
-    final invalid = query.isNotEmpty && (verdict == null || verdict.host.isEmpty);
+    final invalid =
+        query.isNotEmpty && (verdict == null || verdict.host.isEmpty);
 
     return RoutaCard(
       padding: const EdgeInsets.all(12),
@@ -357,14 +434,25 @@ class _InspectorCard extends StatelessWidget {
                   onChanged: (v) {
                     if (v.trim().isEmpty) onClear();
                   },
-                  style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 13),
+                  style: TextStyle(
+                    fontFamily: RoutaTheme.monoFont,
+                    fontSize: 13,
+                  ),
                   decoration: InputDecoration(
                     hintText: tr('输入域名或 IP 检测分流', 'Inspect domain or IP'),
-                    prefixIcon: Icon(Icons.travel_explore_rounded, size: 18, color: p.muted),
+                    prefixIcon: Icon(
+                      Icons.travel_explore_rounded,
+                      size: 18,
+                      color: p.muted,
+                    ),
                     suffixIcon: controller.text.isEmpty
                         ? null
                         : IconButton(
-                            icon: Icon(Icons.close_rounded, size: 16, color: p.muted),
+                            icon: Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: p.muted,
+                            ),
                             onPressed: onClear,
                           ),
                   ),
@@ -384,7 +472,11 @@ class _InspectorCard extends StatelessWidget {
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final sample in const ['openai.com', 'github.com', 'bilibili.com'])
+                for (final sample in const [
+                  'openai.com',
+                  'github.com',
+                  'bilibili.com',
+                ])
                   InkWell(
                     borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
                     onTap: () {
@@ -392,11 +484,13 @@ class _InspectorCard extends StatelessWidget {
                       onInspect(sample);
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
                       decoration: BoxDecoration(
                         color: p.surfaceAlt,
-                        borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
-                        border: Border.all(color: p.border),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -467,7 +561,8 @@ class _RouteChain extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           RoutaPill(
-            label: verdict.host + (verdict.port != null ? ':${verdict.port}' : ''),
+            label:
+                verdict.host + (verdict.port != null ? ':${verdict.port}' : ''),
             color: p.textSecondary,
             mono: true,
             maxWidth: 160,
@@ -475,7 +570,10 @@ class _RouteChain extends StatelessWidget {
           Icon(Icons.arrow_forward_rounded, size: 14, color: p.muted),
           RoutaPill(
             label: matchText,
-            color: (verdict.stage == 'scene-ruleset' || verdict.stage == 'runtime') ? p.warning : p.accent,
+            color:
+                (verdict.stage == 'scene-ruleset' || verdict.stage == 'runtime')
+                ? p.warning
+                : p.accent,
             maxWidth: 190,
           ),
           Icon(Icons.arrow_forward_rounded, size: 14, color: p.muted),
@@ -517,14 +615,16 @@ class _SceneCardTile extends StatelessWidget {
     final visual = targetVisual(context, scene.target, state);
     final enabled = scene.enabled;
     final ruleCount = scene.matchers.length + scene.ruleSetIds.length;
-    final readyRules = scene.ruleSetIds.where((id) => state.ruleSetStatus[id] == 'ok').length;
-    final allRulesReady = scene.ruleSetIds.isEmpty || readyRules == scene.ruleSetIds.length;
+    final readyRules = scene.ruleSetIds
+        .where((id) => state.ruleSetStatus[id] == 'ok')
+        .length;
+    final allRulesReady =
+        scene.ruleSetIds.isEmpty || readyRules == scene.ruleSetIds.length;
 
     return Opacity(
       opacity: enabled ? 1 : 0.65,
       child: RoutaCard(
-        padding: const EdgeInsets.fromLTRB(12, 11, 10, 10),
-        borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
         color: enabled ? null : p.surfaceAlt,
         onTap: onEdit,
         child: Column(
@@ -532,18 +632,22 @@ class _SceneCardTile extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text(scene.emoji, style: const TextStyle(fontSize: 18)),
-                const SizedBox(width: 7),
+                Text(scene.emoji, style: const TextStyle(fontSize: 20)),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     scene.title(isZh),
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: p.text),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                      color: p.text,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 Transform.scale(
-                  scale: 0.78,
+                  scale: 0.88,
                   alignment: Alignment.centerRight,
                   child: Switch(value: enabled, onChanged: (_) => onToggle()),
                 ),
@@ -559,10 +663,15 @@ class _SceneCardTile extends StatelessWidget {
                       borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
                       onTap: onPickTarget,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
-                          color: visual.color.withValues(alpha: p.isDark ? 0.14 : 0.09),
-                          borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
+                          color: visual.color.withValues(
+                            alpha: p.isDark ? 0.16 : 0.11,
+                          ),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -574,10 +683,18 @@ class _SceneCardTile extends StatelessWidget {
                                 targetLabel(context, state, scene.target),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: visual.color),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: visual.color,
+                                ),
                               ),
                             ),
-                            Icon(Icons.arrow_drop_down_rounded, size: 15, color: visual.color),
+                            Icon(
+                              Icons.arrow_drop_down_rounded,
+                              size: 15,
+                              color: visual.color,
+                            ),
                           ],
                         ),
                       ),
@@ -588,7 +705,10 @@ class _SceneCardTile extends StatelessWidget {
                 Tooltip(
                   message: scene.description(isZh),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: p.surfaceAlt,
                       borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
@@ -656,8 +776,8 @@ class _RuleTile extends StatelessWidget {
     return Opacity(
       opacity: rule.enabled ? 1 : 0.58,
       child: RoutaCard(
-        padding: const EdgeInsets.fromLTRB(6, 7, 4, 7),
-        borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
+        padding: const EdgeInsets.fromLTRB(8, 10, 4, 10),
+        borderRadius: BorderRadius.circular(20),
         color: rule.enabled ? null : p.surfaceAlt,
         onTap: onEdit,
         child: Row(
@@ -666,7 +786,11 @@ class _RuleTile extends StatelessWidget {
               index: index,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                child: Icon(Icons.drag_indicator_rounded, size: 18, color: p.borderStrong),
+                child: Icon(
+                  Icons.drag_indicator_rounded,
+                  size: 18,
+                  color: p.borderStrong,
+                ),
               ),
             ),
             InkWell(
@@ -675,7 +799,9 @@ class _RuleTile extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(4),
                 child: Icon(
-                  rule.enabled ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                  rule.enabled
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
                   size: 18,
                   color: rule.enabled ? p.accent : p.muted,
                 ),
@@ -688,14 +814,23 @@ class _RuleTile extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      RoutaPill(label: MatchKindLabels.label(rule.matcher.kind, isZh), color: p.textSecondary, fontSize: 10),
+                      RoutaPill(
+                        label: MatchKindLabels.label(rule.matcher.kind, isZh),
+                        color: p.textSecondary,
+                        fontSize: 10,
+                      ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           rule.matcher.value,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFamily: RoutaTheme.monoFont, color: p.text),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: RoutaTheme.monoFont,
+                            color: p.text,
+                          ),
                         ),
                       ),
                     ],
@@ -703,14 +838,22 @@ class _RuleTile extends StatelessWidget {
                   const SizedBox(height: 3),
                   Row(
                     children: [
-                      Icon(Icons.subdirectory_arrow_right_rounded, size: 12, color: visual.color),
+                      Icon(
+                        Icons.subdirectory_arrow_right_rounded,
+                        size: 12,
+                        color: visual.color,
+                      ),
                       const SizedBox(width: 2),
                       Flexible(
                         child: Text(
                           targetLabel(context, state, rule.target),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: visual.color),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: visual.color,
+                          ),
                         ),
                       ),
                       if (rule.note.isNotEmpty) ...[
@@ -740,7 +883,13 @@ class _RuleTile extends StatelessWidget {
               },
               itemBuilder: (_) => [
                 PopupMenuItem(value: 'edit', child: Text(tr('编辑', 'Edit'))),
-                PopupMenuItem(value: 'delete', child: Text(tr('删除', 'Delete'), style: TextStyle(color: p.danger))),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Text(
+                    tr('删除', 'Delete'),
+                    style: TextStyle(color: p.danger),
+                  ),
+                ),
               ],
             ),
           ],
@@ -751,7 +900,11 @@ class _RuleTile extends StatelessWidget {
 }
 
 class _RuleFilterChip extends StatelessWidget {
-  const _RuleFilterChip({required this.label, required this.active, required this.onTap});
+  const _RuleFilterChip({
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
   final String label;
   final bool active;
   final VoidCallback onTap;
@@ -769,11 +922,10 @@ class _RuleFilterChip extends StatelessWidget {
         fontWeight: active ? FontWeight.w700 : FontWeight.w500,
         color: active ? p.accent : p.textSecondary,
       ),
-      backgroundColor: p.surface,
+      backgroundColor: p.surfaceAlt,
       selectedColor: p.accentSoft,
-      side: BorderSide(color: active ? p.accent.withValues(alpha: 0.45) : p.border),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(RoutaTheme.radiusSm)),
-      visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
+      side: const BorderSide(color: Colors.transparent),
+      shape: const StadiumBorder(),
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }
@@ -790,17 +942,28 @@ class _FinalPolicyCard extends StatelessWidget {
     final target = state.settings.finalTarget;
     final visual = targetVisual(context, target, state);
     return RoutaCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       onTap: onPick,
       child: Row(
         children: [
-          Icon(Icons.flag_outlined, size: 18, color: visual.color),
-          const SizedBox(width: 10),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: p.accentSoft,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.flag_outlined, size: 20, color: p.accent),
+          ),
+          const SizedBox(width: 14),
           Expanded(
             child: Text(
               tr('兜底策略', 'Final policy'),
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: p.text),
+              style: TextStyle(
+                fontWeight: FontWeight.w500,
+                fontSize: 15,
+                color: p.text,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -846,7 +1009,8 @@ class _RuleSetsSheet extends ConsumerWidget {
     final entries = RuleSetCatalog.entries;
     final custom = state.customRuleSets;
     final total = entries.length + custom.length;
-    final available = entries.where((e) => state.ruleSetStatus[e.id] == 'ok').length +
+    final available =
+        entries.where((e) => state.ruleSetStatus[e.id] == 'ok').length +
         custom.where((c) => state.ruleSetStatus[c.id] == 'ok').length;
     final busy = state.ruleSetStatus.values.any((s) => s == 'downloading');
     final height = MediaQuery.of(context).size.height * 0.68;
@@ -862,16 +1026,26 @@ class _RuleSetsSheet extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    trArgs('规则集 ({0}/{1})', 'Rule-sets ({0}/{1})', [available, total]),
-                    style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                    trArgs('规则集 ({0}/{1})', 'Rule-sets ({0}/{1})', [
+                      available,
+                      total,
+                    ]),
+                    style: context.texts.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 IconButton(
                   tooltip: tr('添加自定义 .srs', 'Add custom .srs'),
-                  onPressed: () => _showAddCustomRuleSetDialog(context, controller),
-                  icon: Icon(Icons.add_link_rounded, size: 20, color: p.textSecondary),
+                  onPressed: () =>
+                      _showAddCustomRuleSetDialog(context, controller),
+                  icon: Icon(
+                    Icons.add_link_rounded,
+                    size: 20,
+                    color: p.textSecondary,
+                  ),
                 ),
                 RoutaButton(
                   label: tr('更新', 'Update'),
@@ -882,7 +1056,10 @@ class _RuleSetsSheet extends ConsumerWidget {
                   onPressed: busy ? null : () => controller.updateRuleSets(),
                 ),
                 const SizedBox(width: 4),
-                IconButton(onPressed: () => Navigator.of(context).pop(), icon: Icon(Icons.close_rounded, color: p.muted)),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: Icon(Icons.close_rounded, color: p.muted),
+                ),
               ],
             ),
           ),
@@ -894,19 +1071,47 @@ class _RuleSetsSheet extends ConsumerWidget {
               separatorBuilder: (_, _) => const SizedBox(height: 6),
               itemBuilder: (context, index) {
                 final isCustom = index >= entries.length;
-                final id = isCustom ? custom[index - entries.length].id : entries[index].id;
-                final name = isCustom ? custom[index - entries.length].name : entries[index].name(isZh);
-                final subtitle = isCustom ? custom[index - entries.length].url : entries[index].fileName;
+                final id = isCustom
+                    ? custom[index - entries.length].id
+                    : entries[index].id;
+                final name = isCustom
+                    ? custom[index - entries.length].name
+                    : entries[index].name(isZh);
+                final subtitle = isCustom
+                    ? custom[index - entries.length].url
+                    : entries[index].fileName;
                 final status = state.ruleSetStatus[id] ?? 'idle';
                 final (icon, color, label) = switch (status) {
-                  'ok' => (Icons.check_circle_rounded, p.accent, tr('已缓存', 'Cached')),
-                  'downloading' => (Icons.downloading_rounded, p.warning, tr('下载中', 'Loading')),
-                  'failed' => (Icons.error_outline_rounded, p.danger, tr('失败', 'Failed')),
-                  _ => (Icons.cloud_download_outlined, p.muted, tr('未缓存', 'Remote')),
+                  'ok' => (
+                    Icons.check_circle_rounded,
+                    p.accent,
+                    tr('已缓存', 'Cached'),
+                  ),
+                  'downloading' => (
+                    Icons.downloading_rounded,
+                    p.warning,
+                    tr('下载中', 'Loading'),
+                  ),
+                  'failed' => (
+                    Icons.error_outline_rounded,
+                    p.danger,
+                    tr('失败', 'Failed'),
+                  ),
+                  _ => (
+                    Icons.cloud_download_outlined,
+                    p.muted,
+                    tr('未缓存', 'Remote'),
+                  ),
                 };
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                  decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: BorderRadius.circular(RoutaTheme.radiusSm)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.surfaceAlt,
+                    borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
+                  ),
                   child: Row(
                     children: [
                       Icon(icon, size: 17, color: color),
@@ -918,20 +1123,48 @@ class _RuleSetsSheet extends ConsumerWidget {
                             Row(
                               children: [
                                 Flexible(
-                                  child: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                  child: Text(
+                                    name,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13.5,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                                 if (isCustom) ...[
                                   const SizedBox(width: 6),
-                                  RoutaPill(label: tr('自定义', 'Custom'), color: p.accent, fontSize: 9.5),
+                                  RoutaPill(
+                                    label: tr('自定义', 'Custom'),
+                                    color: p.accent,
+                                    fontSize: 9.5,
+                                  ),
                                 ],
                               ],
                             ),
-                            Text(subtitle, style: TextStyle(fontSize: 11, color: p.muted, fontFamily: RoutaTheme.monoFont), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            Text(
+                              subtitle,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: p.muted,
+                                fontFamily: RoutaTheme.monoFont,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: color)),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: color,
+                        ),
+                      ),
                       if (isCustom)
                         IconButton(
                           tooltip: tr('删除', 'Delete'),
@@ -940,13 +1173,20 @@ class _RuleSetsSheet extends ConsumerWidget {
                             final ok = await showConfirmDialog(
                               context,
                               title: tr('删除自定义规则集？', 'Delete custom rule-set?'),
-                              message: tr('引用该规则集的场景将自动解除绑定。', 'Scenes referencing it will be unbound.'),
+                              message: tr(
+                                '引用该规则集的场景将自动解除绑定。',
+                                'Scenes referencing it will be unbound.',
+                              ),
                               confirmLabel: tr('删除', 'Delete'),
                               danger: true,
                             );
                             if (ok) controller.removeCustomRuleSet(id);
                           },
-                          icon: Icon(Icons.delete_outline_rounded, size: 18, color: p.danger),
+                          icon: Icon(
+                            Icons.delete_outline_rounded,
+                            size: 18,
+                            color: p.danger,
+                          ),
                         ),
                     ],
                   ),
@@ -960,8 +1200,10 @@ class _RuleSetsSheet extends ConsumerWidget {
   }
 }
 
-
-Future<void> _showAddCustomRuleSetDialog(BuildContext context, AppController controller) async {
+Future<void> _showAddCustomRuleSetDialog(
+  BuildContext context,
+  AppController controller,
+) async {
   final result = await showDialog<({String name, String url})>(
     context: context,
     builder: (_) => const _CustomRuleSetDialog(),
@@ -993,8 +1235,15 @@ class _CustomRuleSetDialogState extends State<_CustomRuleSetDialog> {
   void _submit() {
     final url = _urlCtrl.text.trim();
     final uri = Uri.tryParse(url);
-    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https') || uri.host.isEmpty) {
-      setState(() => _error = tr('请输入有效的 http(s) .srs 链接', 'Enter a valid http(s) .srs URL'));
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty) {
+      setState(
+        () => _error = tr(
+          '请输入有效的 http(s) .srs 链接',
+          'Enter a valid http(s) .srs URL',
+        ),
+      );
       return;
     }
     Navigator.of(context).pop((name: _nameCtrl.text.trim(), url: url));
@@ -1004,7 +1253,10 @@ class _CustomRuleSetDialogState extends State<_CustomRuleSetDialog> {
   Widget build(BuildContext context) {
     final p = context.palette;
     return AlertDialog(
-      title: Text(tr('添加自定义规则集', 'Add custom rule-set'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+      title: Text(
+        tr('添加自定义规则集', 'Add custom rule-set'),
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+      ),
       content: SizedBox(
         width: 340,
         child: Column(
@@ -1014,7 +1266,10 @@ class _CustomRuleSetDialogState extends State<_CustomRuleSetDialog> {
             TextField(
               controller: _nameCtrl,
               autofocus: true,
-              decoration: InputDecoration(labelText: tr('名称（可选）', 'Name (optional)'), hintText: tr('例如 我的流媒体规则', 'e.g. My streaming rules')),
+              decoration: InputDecoration(
+                labelText: tr('名称（可选）', 'Name (optional)'),
+                hintText: tr('例如 我的流媒体规则', 'e.g. My streaming rules'),
+              ),
             ),
             const SizedBox(height: 10),
             TextField(
@@ -1023,11 +1278,17 @@ class _CustomRuleSetDialogState extends State<_CustomRuleSetDialog> {
               maxLines: 3,
               minLines: 1,
               style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
-              decoration: const InputDecoration(labelText: '.srs URL', hintText: 'https://example.com/rules.srs'),
+              decoration: const InputDecoration(
+                labelText: '.srs URL',
+                hintText: 'https://example.com/rules.srs',
+              ),
             ),
             const SizedBox(height: 8),
             Text(
-              tr('支持任意远程二进制 .srs 规则集，添加后自动下载并可绑定到场景。', 'Any remote binary .srs rule-set; it will be downloaded and can be bound to scenes.'),
+              tr(
+                '支持任意远程二进制 .srs 规则集，添加后自动下载并可绑定到场景。',
+                'Any remote binary .srs rule-set; it will be downloaded and can be bound to scenes.',
+              ),
               style: TextStyle(fontSize: 11.5, color: p.muted),
             ),
             if (_error != null) ...[
@@ -1038,8 +1299,14 @@ class _CustomRuleSetDialogState extends State<_CustomRuleSetDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('取消', 'Cancel'))),
-        FilledButton(onPressed: _submit, child: Text(tr('添加并下载', 'Add & download'))),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tr('取消', 'Cancel')),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(tr('添加并下载', 'Add & download')),
+        ),
       ],
     );
   }

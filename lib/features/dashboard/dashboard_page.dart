@@ -13,6 +13,7 @@ import '../../app/widgets/quick_node_sheet.dart';
 import '../../app/widgets/routa_widgets.dart';
 import '../../core/engine/engine_service.dart';
 import '../../core/models/app_settings.dart';
+import '../activity/activity_page.dart';
 import 'widgets/sparkline.dart';
 
 class DashboardPage extends ConsumerStatefulWidget {
@@ -29,11 +30,13 @@ class DashboardPage extends ConsumerStatefulWidget {
   ConsumerState<DashboardPage> createState() => _DashboardPageState();
 }
 
-class _DashboardPageState extends ConsumerState<DashboardPage> with WidgetsBindingObserver {
+class _DashboardPageState extends ConsumerState<DashboardPage>
+    with WidgetsBindingObserver {
   Timer? _ticker;
   String? _clipCandidate;
   String? _clipDismissed;
   bool _clipImporting = false;
+  int _homeTab = 0;
 
   @override
   void initState() {
@@ -48,7 +51,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> with WidgetsBindi
   @override
   void didUpdateWidget(covariant DashboardPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.active != widget.active) _syncTicker();
+    if (oldWidget.active != widget.active) {
+      _syncTicker();
+    }
   }
 
   @override
@@ -73,7 +78,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> with WidgetsBindi
         if (_clipCandidate != null) setState(() => _clipCandidate = null);
         return;
       }
-      if (candidate != _clipCandidate) setState(() => _clipCandidate = candidate);
+      if (candidate != _clipCandidate) {
+        setState(() => _clipCandidate = candidate);
+      }
     } catch (_) {
       // Clipboard access is unavailable on some platforms/background states.
     }
@@ -107,7 +114,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> with WidgetsBindi
   void _syncTicker() {
     if (!mounted) return;
     final s = ref.read(appControllerProvider);
-    final shouldTick = widget.active && s.appInForeground && s.engineStatus == EngineStatus.connected;
+    final shouldTick =
+        widget.active &&
+        _homeTab == 0 &&
+        s.appInForeground &&
+        s.engineStatus == EngineStatus.connected;
     if (shouldTick && _ticker == null) {
       _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() {});
@@ -130,7 +141,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> with WidgetsBindi
     );
 
     final state = ref.watch(appControllerProvider);
-    final telemetry = widget.active ? ref.watch(telemetryProvider) : ref.read(telemetryProvider);
+    final telemetry = widget.active
+        ? ref.watch(telemetryProvider)
+        : ref.read(telemetryProvider);
     final controller = ref.read(appControllerProvider.notifier);
     final p = context.palette;
     final isZh = context.isZh;
@@ -140,7 +153,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> with WidgetsBindi
         : null;
 
     final wide = MediaQuery.sizeOf(context).width >= 960;
-    final hPad = wide ? 28.0 : 16.0;
+    final hPad = wide ? 32.0 : 16.0;
 
     final heroCard = _HeroStatusCard(
       state: state,
@@ -159,19 +172,14 @@ class _DashboardPageState extends ConsumerState<DashboardPage> with WidgetsBindi
     );
     final trafficPanel = _TrafficPanel(state: state, telemetry: telemetry);
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(hPad, wide ? 14 : 6, hPad, 28),
+    final overview = SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 32),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1120),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              RoutaPageBar(
-                leading: wide ? null : const RoutaLogo(size: 26),
-                title: wide ? (tr('首页', 'Home')) : 'Routa',
-              ),
-              const SizedBox(height: 6),
               if (_clipCandidate != null) ...[
                 _ClipboardBanner(
                   busy: _clipImporting,
@@ -179,7 +187,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> with WidgetsBindi
                   onImport: _importClipboard,
                   onDismiss: _dismissClipboard,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
               ],
               if (state.corePath == null) ...[
                 _NoticeBanner(
@@ -191,11 +199,15 @@ class _DashboardPageState extends ConsumerState<DashboardPage> with WidgetsBindi
                 ),
                 const SizedBox(height: RoutaTheme.gap),
               ],
-              if (state.engineStatus == EngineStatus.error && state.engineError != null) ...[
+              if (state.engineStatus == EngineStatus.error &&
+                  state.engineError != null) ...[
                 _NoticeBanner(
                   color: p.danger,
                   icon: Icons.error_outline_rounded,
-                  title: EngineService.humanizeError(state.engineError!, isZh: isZh),
+                  title: EngineService.humanizeError(
+                    state.engineError!,
+                    isZh: isZh,
+                  ),
                   actionLabel: tr('重试', 'Retry'),
                   onAction: controller.connect,
                 ),
@@ -218,32 +230,117 @@ class _DashboardPageState extends ConsumerState<DashboardPage> with WidgetsBindi
                         ],
                       ),
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 20),
                     Expanded(
                       flex: 6,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          trafficPanel,
-                        ],
+                        children: [trafficPanel],
                       ),
                     ),
                   ],
                 )
               else ...[
-                // One-screen four-section layout: Status -> Node -> Mode -> Traffic
                 heroCard,
-                const SizedBox(height: 11),
+                const SizedBox(height: RoutaTheme.gap),
                 nodeBar,
-                const SizedBox(height: 11),
+                const SizedBox(height: RoutaTheme.gap),
                 modeBar,
-                const SizedBox(height: 11),
+                const SizedBox(height: RoutaTheme.gap),
                 trafficPanel,
               ],
             ],
           ),
         ),
       ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(hPad, wide ? 14 : 8, hPad, 0),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  RoutaPageBar(
+                    leading: wide ? null : const RoutaLogo(size: 30),
+                    title: wide ? tr('首页', 'Home') : 'Routa',
+                  ),
+                  const SizedBox(height: 8),
+                  _HomeSegmentedTabs(
+                    index: _homeTab,
+                    onChanged: (i) {
+                      if (i == _homeTab) return;
+                      hapticSelect();
+                      setState(() => _homeTab = i);
+                      _syncTicker();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: IndexedStack(
+            index: _homeTab,
+            children: [
+              TickerMode(enabled: _homeTab == 0, child: overview),
+              TickerMode(
+                enabled: widget.active && _homeTab == 1,
+                child: ActivityPage(
+                  active: widget.active && _homeTab == 1,
+                  embedded: true,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HomeSegmentedTabs extends StatelessWidget {
+  const _HomeSegmentedTabs({required this.index, required this.onChanged});
+
+  final int index;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<int>(
+      segments: [
+        ButtonSegment<int>(
+          value: 0,
+          icon: const Icon(Icons.dashboard_outlined, size: 18),
+          label: Text(
+            tr('概览', 'Overview'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        ButtonSegment<int>(
+          value: 1,
+          icon: const Icon(Icons.monitor_heart_outlined, size: 18),
+          label: Text(
+            tr('监控', 'Monitor'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+      selected: {index},
+      showSelectedIcon: false,
+      expandedInsets: EdgeInsets.zero,
+      onSelectionChanged: (selection) {
+        if (selection.isNotEmpty) onChanged(selection.first);
+      },
     );
   }
 }
@@ -278,7 +375,11 @@ class _ClipboardBanner extends StatelessWidget {
               tr('检测到剪贴板订阅 / 节点', 'Clipboard subscription detected'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: p.text),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: p.text,
+              ),
             ),
           ),
           const SizedBox(width: 6),
@@ -320,7 +421,10 @@ class _NoticeBanner extends StatelessWidget {
     final p = context.palette;
     return RoutaCard(
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-      color: Color.alphaBlend(color.withValues(alpha: p.isDark ? 0.12 : 0.06), p.surface),
+      color: Color.alphaBlend(
+        color.withValues(alpha: p.isDark ? 0.12 : 0.06),
+        p.surface,
+      ),
       border: Border.all(color: color.withValues(alpha: 0.28)),
       borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
       child: Row(
@@ -330,7 +434,11 @@ class _NoticeBanner extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.text),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: p.text,
+              ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -344,7 +452,13 @@ class _NoticeBanner extends StatelessWidget {
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: Text(actionLabel, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+            child: Text(
+              actionLabel,
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 12.5,
+              ),
+            ),
           ),
         ],
       ),
@@ -374,7 +488,9 @@ class _HeroStatusCard extends StatelessWidget {
     final p = context.palette;
     final status = state.engineStatus;
     final active = status == EngineStatus.connected;
-    final busy = status == EngineStatus.connecting || status == EngineStatus.disconnecting;
+    final busy =
+        status == EngineStatus.connecting ||
+        status == EngineStatus.disconnecting;
 
     final statusText = switch (status) {
       EngineStatus.connected => tr('已连接', 'Connected'),
@@ -393,231 +509,222 @@ class _HeroStatusCard extends StatelessWidget {
     final exit = state.exitIp;
     final exitLine = exit == null ? null : _formatExitLine(exit);
 
-    final ringSize = compact ? 116.0 : 136.0;
-    final buttonSize = compact ? 84.0 : 98.0;
-
     return RoutaCard(
-      padding: EdgeInsets.fromLTRB(16, 13, 16, compact ? 16 : 22),
-      gradient: active
-          ? LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color.alphaBlend(p.accent.withValues(alpha: p.isDark ? 0.13 : 0.06), p.surface),
-                p.surface,
-              ],
+      padding: const EdgeInsets.all(24),
+      color: active
+          ? Color.alphaBlend(
+              p.accent.withValues(alpha: p.isDark ? 0.16 : 0.07),
+              p.surface,
             )
-          : null,
-      border: Border.all(color: active ? p.accent.withValues(alpha: 0.30) : p.border),
+          : p.surface,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Single concise status row
           Row(
             children: [
               Container(
-                width: 7.5,
-                height: 7.5,
+                width: 10,
+                height: 10,
                 decoration: BoxDecoration(
                   color: statusColor,
                   shape: BoxShape.circle,
-                  boxShadow: active ? [BoxShadow(color: statusColor.withValues(alpha: 0.5), blurRadius: 6)] : null,
                 ),
               ),
-              const SizedBox(width: 7),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   statusText,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: statusColor),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: statusColor,
+                  ),
                 ),
               ),
               if (active && state.enabledNodes.length > 1)
-                InkWell(
-                  borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
-                  onTap: state.switching ? null : controller.smartSwitch,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (state.switching)
-                          SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.8, color: p.accent))
-                        else
-                          Icon(Icons.swap_horiz_rounded, size: 15, color: p.accent),
-                        const SizedBox(width: 4),
-                        Text(
-                          tr('换线', 'Switch'),
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.accent),
-                        ),
-                      ],
-                    ),
+                TextButton.icon(
+                  onPressed: state.switching ? null : controller.smartSwitch,
+                  icon: state.switching
+                      ? SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: p.accent,
+                          ),
+                        )
+                      : Icon(Icons.swap_horiz_rounded, size: 18),
+                  label: Text(tr('换更稳线路', 'Switch')),
+                  style: TextButton.styleFrom(
+                    foregroundColor: p.accent,
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                   ),
                 ),
             ],
           ),
-          SizedBox(height: compact ? 10 : 18),
-          // Restrained precision power control (no neon ripples, low power)
+          SizedBox(height: compact ? 16 : 20),
           Semantics(
             button: true,
-            label: active ? (tr('断开连接', 'Disconnect')) : (tr('连接', 'Connect')),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: busy
-                  ? null
-                  : () {
-                      hapticImpact();
-                      controller.toggleConnection();
-                    },
-              child: Container(
-                width: ringSize,
-                height: ringSize,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: active ? p.accent.withValues(alpha: 0.24) : p.border,
-                    width: 1.2,
-                  ),
+            label: active ? tr('断开连接', 'Disconnect') : tr('连接', 'Connect'),
+            child: SizedBox(
+              height: 64,
+              child: FilledButton.icon(
+                onPressed: busy
+                    ? null
+                    : () {
+                        hapticImpact();
+                        controller.toggleConnection();
+                      },
+                icon: busy
+                    ? SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: p.accentContrast,
+                        ),
+                      )
+                    : Icon(Icons.power_settings_new_rounded, size: 26),
+                label: Text(
+                  active
+                      ? tr('断开连接', 'Disconnect')
+                      : (busy
+                            ? (status == EngineStatus.connecting
+                                  ? tr('连接中…', 'Connecting…')
+                                  : tr('断开中…', 'Stopping…'))
+                            : tr('连接', 'Connect')),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                child: Container(
-                  width: ringSize - 16,
-                  height: ringSize - 16,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: active ? p.accent.withValues(alpha: 0.48) : p.borderStrong,
-                      width: 1.2,
-                    ),
-                  ),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOut,
-                    width: buttonSize,
-                    height: buttonSize,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: active ? p.accent : p.surfaceAlt,
-                      boxShadow: active
-                          ? [
-                              BoxShadow(
-                                color: p.accent.withValues(alpha: p.isDark ? 0.34 : 0.24),
-                                blurRadius: 18,
-                                offset: const Offset(0, 6),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Center(
-                      child: busy
-                          ? SizedBox(
-                              width: 26,
-                              height: 26,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                color: active ? p.accentContrast : p.accent,
-                              ),
-                            )
-                          : Icon(
-                              Icons.power_settings_new_rounded,
-                              size: compact ? 34 : 40,
-                              color: active
-                                  ? p.accentContrast
-                                  : (status == EngineStatus.error ? p.danger : p.textSecondary),
-                            ),
-                    ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: p.accent,
+                  foregroundColor: p.accentContrast,
+                  minimumSize: const Size.fromHeight(64),
+                  shape: const StadiumBorder(),
+                  textStyle: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ),
           ),
-          SizedBox(height: compact ? 12 : 16),
-          // Tabular duration or quiet action cue (never repeats status label)
-          Text(
-            active && duration != null
-                ? formatDuration(duration!)
-                : (busy
-                    ? (status == EngineStatus.connecting
-                        ? (tr('建立连接…', 'Starting…'))
-                        : (tr('正在停止…', 'Stopping…')))
-                    : (tr('点击连接', 'Tap to connect'))),
-            style: TextStyle(
-              fontSize: active ? (compact ? 25 : 29) : 14.5,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-              fontFamily: active ? RoutaTheme.monoFont : null,
-              fontFeatures: active ? RoutaTheme.tabular : null,
-              letterSpacing: active ? 0.8 : 0.1,
-              color: active ? p.text : p.muted,
-              height: 1.15,
-            ),
-          ),
+          SizedBox(height: compact ? 14 : 18),
           if (active) ...[
+            Text(
+              duration == null ? '--:--' : formatDuration(duration!),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: compact ? 26 : 30,
+                fontWeight: FontWeight.w700,
+                fontFamily: RoutaTheme.monoFont,
+                fontFeatures: RoutaTheme.tabular,
+                color: p.text,
+                letterSpacing: 0.6,
+              ),
+            ),
             const SizedBox(height: 8),
-            InkWell(
-              borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
-              onTap: state.checkingExitIp ? null : () => controller.detectExitIp(),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (state.checkingExitIp)
-                      SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(strokeWidth: 1.6, color: p.muted),
-                      )
-                    else
-                      Flexible(
-                        child: Text(
-                          exitLine ?? (tr('获取出口信息', 'Detect exit IP')),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
+            Center(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: state.checkingExitIp
+                    ? null
+                    : () => controller.detectExitIp(),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (state.checkingExitIp)
+                        SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.8,
                             color: p.muted,
-                            fontFeatures: RoutaTheme.tabular,
+                          ),
+                        )
+                      else
+                        Flexible(
+                          child: Text(
+                            exitLine ?? tr('获取出口信息', 'Detect exit IP'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: p.textSecondary,
+                              fontFeatures: RoutaTheme.tabular,
+                            ),
                           ),
                         ),
-                      ),
-                    if (!state.checkingExitIp) ...[
-                      const SizedBox(width: 4),
-                      Icon(Icons.refresh_rounded, size: 13, color: p.muted),
+                      if (!state.checkingExitIp) ...[
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.refresh_rounded,
+                          size: 15,
+                          color: p.textSecondary,
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
-          ] else if (!active && state.enabledNodes.isEmpty) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                RoutaButton(
-                  label: tr('导入订阅', 'Import subscription'),
-                  icon: Icons.add_link_rounded,
-                  compact: true,
-                  onPressed: () => showAddSubscriptionSheet(context),
+          ] else ...[
+            if (busy)
+              Text(
+                status == EngineStatus.connecting
+                    ? tr('正在建立连接…', 'Starting connection…')
+                    : tr('正在停止连接…', 'Stopping connection…'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: p.textSecondary),
+              )
+            else if (state.enabledNodes.isEmpty)
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.center,
+                children: [
+                  RoutaButton(
+                    label: tr('导入订阅', 'Import subscription'),
+                    icon: Icons.add_link_rounded,
+                    onPressed: () => showAddSubscriptionSheet(context),
+                  ),
+                  RoutaButton(
+                    label: tr('示例数据', 'Demo data'),
+                    variant: RoutaButtonVariant.ghost,
+                    onPressed: controller.loadDemoData,
+                  ),
+                ],
+              )
+            else
+              Text(
+                tr(
+                  '连接后将自动应用当前节点与分流规则',
+                  'Your node and routing rules are applied on connect',
                 ),
-                RoutaButton(
-                  label: tr('示例数据', 'Demo data'),
-                  variant: RoutaButtonVariant.ghost,
-                  compact: true,
-                  onPressed: controller.loadDemoData,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: p.textSecondary,
+                  height: 1.4,
                 ),
-              ],
-            ),
+              ),
           ],
           if (state.engineWarning != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Text(
               state.engineWarning!,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: p.warning),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: p.warning),
             ),
           ],
         ],
@@ -651,54 +758,83 @@ class _NodeBarCard extends StatelessWidget {
     final lColor = latencyColor(context, latency);
 
     return RoutaCard(
-      padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
-      borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
       onTap: () => showQuickNodeSheet(context, onManageAll: onOpenProxies),
       child: Row(
         children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: p.accentSoft,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.hub_rounded, size: 22, color: p.accent),
+          ),
+          const SizedBox(width: 16),
           Expanded(
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Flexible(
-                  child: Text(
-                    node?.name ?? (state.enabledNodes.isEmpty ? (tr('未添加订阅', 'No subscription')) : (tr('自动优选', 'Auto select'))),
-                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: p.text),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                Text(
+                  tr('当前节点', 'Current node'),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: p.textSecondary,
                   ),
                 ),
-                if (node != null) ...[
-                  const SizedBox(width: 8),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 92),
-                    child: Text(
-                      node.displayBadge(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: p.muted,
-                        fontFamily: RoutaTheme.monoFont,
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        node?.name ??
+                            (state.enabledNodes.isEmpty
+                                ? (tr('未添加订阅', 'No subscription'))
+                                : (tr('自动优选', 'Auto select'))),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: p.text,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  ),
-                ],
+                    if (node != null) ...[
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          node.displayBadge(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: p.textSecondary,
+                            fontFamily: RoutaTheme.monoFont,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
           if (tested)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: lColor.withValues(alpha: p.isDark ? 0.16 : 0.10),
-                borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
+                color: lColor.withValues(alpha: p.isDark ? 0.18 : 0.11),
+                borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
                 latency == null ? (tr('超时', 'TO')) : '${latency}ms',
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   fontFamily: RoutaTheme.monoFont,
                   fontFeatures: RoutaTheme.tabular,
@@ -709,11 +845,14 @@ class _NodeBarCard extends StatelessWidget {
           if (connected && node != null)
             IconButton(
               tooltip: tr('测速', 'Ping'),
-              visualDensity: VisualDensity.compact,
               onPressed: () => controller.testNodeDelay(node.tag),
-              icon: Icon(Icons.refresh_rounded, size: 18, color: p.muted),
+              icon: Icon(
+                Icons.refresh_rounded,
+                size: 20,
+                color: p.textSecondary,
+              ),
             ),
-          Icon(Icons.chevron_right_rounded, size: 19, color: p.muted),
+          Icon(Icons.chevron_right_rounded, size: 22, color: p.textSecondary),
         ],
       ),
     );
@@ -756,8 +895,12 @@ class _ModeBar extends StatelessWidget {
         onChanged(next);
       },
       style: const ButtonStyle(
-        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 6, vertical: 8)),
-        textStyle: WidgetStatePropertyAll(TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        ),
+        textStyle: WidgetStatePropertyAll(
+          TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
       ),
     );
   }
@@ -777,15 +920,24 @@ class _TrafficPanel extends StatelessWidget {
     final p = context.palette;
     final down = telemetry.traffic.isEmpty ? 0 : telemetry.traffic.last.down;
     final up = telemetry.traffic.isEmpty ? 0 : telemetry.traffic.last.up;
-    const upColor = Color(0xFF4C8DFF);
+    const upColor = Color(0xFF4285F4);
     final activeNode = state.activeNode;
     final latency = activeNode == null ? null : state.latencies[activeNode.tag];
 
     return RoutaCard(
-      padding: const EdgeInsets.fromLTRB(15, 14, 15, 12),
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(
+            tr('实时流量', 'Live traffic'),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: p.text,
+            ),
+          ),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
@@ -828,13 +980,17 @@ class _TrafficPanel extends StatelessWidget {
               Expanded(
                 child: _InlineMetric(
                   label: tr('内核', 'Core'),
-                  value: telemetry.coreMemoryBytes != null ? formatBytes(telemetry.coreMemoryBytes!) : '—',
+                  value: telemetry.coreMemoryBytes != null
+                      ? formatBytes(telemetry.coreMemoryBytes!)
+                      : '—',
                 ),
               ),
               Expanded(
                 child: _InlineMetric(
                   label: tr('应用', 'App'),
-                  value: telemetry.processRssBytes != null ? formatBytes(telemetry.processRssBytes!) : '—',
+                  value: telemetry.processRssBytes != null
+                      ? formatBytes(telemetry.processRssBytes!)
+                      : '—',
                 ),
               ),
             ],
@@ -881,7 +1037,11 @@ class _SpeedStat extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11.5, color: p.muted, fontWeight: FontWeight.w500),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: p.muted,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ],
@@ -892,10 +1052,10 @@ class _SpeedStat extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w700,
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
             fontFeatures: RoutaTheme.tabular,
-            letterSpacing: -0.4,
+            letterSpacing: -0.3,
             color: p.text,
           ),
         ),
@@ -972,4 +1132,3 @@ String _formatExitLine(Map<String, dynamic> exit) {
 // -----------------------------------------------------------------------------
 // Below-the-fold cards (subscriptions, scenes, exit diagnostics)
 // -----------------------------------------------------------------------------
-

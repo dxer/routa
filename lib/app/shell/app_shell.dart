@@ -8,7 +8,6 @@ import '../../core/engine/android_vpn_channel.dart';
 import '../../core/engine/engine_service.dart';
 import '../../core/import/deep_link.dart';
 import '../../core/update/update_controller.dart';
-import '../../features/activity/activity_page.dart';
 import '../../features/dashboard/dashboard_page.dart';
 import '../../features/proxies/proxies_page.dart';
 import '../../features/routing/routing_page.dart';
@@ -30,20 +29,9 @@ class _NavItem {
 }
 
 const _navItems = <_NavItem>[
-  _NavItem(
-    Icons.space_dashboard_outlined,
-    Icons.space_dashboard_rounded,
-    '首页',
-    'Home',
-  ),
+  _NavItem(Icons.home_outlined, Icons.home_rounded, '首页', 'Home'),
   _NavItem(Icons.hub_outlined, Icons.hub_rounded, '节点', 'Proxies'),
   _NavItem(Icons.alt_route_outlined, Icons.alt_route_rounded, '分流', 'Routing'),
-  _NavItem(
-    Icons.monitor_heart_outlined,
-    Icons.monitor_heart_rounded,
-    '监控',
-    'Activity',
-  ),
   _NavItem(Icons.settings_outlined, Icons.settings_rounded, '设置', 'Settings'),
 ];
 
@@ -181,7 +169,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       DashboardPage(active: _index == 0, onOpenProxies: () => _goTo(1)),
       const ProxiesPage(),
       const RoutingPage(),
-      ActivityPage(active: _index == 3),
       const SettingsPage(),
     ];
 
@@ -191,7 +178,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       statusBarIconBrightness: p.isDark ? Brightness.light : Brightness.dark,
       statusBarBrightness: p.isDark ? Brightness.dark : Brightness.light,
       systemStatusBarContrastEnforced: false,
-      systemNavigationBarColor: p.surface,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
       systemNavigationBarIconBrightness: p.isDark
           ? Brightness.light
           : Brightness.dark,
@@ -253,18 +241,15 @@ class _SideRail extends StatelessWidget {
     final p = context.palette;
     final isZh = context.isZh;
     return Container(
-      width: 84,
-      decoration: BoxDecoration(
-        color: p.surface,
-        border: Border(right: BorderSide(color: p.border)),
-      ),
+      width: 96,
+      color: p.surface,
       child: SafeArea(
         right: false,
         child: Column(
           children: [
-            const SizedBox(height: 18),
-            const RoutaLogo(size: 36),
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
+            const RoutaLogo(size: 40),
+            const SizedBox(height: 24),
             for (var i = 0; i < _navItems.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
@@ -314,18 +299,18 @@ class _RailItem extends StatelessWidget {
             child: Column(
               children: [
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  curve: Curves.easeOut,
-                  width: 48,
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  width: 56,
                   height: 32,
                   decoration: BoxDecoration(
                     color: selected ? p.accentSoft : Colors.transparent,
-                    borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
+                    borderRadius: BorderRadius.circular(999),
                   ),
                   child: Icon(
                     selected ? item.activeIcon : item.icon,
-                    size: 20,
-                    color: selected ? p.accent : p.muted,
+                    size: 22,
+                    color: selected ? p.accent : p.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -334,9 +319,9 @@ class _RailItem extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? p.text : p.muted,
+                    color: selected ? p.accent : p.textSecondary,
                   ),
                 ),
               ],
@@ -406,11 +391,8 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final isZh = context.isZh;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: p.surface,
-        border: Border(top: BorderSide(color: p.border)),
-      ),
+    return ColoredBox(
+      color: p.surface,
       child: SafeArea(
         top: false,
         child: NavigationBar(
@@ -419,7 +401,7 @@ class _BottomBar extends StatelessWidget {
           destinations: [
             for (final item in _navItems)
               NavigationDestination(
-                icon: Icon(item.icon, color: p.muted),
+                icon: Icon(item.icon, color: p.textSecondary),
                 selectedIcon: Icon(item.activeIcon, color: p.accent),
                 label: item.label(isZh),
                 tooltip: item.label(isZh),
