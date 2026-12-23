@@ -9,12 +9,12 @@ import 'package:routa/core/routing/route_inspector.dart';
 import 'package:routa/core/storage/app_repository.dart';
 
 ProxyNode _node(String name, String server) => ProxyNode.fromOutbound({
-      'type': 'trojan',
-      'tag': name,
-      'server': server,
-      'server_port': 443,
-      'password': 'pw',
-    });
+  'type': 'trojan',
+  'tag': name,
+  'server': server,
+  'server_port': 443,
+  'password': 'pw',
+});
 
 void main() {
   group('SingboxConfigCompiler', () {
@@ -26,64 +26,109 @@ void main() {
         customRules: const [],
         finalTarget: RouteTarget.proxy,
       );
-      final experimental = result.config['experimental'] as Map<String, dynamic>;
+      final experimental =
+          result.config['experimental'] as Map<String, dynamic>;
       expect(experimental['debug'], {
         'procs': {'enabled': true},
       });
-      final inbounds = (result.config['inbounds'] as List).cast<Map<String, dynamic>>();
+      final inbounds = (result.config['inbounds'] as List)
+          .cast<Map<String, dynamic>>();
       final tun = inbounds.firstWhere((i) => i['type'] == 'tun');
       expect(tun.containsKey('stack'), isFalse);
     });
 
-    test('compiles clean DNS, sniff, hijack-dns, and scene-first rule order', () {
-      final nodes = [
-        _node('🇭🇰 HK-01', 'hk1.example.com'),
-        _node('🇭🇰 HK-01', 'hk2.example.com'),
-        _node('🇯🇵 JP-01', 'jp1.example.com'),
-      ];
-      final customRules = [
-        CustomRule(
-          id: 'r1',
-          enabled: true,
-          matcher: const RuleMatcher(MatchKind.domainSuffix, 'internal.corp'),
-          target: RouteTarget.direct,
-        ),
-        CustomRule(
-          id: 'r2',
-          enabled: true,
-          matcher: const RuleMatcher(MatchKind.domainKeyword, 'tracker'),
-          target: RouteTarget.reject,
-        ),
-      ];
-      final scenes = SceneCatalog.defaults();
-      const settings = AppSettings(tunEnabled: true, fakeIp: true, useRuleSets: true);
+    test(
+      'compiles clean DNS, sniff, hijack-dns, and scene-first rule order',
+      () {
+        final nodes = [
+          _node('🇭🇰 HK-01', 'hk1.example.com'),
+          _node('🇭🇰 HK-01', 'hk2.example.com'),
+          _node('🇯🇵 JP-01', 'jp1.example.com'),
+        ];
+        final customRules = [
+          CustomRule(
+            id: 'r1',
+            enabled: true,
+            matcher: const RuleMatcher(MatchKind.domainSuffix, 'internal.corp'),
+            target: RouteTarget.direct,
+          ),
+          CustomRule(
+            id: 'r2',
+            enabled: true,
+            matcher: const RuleMatcher(MatchKind.domainKeyword, 'tracker'),
+            target: RouteTarget.reject,
+          ),
+        ];
+        final scenes = SceneCatalog.defaults();
+        const settings = AppSettings(
+          tunEnabled: true,
+          fakeIp: true,
+          useRuleSets: true,
+        );
 
+        final result = SingboxConfigCompiler.compile(
+          settings: settings,
+          nodes: nodes,
+          scenes: scenes,
+          customRules: customRules,
+          finalTarget: RouteTarget.proxy,
+          ruleSetPaths: const {
+            'geosite-cn': r'C:\routa\rulesets\geosite-cn.srs',
+          },
+        );
+
+        expect(result.nodeTags, ['🇭🇰 HK-01', '🇭🇰 HK-01 (2)', '🇯🇵 JP-01']);
+        expect(result.warnings, isNotEmpty);
+
+        final dnsServers = (result.config['dns']['servers'] as List)
+            .cast<Map<String, dynamic>>();
+        final directDns = dnsServers.firstWhere(
+          (s) => s['tag'] == 'dns-direct',
+        );
+        expect(directDns.containsKey('detour'), isFalse);
+        final remoteDns = dnsServers.firstWhere(
+          (s) => s['tag'] == 'dns-remote',
+        );
+        expect(remoteDns['detour'], SingboxConfigCompiler.proxyTag);
+
+        final rules = (result.config['route']['rules'] as List)
+            .cast<Map<String, dynamic>>();
+        expect(rules[0]['action'], 'sniff');
+        expect(rules[0]['sniffer'], ['http', 'tls', 'quic', 'dns']);
+        expect(rules[1]['action'], 'hijack-dns');
+        // IPv6 is off by default, so IPv6 destinations are rejected up front.
+        expect(rules[2], {'ip_version': 6, 'action': 'reject'});
+        expect(rules[3]['domain_suffix'], ['internal.corp']);
+        expect(rules[3]['outbound'], 'direct');
+        expect(rules[4]['domain_keyword'], ['tracker']);
+        expect(rules[4]['action'], 'reject');
+        expect(result.usedRuleSets, contains('geosite-cn'));
+
+        final dnsRules = (result.config['dns']['rules'] as List)
+            .cast<Map<String, dynamic>>();
+        expect(dnsRules.first['query_type'], ['AAAA']);
+        expect(dnsRules.first['action'], 'predefined');
+      },
+    );
+
+    test('IPv6 enabled keeps AAAA resolution and IPv6 routing', () {
       final result = SingboxConfigCompiler.compile(
-        settings: settings,
-        nodes: nodes,
-        scenes: scenes,
-        customRules: customRules,
+        settings: const AppSettings(tunEnabled: true, ipv6: true),
+        nodes: const [],
+        scenes: const [],
+        customRules: const [],
         finalTarget: RouteTarget.proxy,
-        ruleSetPaths: const {'geosite-cn': r'C:\routa\rulesets\geosite-cn.srs'},
       );
-
-      expect(result.nodeTags, ['🇭🇰 HK-01', '🇭🇰 HK-01 (2)', '🇯🇵 JP-01']);
-      expect(result.warnings, isNotEmpty);
-
-      final dnsServers = (result.config['dns']['servers'] as List).cast<Map<String, dynamic>>();
-      final directDns = dnsServers.firstWhere((s) => s['tag'] == 'dns-direct');
-      expect(directDns.containsKey('detour'), isFalse);
-      final remoteDns = dnsServers.firstWhere((s) => s['tag'] == 'dns-remote');
-      expect(remoteDns['detour'], SingboxConfigCompiler.proxyTag);
-
-      final rules = (result.config['route']['rules'] as List).cast<Map<String, dynamic>>();
-      expect(rules[0]['action'], 'sniff');
-      expect(rules[1]['action'], 'hijack-dns');
-      expect(rules[2]['domain_suffix'], ['internal.corp']);
-      expect(rules[2]['outbound'], 'direct');
-      expect(rules[3]['domain_keyword'], ['tracker']);
-      expect(rules[3]['action'], 'reject');
-      expect(result.usedRuleSets, contains('geosite-cn'));
+      final dnsRules = (result.config['dns']['rules'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(dnsRules.any((r) => r['action'] == 'predefined'), isFalse);
+      final rules = (result.config['route']['rules'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(rules.any((r) => r['ip_version'] == 6), isFalse);
+      final inbounds = (result.config['inbounds'] as List)
+          .cast<Map<String, dynamic>>();
+      final tun = inbounds.firstWhere((i) => i['type'] == 'tun');
+      expect((tun['address'] as List).length, 2);
     });
 
     test('falls back safely to direct when no nodes exist', () {
@@ -94,7 +139,8 @@ void main() {
         customRules: const [],
         finalTarget: RouteTarget.proxy,
       );
-      final dnsServers = (result.config['dns']['servers'] as List).cast<Map<String, dynamic>>();
+      final dnsServers = (result.config['dns']['servers'] as List)
+          .cast<Map<String, dynamic>>();
       final remoteDns = dnsServers.firstWhere((s) => s['tag'] == 'dns-remote');
       expect(remoteDns.containsKey('detour'), isFalse);
       expect(result.config['route']['final'], 'direct');
@@ -103,58 +149,67 @@ void main() {
   });
 
   group('RouteInspector', () {
-    test('matches custom rule before scene and supports IPv4/IPv6 CIDR and ports', () {
-      final scenes = SceneCatalog.defaults();
-      final customRules = [
-        CustomRule(
-          id: 'r1',
-          enabled: true,
-          matcher: const RuleMatcher(MatchKind.domain, 'api.openai.com'),
-          target: RouteTarget.region('jp'),
-        ),
-        CustomRule(
-          id: 'r2',
-          enabled: true,
-          matcher: const RuleMatcher(MatchKind.port, '8000-9000'),
-          target: RouteTarget.direct,
-        ),
-      ];
-      const settings = AppSettings(proxyMode: ProxyMode.rule);
+    test(
+      'matches custom rule before scene and supports IPv4/IPv6 CIDR and ports',
+      () {
+        final scenes = SceneCatalog.defaults();
+        final customRules = [
+          CustomRule(
+            id: 'r1',
+            enabled: true,
+            matcher: const RuleMatcher(MatchKind.domain, 'api.openai.com'),
+            target: RouteTarget.region('jp'),
+          ),
+          CustomRule(
+            id: 'r2',
+            enabled: true,
+            matcher: const RuleMatcher(MatchKind.port, '8000-9000'),
+            target: RouteTarget.direct,
+          ),
+        ];
+        const settings = AppSettings(proxyMode: ProxyMode.rule);
 
-      final vCustom = RouteInspector.inspect(
-        query: 'https://api.openai.com/v1/chat',
-        settings: settings,
-        scenes: scenes,
-        customRules: customRules,
-        finalTarget: RouteTarget.proxy,
-      );
-      expect(vCustom.stage, 'custom');
-      expect(vCustom.target, RouteTarget.region('jp'));
+        final vCustom = RouteInspector.inspect(
+          query: 'https://api.openai.com/v1/chat',
+          settings: settings,
+          scenes: scenes,
+          customRules: customRules,
+          finalTarget: RouteTarget.proxy,
+        );
+        expect(vCustom.stage, 'custom');
+        expect(vCustom.target, RouteTarget.region('jp'));
 
-      final vScene = RouteInspector.inspect(
-        query: 'claude.ai',
-        settings: settings,
-        scenes: scenes,
-        customRules: customRules,
-        finalTarget: RouteTarget.proxy,
-      );
-      expect(vScene.stage, 'scene-inline');
-      expect(vScene.scene?.id, 'ai');
+        final vScene = RouteInspector.inspect(
+          query: 'claude.ai',
+          settings: settings,
+          scenes: scenes,
+          customRules: customRules,
+          finalTarget: RouteTarget.proxy,
+        );
+        expect(vScene.stage, 'scene-inline');
+        expect(vScene.scene?.id, 'ai');
 
-      final vPort = RouteInspector.inspect(
-        query: 'example.com:8443',
-        settings: settings,
-        scenes: scenes,
-        customRules: customRules,
-        finalTarget: RouteTarget.proxy,
-      );
-      expect(vPort.stage, 'custom');
-      expect(vPort.target, RouteTarget.direct);
+        final vPort = RouteInspector.inspect(
+          query: 'example.com:8443',
+          settings: settings,
+          scenes: scenes,
+          customRules: customRules,
+          finalTarget: RouteTarget.proxy,
+        );
+        expect(vPort.stage, 'custom');
+        expect(vPort.target, RouteTarget.direct);
 
-      expect(RouteInspector.cidrContains('192.168.0.0/16', '192.168.42.7'), isTrue);
-      expect(RouteInspector.cidrContains('192.168.0.0/16', '10.0.0.1'), isFalse);
-      expect(RouteInspector.cidrContains('fc00::/7', 'fd12::1'), isTrue);
-    });
+        expect(
+          RouteInspector.cidrContains('192.168.0.0/16', '192.168.42.7'),
+          isTrue,
+        );
+        expect(
+          RouteInspector.cidrContains('192.168.0.0/16', '10.0.0.1'),
+          isFalse,
+        );
+        expect(RouteInspector.cidrContains('fc00::/7', 'fd12::1'), isTrue);
+      },
+    );
 
     test('respects global and direct proxy modes', () {
       final global = RouteInspector.inspect(
@@ -205,7 +260,10 @@ void main() {
 ''');
     expect(parsed.settings.language, 'en');
     expect(parsed.settings.mixedPort, 17890);
-    expect(parsed.scenes.map((s) => s.id), containsAll(['ai', 'dev', 'streaming', 'cn-lan', 'ads', 'work']));
+    expect(
+      parsed.scenes.map((s) => s.id),
+      containsAll(['ai', 'dev', 'streaming', 'cn-lan', 'ads', 'work']),
+    );
     expect(parsed.customGroups, isEmpty);
   });
 
@@ -252,26 +310,45 @@ void main() {
         finalTarget: RouteTarget.proxy,
       );
 
-      final outbounds = (result.config['outbounds'] as List).cast<Map<String, dynamic>>();
+      final outbounds = (result.config['outbounds'] as List)
+          .cast<Map<String, dynamic>>();
       final compiledAi = outbounds.firstWhere((o) => o['tag'] == 'group-ai');
       expect(compiledAi['type'], 'urltest');
-      expect(compiledAi['outbounds'], ['🇭🇰 HK-IPLC-01', '🇯🇵 JP-01', '🇺🇸 US-01']);
+      expect(compiledAi['outbounds'], [
+        '🇭🇰 HK-IPLC-01',
+        '🇯🇵 JP-01',
+        '🇺🇸 US-01',
+      ]);
 
       final proxyOut = outbounds.firstWhere((o) => o['tag'] == 'proxy');
       expect(proxyOut['outbounds'], contains('group-ai'));
 
-      final rules = (result.config['route']['rules'] as List).cast<Map<String, dynamic>>();
-      final chatRule = rules.firstWhere((r) => r['package_name']?.contains('com.openai.chatgpt') == true);
+      final rules = (result.config['route']['rules'] as List)
+          .cast<Map<String, dynamic>>();
+      final chatRule = rules.firstWhere(
+        (r) => r['package_name']?.contains('com.openai.chatgpt') == true,
+      );
       expect(chatRule['outbound'], 'group-ai');
 
-      final fallbackRule = rules.firstWhere((r) => r['package_name']?.contains('com.example.app') == true);
+      final fallbackRule = rules.firstWhere(
+        (r) => r['package_name']?.contains('com.example.app') == true,
+      );
       expect(fallbackRule['outbound'], 'proxy');
       expect(result.warnings.join(' '), contains('Empty'));
     });
 
     test('EngineService.humanizeError translates common errors', () {
-      expect(EngineService.humanizeError('listen tcp: address already in use', isZh: true), contains('端口'));
-      expect(EngineService.humanizeError('VPN permission was denied.', isZh: true), contains('VPN 权限'));
+      expect(
+        EngineService.humanizeError(
+          'listen tcp: address already in use',
+          isZh: true,
+        ),
+        contains('端口'),
+      );
+      expect(
+        EngineService.humanizeError('VPN permission was denied.', isZh: true),
+        contains('VPN 权限'),
+      );
     });
   });
 }

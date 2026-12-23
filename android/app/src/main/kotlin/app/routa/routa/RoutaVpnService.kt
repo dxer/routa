@@ -756,8 +756,13 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 }
                 if (options.inet6RouteAddress.isNotEmpty()) {
                     options.inet6RouteAddress.forEach { builder.addRoute(it.toIpPrefix()) }
-                } else if (options.inet6Address.isNotEmpty()) {
-                    builder.addRoute("::", 0)
+                } else {
+                    // Always capture IPv6 into the tunnel even when IPv6 is
+                    // disabled, otherwise IPv6 DNS/data silently bypasses VPN.
+                    try {
+                        builder.addRoute("::", 0)
+                    } catch (_: Throwable) {
+                    }
                 }
                 options.inet4RouteExcludeAddress.forEach { builder.excludeRoute(it.toIpPrefix()) }
                 options.inet6RouteExcludeAddress.forEach { builder.excludeRoute(it.toIpPrefix()) }
@@ -769,6 +774,11 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 }
                 if (options.inet6RouteRange.isNotEmpty()) {
                     options.inet6RouteRange.forEach { builder.addRoute(it.address, it.prefix) }
+                } else {
+                    try {
+                        builder.addRoute("::", 0)
+                    } catch (_: Throwable) {
+                    }
                 }
             }
 

@@ -3,7 +3,12 @@ import '../models/proxy_node.dart';
 import '../models/routing.dart';
 
 class GroupInfo {
-  const GroupInfo({required this.tag, required this.kind, required this.members, this.regionCode});
+  const GroupInfo({
+    required this.tag,
+    required this.kind,
+    required this.members,
+    this.regionCode,
+  });
   final String tag;
   final String kind; // selector | urltest
   final List<String> members;
@@ -80,7 +85,9 @@ class SingboxConfigCompiler {
     // Region buckets in stable catalog order.
     final regionBuckets = <String, List<String>>{};
     for (var i = 0; i < nodes.length; i++) {
-      regionBuckets.putIfAbsent(nodes[i].region.code, () => []).add(nodeTags[i]);
+      regionBuckets
+          .putIfAbsent(nodes[i].region.code, () => [])
+          .add(nodeTags[i]);
     }
     final regionTags = <String>[];
     for (final region in Regions.all) {
@@ -94,7 +101,14 @@ class SingboxConfigCompiler {
         'outbounds': members,
         'default': members.first,
       });
-      groups.add(GroupInfo(tag: tag, kind: 'selector', members: List.of(members), regionCode: region.code));
+      groups.add(
+        GroupInfo(
+          tag: tag,
+          kind: 'selector',
+          members: List.of(members),
+          regionCode: region.code,
+        ),
+      );
     }
 
     // Custom user-defined node groups (selector / urltest).
@@ -102,7 +116,9 @@ class SingboxConfigCompiler {
     for (final group in customGroups) {
       final members = group.resolveMembers(nodes, nodeTags);
       if (members.isEmpty) {
-        warnings.add('custom group "${group.name}" has no matching nodes and was skipped');
+        warnings.add(
+          'custom group "${group.name}" has no matching nodes and was skipped',
+        );
         continue;
       }
       final tag = customGroupTag(group.id);
@@ -117,7 +133,9 @@ class SingboxConfigCompiler {
           'tolerance': group.tolerance > 0 ? group.tolerance : 50,
           'idle_timeout': '30m',
         });
-        groups.add(GroupInfo(tag: tag, kind: 'urltest', members: List.of(members)));
+        groups.add(
+          GroupInfo(tag: tag, kind: 'urltest', members: List.of(members)),
+        );
       } else if (group.kind == NodeGroupKind.fallback) {
         outbounds.add({
           'type': 'fallback',
@@ -127,7 +145,9 @@ class SingboxConfigCompiler {
           'interval': group.interval.isEmpty ? '30m' : group.interval,
           'idle_timeout': '30m',
         });
-        groups.add(GroupInfo(tag: tag, kind: 'fallback', members: List.of(members)));
+        groups.add(
+          GroupInfo(tag: tag, kind: 'fallback', members: List.of(members)),
+        );
       } else {
         outbounds.add({
           'type': 'selector',
@@ -135,7 +155,9 @@ class SingboxConfigCompiler {
           'outbounds': members,
           'default': members.first,
         });
-        groups.add(GroupInfo(tag: tag, kind: 'selector', members: List.of(members)));
+        groups.add(
+          GroupInfo(tag: tag, kind: 'selector', members: List.of(members)),
+        );
       }
     }
 
@@ -149,18 +171,29 @@ class SingboxConfigCompiler {
         'tolerance': 50,
         'idle_timeout': '30m',
       });
-      groups.add(GroupInfo(tag: autoTag, kind: 'urltest', members: List.of(nodeTags)));
+      groups.add(
+        GroupInfo(tag: autoTag, kind: 'urltest', members: List.of(nodeTags)),
+      );
 
-      final proxyMembers = _unique(<String>[autoTag, ...customGroupTags, ...regionTags, ...nodeTags]);
+      final proxyMembers = _unique(<String>[
+        autoTag,
+        ...customGroupTags,
+        ...regionTags,
+        ...nodeTags,
+      ]);
       final selected = settings.selectedNodeTag;
-      final defaultProxy = (selected != null && proxyMembers.contains(selected)) ? selected : autoTag;
+      final defaultProxy = (selected != null && proxyMembers.contains(selected))
+          ? selected
+          : autoTag;
       outbounds.add({
         'type': 'selector',
         'tag': proxyTag,
         'outbounds': proxyMembers,
         'default': defaultProxy,
       });
-      groups.add(GroupInfo(tag: proxyTag, kind: 'selector', members: proxyMembers));
+      groups.add(
+        GroupInfo(tag: proxyTag, kind: 'selector', members: proxyMembers),
+      );
     } else {
       outbounds.add({
         'type': 'selector',
@@ -168,7 +201,9 @@ class SingboxConfigCompiler {
         'outbounds': [directTag],
         'default': directTag,
       });
-      groups.add(const GroupInfo(tag: proxyTag, kind: 'selector', members: [directTag]));
+      groups.add(
+        const GroupInfo(tag: proxyTag, kind: 'selector', members: [directTag]),
+      );
       warnings.add('no enabled nodes: proxy group falls back to direct');
     }
     outbounds.add({'type': 'direct', 'tag': directTag});
@@ -179,16 +214,24 @@ class SingboxConfigCompiler {
           return directTag;
         case TargetKind.proxy:
         case TargetKind.auto:
-          return nodeTags.isEmpty ? directTag : (target.kind == TargetKind.auto ? autoTag : proxyTag);
+          return nodeTags.isEmpty
+              ? directTag
+              : (target.kind == TargetKind.auto ? autoTag : proxyTag);
         case TargetKind.region:
           final tag = regionTag(target.value ?? 'other');
-          return regionTags.contains(tag) ? tag : (nodeTags.isEmpty ? directTag : proxyTag);
+          return regionTags.contains(tag)
+              ? tag
+              : (nodeTags.isEmpty ? directTag : proxyTag);
         case TargetKind.group:
           final tag = customGroupTag(target.value ?? '');
-          return customGroupTags.contains(tag) ? tag : (nodeTags.isEmpty ? directTag : proxyTag);
+          return customGroupTags.contains(tag)
+              ? tag
+              : (nodeTags.isEmpty ? directTag : proxyTag);
         case TargetKind.node:
           final tag = target.value;
-          return (tag != null && nodeTags.contains(tag)) ? tag : (nodeTags.isEmpty ? directTag : proxyTag);
+          return (tag != null && nodeTags.contains(tag))
+              ? tag
+              : (nodeTags.isEmpty ? directTag : proxyTag);
         case TargetKind.reject:
           return nodeTags.isEmpty ? directTag : proxyTag;
       }
@@ -223,8 +266,14 @@ class SingboxConfigCompiler {
     // --- DNS -----------------------------------------------------------------
     final dnsServers = <Map<String, dynamic>>[];
     if (settings.remoteDnsId == 'custom') {
-      final remote = _buildCustomDns('dns-remote', settings.remoteDnsCustom, fallback: 'https://1.1.1.1/dns-query');
-      if (remote['type'] != 'local' && nodeTags.isNotEmpty) remote['detour'] = proxyTag;
+      final remote = _buildCustomDns(
+        'dns-remote',
+        settings.remoteDnsCustom,
+        fallback: 'https://1.1.1.1/dns-query',
+      );
+      if (remote['type'] != 'local' && nodeTags.isNotEmpty) {
+        remote['detour'] = proxyTag;
+      }
       dnsServers.add(remote);
     } else {
       final remoteHost = DnsPresets.hostOfRemote(settings.remoteDnsId);
@@ -236,13 +285,23 @@ class SingboxConfigCompiler {
       });
     }
     if (settings.directDnsId == 'custom') {
-      dnsServers.add(_buildCustomDns('dns-direct', settings.directDnsCustom, fallback: 'system'));
+      dnsServers.add(
+        _buildCustomDns(
+          'dns-direct',
+          settings.directDnsCustom,
+          fallback: 'system',
+        ),
+      );
     } else {
       final directHost = DnsPresets.hostOfDirect(settings.directDnsId);
       if (directHost == 'system') {
         dnsServers.add({'type': 'local', 'tag': 'dns-direct'});
       } else {
-        dnsServers.add({'type': 'https', 'tag': 'dns-direct', 'server': directHost});
+        dnsServers.add({
+          'type': 'https',
+          'tag': 'dns-direct',
+          'server': directHost,
+        });
       }
     }
     final fakeIpActive = settings.fakeIp && tunActive;
@@ -272,6 +331,15 @@ class SingboxConfigCompiler {
     }
 
     final dnsRules = <Map<String, dynamic>>[];
+    if (!settings.ipv6) {
+      // Return NODATA for AAAA instead of letting IPv6 lookups leak or wait
+      // on resolvers when IPv6 is disabled.
+      dnsRules.add({
+        'query_type': ['AAAA'],
+        'action': 'predefined',
+        'rcode': 'NOERROR',
+      });
+    }
     dnsRules.add({
       'domain_suffix': ['.cn'],
       'action': 'route',
@@ -299,13 +367,20 @@ class SingboxConfigCompiler {
     final dns = <String, dynamic>{
       'servers': dnsServers,
       'rules': dnsRules,
-      'final': settings.proxyMode == ProxyMode.direct ? 'dns-direct' : 'dns-remote',
+      'final': settings.proxyMode == ProxyMode.direct
+          ? 'dns-direct'
+          : 'dns-remote',
       'strategy': settings.ipv6 ? 'prefer_ipv4' : 'ipv4_only',
     };
 
     // --- Routing rules -------------------------------------------------------
     final rules = <Map<String, dynamic>>[
-      {'action': 'sniff'},
+      {
+        // Only sniff what routing/hijack-dns actually needs; the default
+        // sniffer set also parses STUN/WireGuard/BitTorrent/SSH/RDP/NTP.
+        'action': 'sniff',
+        'sniffer': const ['http', 'tls', 'quic', 'dns'],
+      },
     ];
     if (tunActive) {
       rules.add({'action': 'hijack-dns', 'protocol': 'dns'});
@@ -319,6 +394,9 @@ class SingboxConfigCompiler {
         'outbound': 'tailscale',
       });
     }
+    if (!settings.ipv6) {
+      rules.add({'ip_version': 6, 'action': 'reject'});
+    }
 
     Map<String, dynamic> actionFor(RouteTarget target) {
       if (target.isReject) {
@@ -327,7 +405,11 @@ class SingboxConfigCompiler {
       return {'action': 'route', 'outbound': resolveTag(target)};
     }
 
-    void appendMatchers(Map<String, dynamic> rule, List<RuleMatcher> matchers, List<String> localWarnings) {
+    void appendMatchers(
+      Map<String, dynamic> rule,
+      List<RuleMatcher> matchers,
+      List<String> localWarnings,
+    ) {
       final suffixes = <String>[];
       final domains = <String>[];
       final keywords = <String>[];
@@ -383,19 +465,25 @@ class SingboxConfigCompiler {
     if (resolvedFinal.kind == TargetKind.node) {
       final tag = resolvedFinal.value;
       if (tag == null || !nodeTags.contains(tag)) {
-        warnings.add('final node "$tag" not found, falling back to default proxy');
+        warnings.add(
+          'final node "$tag" not found, falling back to default proxy',
+        );
         resolvedFinal = const RouteTarget(TargetKind.proxy);
       }
     } else if (resolvedFinal.kind == TargetKind.region) {
       final tag = regionTag(resolvedFinal.value ?? 'other');
       if (!regionTags.contains(tag)) {
-        warnings.add('final region "${resolvedFinal.value}" has no nodes, falling back to default proxy');
+        warnings.add(
+          'final region "${resolvedFinal.value}" has no nodes, falling back to default proxy',
+        );
         resolvedFinal = const RouteTarget(TargetKind.proxy);
       }
     } else if (resolvedFinal.kind == TargetKind.group) {
       final tag = customGroupTag(resolvedFinal.value ?? '');
       if (!customGroupTags.contains(tag)) {
-        warnings.add('final custom group "${resolvedFinal.value}" has no matching nodes, falling back to default proxy');
+        warnings.add(
+          'final custom group "${resolvedFinal.value}" has no matching nodes, falling back to default proxy',
+        );
         resolvedFinal = const RouteTarget(TargetKind.proxy);
       }
     }
@@ -443,8 +531,8 @@ class SingboxConfigCompiler {
     final finalTag = settings.proxyMode == ProxyMode.global
         ? (nodeTags.isEmpty ? directTag : proxyTag)
         : settings.proxyMode == ProxyMode.direct
-            ? directTag
-            : (resolvedFinal.isReject ? directTag : resolveTag(resolvedFinal));
+        ? directTag
+        : (resolvedFinal.isReject ? directTag : resolveTag(resolvedFinal));
 
     final route = <String, dynamic>{
       'auto_detect_interface': true,
@@ -461,7 +549,9 @@ class SingboxConfigCompiler {
         'type': 'tailscale',
         'tag': 'tailscale',
         'state_directory': stateDir,
-        'hostname': settings.tailscaleHostname.trim().isEmpty ? 'routa' : settings.tailscaleHostname.trim(),
+        'hostname': settings.tailscaleHostname.trim().isEmpty
+            ? 'routa'
+            : settings.tailscaleHostname.trim(),
         'accept_routes': settings.tailscaleAcceptRoutes,
       };
       final authKey = settings.tailscaleAuthKey.trim();
@@ -491,7 +581,8 @@ class SingboxConfigCompiler {
         },
         'cache_file': {
           'enabled': true,
-          if (cacheFilePath != null) 'path': cacheFilePath.replaceAll('\\', '/'),
+          if (cacheFilePath != null)
+            'path': cacheFilePath.replaceAll('\\', '/'),
         },
       },
     };
@@ -513,7 +604,8 @@ class SingboxConfigCompiler {
     return '${normalized.substring(0, idx)}/tailscale';
   }
 
-  static bool isValidCustomDns(String raw) => _tryBuildCustomDns('dns', raw) != null;
+  static bool isValidCustomDns(String raw) =>
+      _tryBuildCustomDns('dns', raw) != null;
 
   /// Builds a sing-box DNS server object from a user-supplied definition.
   ///
@@ -530,7 +622,8 @@ class SingboxConfigCompiler {
     if (lower == 'dhcp' || lower.startsWith('dhcp://')) {
       return {'type': 'dhcp', 'tag': tag};
     }
-    final schemeMatch = RegExp(r'^([a-zA-Z][a-zA-Z0-9+.-]*)://').firstMatch(value);
+    final schemeMatch = RegExp(r'^([a-zA-Z][a-zA-Z0-9+.-]*)://')
+        .firstMatch(value);
     if (schemeMatch != null) {
       final scheme = schemeMatch.group(1)!.toLowerCase();
       const allowed = {'https', 'h3', 'tls', 'quic', 'tcp', 'udp'};
@@ -538,7 +631,9 @@ class SingboxConfigCompiler {
       final uri = Uri.tryParse(value);
       final host = uri?.host ?? '';
       if (uri == null || host.isEmpty) return null;
-      final port = uri.hasPort && uri.port > 0 && uri.port <= 65535 ? uri.port : null;
+      final port = uri.hasPort && uri.port > 0 && uri.port <= 65535
+          ? uri.port
+          : null;
       final type = scheme == 'h3' ? 'https' : scheme;
       final path = uri.path;
       if (type == 'https') {
@@ -550,28 +645,24 @@ class SingboxConfigCompiler {
           if (path.isNotEmpty && path != '/') 'path': path,
         };
       }
-      return {
-        'type': type,
-        'tag': tag,
-        'server': host,
-        'server_port': ?port,
-      };
+      return {'type': type, 'tag': tag, 'server': host, 'server_port': ?port};
     }
     // Bare IP / host with optional :port (accepts [IPv6]:port).
     if (value.contains(RegExp(r'[/?#@]'))) return null;
     final uri = Uri.tryParse('udp://$value');
     final host = uri?.host ?? '';
     if (uri == null || host.isEmpty) return null;
-    final port = uri.hasPort && uri.port > 0 && uri.port <= 65535 ? uri.port : null;
-    return {
-      'type': 'udp',
-      'tag': tag,
-      'server': host,
-      'server_port': ?port,
-    };
+    final port = uri.hasPort && uri.port > 0 && uri.port <= 65535
+        ? uri.port
+        : null;
+    return {'type': 'udp', 'tag': tag, 'server': host, 'server_port': ?port};
   }
 
-  static Map<String, dynamic> _buildCustomDns(String tag, String raw, {String? fallback}) {
+  static Map<String, dynamic> _buildCustomDns(
+    String tag,
+    String raw, {
+    String? fallback,
+  }) {
     final parsed = _tryBuildCustomDns(tag, raw);
     if (parsed != null) return parsed;
     final fb = _tryBuildCustomDns(tag, fallback ?? 'system');
