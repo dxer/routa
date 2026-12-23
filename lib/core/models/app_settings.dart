@@ -87,7 +87,6 @@ class AppSettings {
     this.selectedNodeTag,
     this.finalTarget = const RouteTarget(TargetKind.proxy),
     this.useRuleSets = true,
-    this.subAutoUpdate = true,
     this.perAppMode = 'off',
     this.perAppList = const [],
     this.perAppBuiltInRules = true,
@@ -138,7 +137,6 @@ class AppSettings {
   final String? selectedNodeTag;
   final RouteTarget finalTarget;
   final bool useRuleSets;
-  final bool subAutoUpdate;
   final String perAppMode; // off | exclude | include
   final List<String> perAppList;
   final bool perAppBuiltInRules;
@@ -190,7 +188,6 @@ class AppSettings {
     bool clearSelectedNode = false,
     RouteTarget? finalTarget,
     bool? useRuleSets,
-    bool? subAutoUpdate,
     String? perAppMode,
     List<String>? perAppList,
     bool? perAppBuiltInRules,
@@ -243,7 +240,6 @@ class AppSettings {
           : (selectedNodeTag ?? this.selectedNodeTag),
       finalTarget: finalTarget ?? this.finalTarget,
       useRuleSets: useRuleSets ?? this.useRuleSets,
-      subAutoUpdate: subAutoUpdate ?? this.subAutoUpdate,
       perAppMode: perAppMode ?? this.perAppMode,
       perAppList: perAppList ?? this.perAppList,
       perAppBuiltInRules: perAppBuiltInRules ?? this.perAppBuiltInRules,
@@ -299,7 +295,6 @@ class AppSettings {
     if (selectedNodeTag != null) 'selectedNodeTag': selectedNodeTag,
     'finalTarget': finalTarget.toJson(),
     'useRuleSets': useRuleSets,
-    'subAutoUpdate': subAutoUpdate,
     'perAppMode': perAppMode,
     'perAppList': perAppList,
     'perAppBuiltInRules': perAppBuiltInRules,
@@ -383,7 +378,6 @@ class AppSettings {
             : Map<String, dynamic>.from(json['finalTarget'] as Map),
       ),
       useRuleSets: json['useRuleSets'] as bool? ?? true,
-      subAutoUpdate: json['subAutoUpdate'] as bool? ?? true,
       perAppMode: json['perAppMode'] as String? ?? 'off',
       perAppList:
           (json['perAppList'] as List?)?.map((e) => e.toString()).toList() ??

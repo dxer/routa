@@ -17,7 +17,7 @@ class AutomationPage extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          SectionHeader(title: tr('启动与更新', 'Launch & refresh')),
+          SectionHeader(title: tr('启动', 'Launch')),
           SettingsGroup(
             children: [
               SettingRow(
@@ -31,19 +31,6 @@ class AutomationPage extends ConsumerWidget {
                   value: settings.autoConnect,
                   onChanged: (v) =>
                       updateSettings(ref, settings.copyWith(autoConnect: v)),
-                ),
-              ),
-              SettingRow(
-                icon: Icons.update_rounded,
-                title: tr('自动更新订阅', 'Auto-update subscriptions'),
-                subtitle: tr(
-                  '按每个订阅设置的间隔在前台更新',
-                  'Refresh each subscription on its own interval in the foreground',
-                ),
-                trailing: Switch(
-                  value: settings.subAutoUpdate,
-                  onChanged: (v) =>
-                      updateSettings(ref, settings.copyWith(subAutoUpdate: v)),
                 ),
               ),
             ],

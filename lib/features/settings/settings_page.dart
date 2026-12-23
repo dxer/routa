@@ -85,11 +85,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   String _automationSummary(AppSettings s) {
-    final parts = <String>[
-      if (s.autoConnect) tr('启动连接', 'Launch'),
-      if (s.subAutoUpdate) tr('自动更新', 'Auto update'),
-    ];
-    return parts.isEmpty ? tr('关闭', 'Off') : parts.join(' · ');
+    return s.autoConnect ? tr('启动连接', 'Launch') : tr('关闭', 'Off');
   }
 
   String _tailscaleSummary(AppSettings s) {

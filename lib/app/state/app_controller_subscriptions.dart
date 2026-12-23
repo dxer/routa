@@ -1012,7 +1012,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
 
   @override
   Future<void> checkAutoUpdateSubscriptions() async {
-    if (_autoUpdatingSubs || !state.settings.subAutoUpdate) return;
+    if (_autoUpdatingSubs) return;
     final now = DateTime.now();
     final stale = state.subscriptions.where((s) {
       if (s.url == null || !s.enabled) return false;
