@@ -115,41 +115,6 @@ storeFile=routa-release.jks
 
 `storeFile` 相对于 `android/app/` 解析（也可填绝对路径）。`android/key.properties` 与 `*.jks` / `*.keystore` 已加入 `.gitignore`，切勿提交。
 
-## 项目结构
-
-```text
-assets/
-└── rulesets/             # 17 个内置默认 .srs 规则集（约 130 KB，随包离线内置）
-
-lib/
-├── app/                  # 入口、Google Material 3 主题（RoutaPalette）、3 Tab 外壳、全局状态、公共组件
-│   └── state/            # AppController（连接、订阅、分流、测速、导入导出；按 mixin 拆分）
-├── core/
-│   ├── compiler/         # sing-box 配置编译器
-│   ├── engine/           # 内核生命周期、Clash API、系统代理、Android VPN 通道、自启动
-│   ├── import/           # routa:// / clash:// 深链解析
-│   ├── models/           # 设置、节点、订阅、分流模型（accent 旧值自动迁移）
-│   ├── parser/           # 订阅抓取与多格式解析
-│   ├── routing/          # 场景目录、路由透视、.srs 规则集管理（含内置种子与镜像回退）
-│   └── storage/          # JSON 文件持久化（原子写入 + 备份）
-├── l10n/                 # ARB 文案（app_zh.arb / app_en.arb）与 gen_l10n 生成目录
-└── features/             # Dashboard / Proxies / Settings + 二级页面（Activity、Routing、Settings pages 等）
-
-android/app/src/main/kotlin/app/routa/routa/
-├── MainActivity.kt       # MethodChannel / EventChannel、深链与扫码入口
-├── RoutaVpnService.kt    # 独立 :vpn 进程中的 libbox VpnService
-├── RoutaVpnState.kt      # 原生连接状态与 connectedAt 持久化
-├── RoutaTileService.kt   # 独立 :tile 进程的快捷设置磁贴
-└── RoutaStringsData.kt   # 由 tools/gen_native_l10n.py 从 ARB 生成的原生文案
-
-windows/                  # Windows runner（Flutter 桌面外壳）
-└── core/                 # 内核二进制目录（exe/dll 不入库，仅保留许可证）
-
-tools/                    # 打包（package_windows.ps1）、原生文案生成、内核裁剪构建脚本
-
-test/                     # 单元与 Widget 测试（解析器、编译器、路由透视、状态逻辑、窄屏溢出、ARB 一致性等）
-```
-
 状态管理使用 **Riverpod 3**，持久化为单个 `store.json`（写入时保留 `.bak`），不依赖数据库。
 
 ### 多语言（i18n）
