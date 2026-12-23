@@ -820,7 +820,7 @@ class EngineService {
     return null;
   }
 
-  /// Returns total memory (PSS) across all of this app's processes — UI
+  /// Returns total memory (PSS) across this app's own processes — UI
   /// process plus the separate `:vpn` process — on Android. Falls back to this
   /// process's RSS if the native bridge is unavailable.
   Future<int?> processRssBytes() async {

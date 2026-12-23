@@ -278,9 +278,21 @@ class MainActivity : FlutterActivity() {
                 thread(name = "routa-memory-info") {
                     val total = try {
                         val am = getSystemService(ACTIVITY_SERVICE) as ActivityManager
-                        val pids = am.runningAppProcesses?.map { it.pid }?.toIntArray()
-                            ?: intArrayOf(Process.myPid())
-                        val infos = am.getProcessMemoryInfo(pids)
+                        // runningAppProcesses can return other apps' processes;
+                        // only sum this app's UI and :vpn processes (same UID).
+                        val pkg = packageName
+                        val myUid = Process.myUid()
+                        val ownPids = am.runningAppProcesses.orEmpty()
+                            .asSequence()
+                            .filter {
+                                it.uid == myUid &&
+                                    (it.processName == pkg || it.processName.startsWith("$pkg:"))
+                            }
+                            .map { it.pid }
+                            .distinct()
+                            .toList()
+                            .ifEmpty { listOf(Process.myPid()) }
+                        val infos = am.getProcessMemoryInfo(ownPids.toIntArray())
                         var sum = 0L
                         for (info in infos) sum += info.totalPss.toLong() * 1024L
                         sum
