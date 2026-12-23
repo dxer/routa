@@ -92,7 +92,10 @@ void main() {
     final ctx = await _bootstrap(tester, 'routa_overflow_test_');
     ctx.container.read(appControllerProvider.notifier).loadDemoData();
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
 
     for (final tab in ['连接', '线路', '设置']) {
       await tester.tap(find.text(tab).last);

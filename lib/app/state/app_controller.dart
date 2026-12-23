@@ -872,8 +872,8 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   Future<void> toggleConnection() async {
     switch (state.engineStatus) {
       case EngineStatus.connected:
-        await disconnect();
       case EngineStatus.connecting:
+        await disconnect();
       case EngineStatus.disconnecting:
         return;
       case EngineStatus.disconnected:

@@ -118,6 +118,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
         (s) => s.engineStatus == EngineStatus.error ? s.engineError : null,
       ),
     );
+    final hasNodes = ref.watch(
+      appControllerProvider.select((s) => s.enabledNodes.isNotEmpty),
+    );
     final controller = ref.read(appControllerProvider.notifier);
     final p = context.palette;
     final isZh = context.isZh;
@@ -136,44 +139,48 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
       onOpenActivity: _openActivity,
     );
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(hPad, wide ? 36 : 24, hPad, 32),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1080),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_clipCandidate != null) ...[
-                _ClipboardBanner(
-                  busy: _clipImporting,
-                  isZh: isZh,
-                  onImport: _importClipboard,
-                  onDismiss: _dismissClipboard,
-                ),
-                const SizedBox(height: 16),
-              ],
-              if (!hasCorePath) ...[
-                _NoticeBanner(
-                  color: p.warning,
-                  icon: Icons.memory_rounded,
-                  title: tr('未找到内核 routa-core.exe', 'routa-core.exe not found'),
-                  actionLabel: tr('重试', 'Retry'),
-                  onAction: controller.redetectCore,
-                ),
-                const SizedBox(height: RoutaTheme.gap),
-              ],
-              if (engineError != null) ...[
-                _NoticeBanner(
-                  color: p.danger,
-                  icon: Icons.error_outline_rounded,
-                  title: EngineService.humanizeError(engineError, isZh: isZh),
-                  actionLabel: tr('重试', 'Retry'),
-                  onAction: controller.connect,
-                ),
-                const SizedBox(height: RoutaTheme.gap),
-              ],
-              if (wide)
+    final banners = <Widget>[
+      if (_clipCandidate != null) ...[
+        _ClipboardBanner(
+          busy: _clipImporting,
+          isZh: isZh,
+          onImport: _importClipboard,
+          onDismiss: _dismissClipboard,
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (!hasCorePath) ...[
+        _NoticeBanner(
+          color: p.warning,
+          icon: Icons.memory_rounded,
+          title: tr('未找到内核 routa-core.exe', 'routa-core.exe not found'),
+          actionLabel: tr('重试', 'Retry'),
+          onAction: controller.redetectCore,
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (engineError != null) ...[
+        _NoticeBanner(
+          color: p.danger,
+          icon: Icons.error_outline_rounded,
+          title: EngineService.humanizeError(engineError, isZh: isZh),
+          actionLabel: tr('重试', 'Retry'),
+          onAction: controller.connect,
+        ),
+        const SizedBox(height: 12),
+      ],
+    ];
+
+    if (wide) {
+      return SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(hPad, 36, hPad, 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1080),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...banners,
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -184,25 +191,48 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          controlCard,
-                          const SizedBox(height: 14),
+                          if (hasNodes) ...[
+                            controlCard,
+                            const SizedBox(height: 12),
+                          ],
                           trafficPanel,
                         ],
                       ),
                     ),
                   ],
-                )
-              else ...[
-                heroZone,
-                const SizedBox(height: 28),
-                controlCard,
-                const SizedBox(height: 14),
-                trafficPanel,
+                ),
               ],
-            ],
+            ),
           ),
         ),
-      ),
+      );
+    }
+
+    // Mobile: SliverFillRemaining balances the focal power dial in the upper-
+    // middle breathing area while keeping node/mode controls inside the lower
+    // thumb arc, scrolling cleanly on compact screens.
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 16),
+          sliver: SliverFillRemaining(
+            hasScrollBody: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...banners,
+                Expanded(child: Center(child: heroZone)),
+                const SizedBox(height: 16),
+                if (hasNodes) ...[
+                  controlCard,
+                  const SizedBox(height: 12),
+                ],
+                trafficPanel,
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -425,43 +455,53 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final active = widget.status == EngineStatus.connected;
-    final busy =
-        widget.status == EngineStatus.connecting ||
-        widget.status == EngineStatus.disconnecting;
+    final connecting = widget.status == EngineStatus.connecting;
+    final disconnecting = widget.status == EngineStatus.disconnecting;
+    final busy = connecting || disconnecting;
+    final canTap = !disconnecting;
     final outerSize = widget.diameter;
     final innerSize = outerSize * 0.72;
 
+    // Gentle emerald outer ring gives an unmistakable connected cue even on
+    // the default monochrome Obsidian theme.
+    final ringAccent = active ? p.success : p.warning;
     final discColor = active ? p.accent : p.surface;
     final iconColor = active ? p.accentContrast : p.text;
     final haloColor = active
-        ? p.accent.withValues(alpha: p.isDark ? 0.16 : 0.12)
+        ? ringAccent.withValues(alpha: p.isDark ? 0.14 : 0.10)
         : (busy
-              ? p.warning.withValues(alpha: p.isDark ? 0.14 : 0.10)
+              ? p.warning.withValues(alpha: p.isDark ? 0.12 : 0.08)
               : Colors.transparent);
     final outerBorder = active
-        ? p.accent.withValues(alpha: p.isDark ? 0.34 : 0.24)
-        : (busy ? p.warning.withValues(alpha: 0.28) : p.border);
+        ? ringAccent.withValues(alpha: p.isDark ? 0.42 : 0.32)
+        : (busy ? p.warning.withValues(alpha: 0.32) : p.border);
     final innerBorder = active
-        ? Colors.white.withValues(alpha: p.isDark ? 0.20 : 0.16)
+        ? Colors.white.withValues(alpha: p.isDark ? 0.22 : 0.18)
         : (p.isDark ? p.borderStrong.withValues(alpha: 0.85) : p.borderStrong);
+
+    final semanticsLabel = active
+        ? tr('断开连接', 'Disconnect')
+        : (connecting
+              ? tr('取消连接', 'Cancel connection')
+              : tr('连接', 'Connect'));
 
     return Semantics(
       button: true,
-      enabled: !busy,
-      label: active ? tr('断开连接', 'Disconnect') : tr('连接', 'Connect'),
+      enabled: canTap,
+      label: semanticsLabel,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: busy ? null : (_) => setState(() => _pressed = true),
+        onTapDown: canTap ? (_) => setState(() => _pressed = true) : null,
         onTapCancel: () {
           if (_pressed) setState(() => _pressed = false);
         },
-        onTapUp: busy ? null : (_) => setState(() => _pressed = false),
-        onTap: busy
-            ? null
-            : () {
+        onTapUp: canTap ? (_) => setState(() => _pressed = false) : null,
+        onTap: canTap
+            ? () {
                 hapticImpact();
                 widget.onTap();
-              },
+              }
+            : null,
         child: AnimatedScale(
           scale: _pressed ? 0.94 : 1.0,
           duration: const Duration(milliseconds: 140),
@@ -472,7 +512,7 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                // Quiet concentric ambient ring (obsidian glass depth).
+                // Quiet concentric ambient ring (one-shot transition, zero idle CPU).
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeOutCubic,
@@ -481,11 +521,11 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: haloColor,
-                    border: Border.all(color: outerBorder, width: 1.2),
+                    border: Border.all(color: outerBorder, width: 1.25),
                     boxShadow: active
                         ? [
                             BoxShadow(
-                              color: p.accent.withValues(
+                              color: ringAccent.withValues(
                                 alpha: p.isDark ? 0.24 : 0.16,
                               ),
                               blurRadius: 34,
@@ -545,10 +585,16 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 200),
                       child: Icon(
-                        Icons.power_settings_new_rounded,
-                        key: ValueKey(active ? 'on' : 'off'),
-                        size: innerSize * 0.38,
-                        color: busy ? p.muted : iconColor,
+                        connecting
+                            ? Icons.close_rounded
+                            : Icons.power_settings_new_rounded,
+                        key: ValueKey(
+                          connecting ? 'cancel' : (active ? 'on' : 'off'),
+                        ),
+                        size: innerSize * (connecting ? 0.34 : 0.38),
+                        color: disconnecting
+                            ? p.muted
+                            : (connecting ? p.warning : iconColor),
                       ),
                     ),
                   ),
@@ -596,9 +642,8 @@ class _HeroPowerZone extends ConsumerWidget {
     );
 
     final active = status == EngineStatus.connected;
-    final busy =
-        status == EngineStatus.connecting ||
-        status == EngineStatus.disconnecting;
+    final connecting = status == EngineStatus.connecting;
+    final busy = connecting || status == EngineStatus.disconnecting;
 
     final statusText = switch (status) {
       EngineStatus.connected => tr('已连接', 'Connected'),
@@ -615,12 +660,97 @@ class _HeroPowerZone extends ConsumerWidget {
     };
     final exitLine = exit == null ? null : _formatExitLine(exit);
 
+    final Widget infoSlot;
+    if (active) {
+      infoSlot = Column(
+        key: const ValueKey('connected'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _ConnectionDuration(
+            connectedAt: connectedAt,
+            running: pageActive && appInForeground,
+          ),
+          const SizedBox(height: 6),
+          InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: checkingExitIp ? null : () => controller.detectExitIp(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (checkingExitIp)
+                    SizedBox(
+                      width: 12,
+                      height: 12,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.6,
+                        color: p.muted,
+                      ),
+                    )
+                  else
+                    Icon(Icons.public_rounded, size: 13, color: p.muted),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      exitLine ?? tr('检测出口 IP', 'Detect exit IP'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: p.textSecondary,
+                        fontFeatures: RoutaTheme.tabular,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    } else if (busy) {
+      infoSlot = Text(
+        connecting
+            ? tr('正在建立连接，轻触可取消', 'Establishing tunnel · tap to cancel')
+            : tr('正在断开连接…', 'Closing tunnel…'),
+        key: ValueKey(connecting ? 'connecting' : 'disconnecting'),
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 13, color: p.textSecondary),
+      );
+    } else if (nodeCount == 0) {
+      infoSlot = Wrap(
+        key: const ValueKey('empty'),
+        spacing: 10,
+        runSpacing: 10,
+        alignment: WrapAlignment.center,
+        children: [
+          RoutaButton(
+            label: tr('导入订阅', 'Import subscription'),
+            icon: Icons.add_link_rounded,
+            onPressed: () => showAddSubscriptionSheet(context),
+          ),
+          RoutaButton(
+            label: tr('示例数据', 'Demo data'),
+            variant: RoutaButtonVariant.ghost,
+            onPressed: controller.loadDemoData,
+          ),
+        ],
+      );
+    } else {
+      infoSlot = Text(
+        tr('轻触按钮开启连接', 'Tap the button to connect'),
+        key: const ValueKey('idle'),
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 13, color: p.muted),
+      );
+    }
+
     return Padding(
       padding: EdgeInsets.symmetric(vertical: compact ? 8 : 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Quiet status indicator line (no pill-inside-card clutter).
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
@@ -638,7 +768,7 @@ class _HeroPowerZone extends ConsumerWidget {
                 statusText,
                 style: TextStyle(
                   fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: active ? p.text : p.textSecondary,
                   letterSpacing: 0.2,
                 ),
@@ -648,94 +778,24 @@ class _HeroPowerZone extends ConsumerWidget {
           SizedBox(height: compact ? 24 : 30),
           _PowerDialButton(
             status: status,
-            diameter: compact ? 164 : 186,
+            diameter: compact ? 168 : 186,
             onTap: controller.toggleConnection,
           ),
-          SizedBox(height: compact ? 22 : 26),
-          if (active) ...[
-            _ConnectionDuration(
-              connectedAt: connectedAt,
-              running: pageActive && appInForeground,
-            ),
-            const SizedBox(height: 6),
-            InkWell(
-              borderRadius: BorderRadius.circular(999),
-              onTap: checkingExitIp ? null : () => controller.detectExitIp(),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (checkingExitIp)
-                      SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 1.6,
-                          color: p.muted,
-                        ),
-                      )
-                    else
-                      Icon(
-                        Icons.public_rounded,
-                        size: 13,
-                        color: p.muted,
-                      ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        exitLine ?? tr('检测出口 IP', 'Detect exit IP'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: p.textSecondary,
-                          fontFeatures: RoutaTheme.tabular,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+          SizedBox(height: compact ? 20 : 24),
+          // Fixed minimum height keeps lower controls steady across transitions.
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 72),
+            child: Center(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeIn,
+                child: infoSlot,
               ),
             ),
-          ] else if (busy) ...[
-            Text(
-              status == EngineStatus.connecting
-                  ? tr('正在建立安全通道…', 'Establishing tunnel…')
-                  : tr('正在断开连接…', 'Closing tunnel…'),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: p.textSecondary),
-            ),
-          ] else if (nodeCount == 0) ...[
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              alignment: WrapAlignment.center,
-              children: [
-                RoutaButton(
-                  label: tr('导入订阅', 'Import subscription'),
-                  icon: Icons.add_link_rounded,
-                  onPressed: () => showAddSubscriptionSheet(context),
-                ),
-                RoutaButton(
-                  label: tr('示例数据', 'Demo data'),
-                  variant: RoutaButtonVariant.ghost,
-                  onPressed: controller.loadDemoData,
-                ),
-              ],
-            ),
-          ] else ...[
-            Text(
-              tr('轻触按钮开启连接', 'Tap the button to connect'),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: p.muted),
-            ),
-          ],
+          ),
           if (engineWarning != null) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Text(
               engineWarning,
               maxLines: 2,
@@ -840,14 +900,13 @@ class _ControlGroupCard extends ConsumerWidget {
                         const SizedBox(height: 2),
                         Text(
                           node != null
-                              ? '${tr('当前节点', 'Current')} · ${node.displayBadge()}'
+                              ? '${tr('当前节点', 'Current')} · ${node.type.toUpperCase()}'
                               : tr('点击选择线路', 'Tap to choose a node'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
                             color: p.textSecondary,
-                            fontFamily: node != null ? RoutaTheme.monoFont : null,
                           ),
                         ),
                       ],
@@ -859,7 +918,7 @@ class _ControlGroupCard extends ConsumerWidget {
                       latency == null ? tr('超时', 'TO') : '${latency}ms',
                       style: TextStyle(
                         fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         fontFamily: RoutaTheme.monoFont,
                         fontFeatures: RoutaTheme.tabular,
                         color: lColor,
@@ -909,32 +968,44 @@ class _ControlGroupCard extends ConsumerWidget {
                 ),
                 if (connected && nodeCount > 1) ...[
                   const SizedBox(width: 8),
-                  Tooltip(
-                    message: tr('换更稳线路', 'Switch to better node'),
-                    child: Material(
-                      color: p.surfaceAlt,
+                  Material(
+                    color: p.surfaceAlt,
+                    borderRadius: BorderRadius.circular(999),
+                    child: InkWell(
                       borderRadius: BorderRadius.circular(999),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: switching ? null : controller.smartSwitch,
-                        child: SizedBox(
-                          width: 40,
-                          height: 40,
-                          child: Center(
-                            child: switching
-                                ? SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: p.accent,
-                                    ),
-                                  )
-                                : Icon(
-                                    Icons.swap_horiz_rounded,
-                                    size: 19,
-                                    color: p.textSecondary,
+                      onTap: switching ? null : controller.smartSwitch,
+                      child: SizedBox(
+                        height: 40,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (switching)
+                                SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: p.accent,
                                   ),
+                                )
+                              else
+                                Icon(
+                                  Icons.swap_horiz_rounded,
+                                  size: 16,
+                                  color: p.textSecondary,
+                                ),
+                              const SizedBox(width: 4),
+                              Text(
+                                tr('换更稳', 'Switch'),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: p.textSecondary,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -1069,6 +1140,21 @@ class _TrafficPanel extends ConsumerWidget {
       appControllerProvider.select((s) => s.settings.showActivityLogEntry),
     );
 
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: _buildPanel(context, ref, p, connected, showActivityEntry),
+    );
+  }
+
+  Widget _buildPanel(
+    BuildContext context,
+    WidgetRef ref,
+    RoutaPalette p,
+    bool connected,
+    bool showActivityEntry,
+  ) {
     if (!connected) {
       if (!showActivityEntry) return const SizedBox.shrink();
       return RoutaCard(
