@@ -30,9 +30,9 @@ class ProxiesPage extends ConsumerStatefulWidget {
 class _ProxiesPageState extends ConsumerState<ProxiesPage> {
   String _query = '';
   _NodeSort _sort = _NodeSort.order;
-  bool _hideTimeout = false;
   bool _onlyAvailable = false;
   bool _updatingAll = false;
+  bool _testingAll = false;
   final Set<String> _updatingSubIds = {};
   final _searchCtrl = TextEditingController();
   final Set<String> _expanded = {};
@@ -65,6 +65,28 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
       await controller.testNodesDelay(nodes);
     } finally {
       if (mounted) setState(() => _testingKeys.remove(key));
+    }
+  }
+
+  Future<void> _testAllNodes(
+    List<ProxyNode> nodes,
+    AppController controller,
+    bool connected,
+  ) async {
+    if (!connected) {
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(content: Text(tr('请先连接后再测速', 'Connect first to test latency'))),
+      );
+      return;
+    }
+    if (_testingAll || nodes.isEmpty) return;
+    setState(() => _testingAll = true);
+    try {
+      await controller.testNodesDelay(nodes);
+    } finally {
+      if (mounted) setState(() => _testingAll = false);
     }
   }
 
@@ -165,14 +187,44 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(appControllerProvider);
     final controller = ref.read(appControllerProvider.notifier);
+    final connected = ref.watch(
+      appControllerProvider.select(
+        (s) => s.engineStatus == EngineStatus.connected,
+      ),
+    );
+    final subs = ref.watch(
+      appControllerProvider.select((s) => s.subscriptions),
+    );
+    final customGroups = ref.watch(
+      appControllerProvider.select((s) => s.customGroups),
+    );
+    final proxySelection = ref.watch(
+      appControllerProvider.select(
+        (s) => s.groupSelections[SingboxConfigCompiler.proxyTag],
+      ),
+    );
+    final activeNodeTag = ref.watch(
+      appControllerProvider.select((s) => s.activeNodeTag),
+    );
+    final selectedNodeTag = ref.watch(
+      appControllerProvider.select((s) => s.settings.selectedNodeTag),
+    );
+    final groupSelections = ref.watch(
+      appControllerProvider.select((s) => s.groupSelections),
+    );
+    // Only watch full latency map when filtering or sorting by latency;
+    // individual node rows watch their own entry so bulk tests stay smooth.
+    final latenciesForFilterOrSort =
+        (_onlyAvailable || _sort == _NodeSort.latency)
+        ? ref.watch(appControllerProvider.select((s) => s.latencies))
+        : const <String, int?>{};
+    final enabledNodes = <ProxyNode>[
+      for (final s in subs)
+        if (s.enabled) ...s.nodes,
+    ];
     final p = context.palette;
     final isZh = context.isZh;
-    final connected = state.engineStatus == EngineStatus.connected;
-    final subs = state.subscriptions;
-    final customGroups = state.customGroups;
-    final enabledNodes = state.enabledNodes;
 
     // Subscriptions and groups start collapsed by default; ensure disabled
     // subscriptions are never left expanded.
@@ -185,17 +237,16 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
     final hPad = wide ? 32.0 : 16.0;
     final q = _query.trim().toLowerCase();
     final autoSelected = connected
-        ? state.groupSelections[SingboxConfigCompiler.proxyTag] ==
-              SingboxConfigCompiler.autoTag
-        : (state.settings.selectedNodeTag == null ||
-              state.settings.selectedNodeTag == SingboxConfigCompiler.autoTag);
+        ? proxySelection == SingboxConfigCompiler.autoTag
+        : (selectedNodeTag == null ||
+              selectedNodeTag == SingboxConfigCompiler.autoTag);
 
     bool nodeVisible(ProxyNode n) {
       if (!_matchesNode(n, q)) return false;
-      final tested = state.latencies.containsKey(n.tag);
-      final latency = state.latencies[n.tag];
-      if (_onlyAvailable) return tested && latency != null;
-      if (_hideTimeout && tested && latency == null) return false;
+      if (_onlyAvailable) {
+        return latenciesForFilterOrSort.containsKey(n.tag) &&
+            latenciesForFilterOrSort[n.tag] != null;
+      }
       return true;
     }
 
@@ -208,8 +259,8 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
         );
       } else {
         copy.sort((a, b) {
-          final la = state.latencies[a.tag];
-          final lb = state.latencies[b.tag];
+          final la = latenciesForFilterOrSort[a.tag];
+          final lb = latenciesForFilterOrSort[b.tag];
           if (la == null && lb == null) return 0;
           if (la == null) return 1;
           if (lb == null) return -1;
@@ -236,60 +287,102 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                     RoutaPageBar(
                       title: tr('线路', 'Proxies'),
                       actions: [
-                        IconButton(
-                          tooltip: tr('扫码导入', 'Scan QR'),
-                          onPressed: () => scanAndImport(context, ref),
-                          icon: Icon(
-                            Icons.qr_code_scanner_rounded,
-                            size: 20,
-                            color: p.textSecondary,
+                        if (hasRemote)
+                          IconButton(
+                            tooltip: tr('更新全部订阅', 'Update all subscriptions'),
+                            onPressed: _updatingAll
+                                ? null
+                                : () => _updateAll(controller),
+                            icon: _updatingAll
+                                ? SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: p.accent,
+                                    ),
+                                  )
+                                : Icon(
+                                    Icons.refresh_rounded,
+                                    size: 21,
+                                    color: p.textSecondary,
+                                  ),
                           ),
-                        ),
-                        IconButton(
-                          tooltip: tr('添加订阅', 'Add subscription'),
-                          onPressed: () => showAddSubscriptionSheet(context),
-                          icon: Icon(
-                            Icons.add_link_rounded,
-                            size: 21,
-                            color: p.textSecondary,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: tr('新建节点组', 'New group'),
-                          onPressed: () =>
-                              showCustomGroupEditorSheet(context, ref),
-                          icon: Icon(
-                            Icons.workspaces_outlined,
-                            size: 20,
-                            color: p.textSecondary,
-                          ),
-                        ),
                         PopupMenuButton<String>(
-                          tooltip: tr('更多', 'More'),
+                          tooltip: tr('添加', 'Add'),
                           onSelected: (v) {
-                            if (v == 'update_all') {
-                              _updateAll(controller);
-                            } else if (v == 'node') {
-                              showNodeEditorSheet(context, ref);
+                            switch (v) {
+                              case 'sub':
+                                showAddSubscriptionSheet(context);
+                              case 'scan':
+                                scanAndImport(context, ref);
+                              case 'group':
+                                showCustomGroupEditorSheet(context, ref);
+                              case 'node':
+                                showNodeEditorSheet(context, ref);
                             }
                           },
                           icon: Icon(
-                            Icons.more_vert_rounded,
-                            size: 20,
-                            color: p.textSecondary,
+                            Icons.add_rounded,
+                            size: 24,
+                            color: p.text,
                           ),
                           itemBuilder: (_) => [
-                            if (hasRemote)
-                              PopupMenuItem(
-                                value: 'update_all',
-                                enabled: !_updatingAll,
-                                child: Text(
-                                  tr('更新全部订阅', 'Update all subscriptions'),
-                                ),
+                            PopupMenuItem(
+                              value: 'sub',
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.add_link_rounded,
+                                    size: 18,
+                                    color: p.textSecondary,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(tr('添加订阅', 'Add subscription')),
+                                ],
                               ),
+                            ),
+                            PopupMenuItem(
+                              value: 'scan',
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.qr_code_scanner_rounded,
+                                    size: 18,
+                                    color: p.textSecondary,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(tr('扫码导入', 'Scan QR')),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'group',
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.workspaces_outlined,
+                                    size: 18,
+                                    color: p.textSecondary,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(tr('新建节点组', 'New group')),
+                                ],
+                              ),
+                            ),
                             PopupMenuItem(
                               value: 'node',
-                              child: Text(tr('手动添加节点', 'Add node manually')),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.dns_outlined,
+                                    size: 18,
+                                    color: p.textSecondary,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(tr('手动添加节点', 'Add node manually')),
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -361,16 +454,6 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                         child: Row(
                           children: [
                             _FilterChipButton(
-                              label: tr('隐藏超时', 'Hide timeout'),
-                              icon: Icons.timer_off_outlined,
-                              active: _hideTimeout,
-                              onTap: () {
-                                hapticSelect();
-                                setState(() => _hideTimeout = !_hideTimeout);
-                              },
-                            ),
-                            const SizedBox(width: 6),
-                            _FilterChipButton(
                               label: tr('仅看可用', 'Available only'),
                               icon: Icons.check_circle_outline_rounded,
                               active: _onlyAvailable,
@@ -381,7 +464,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                 );
                               },
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 8),
                             _SortMenu(
                               sort: _sort,
                               isZh: isZh,
@@ -390,6 +473,21 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                 setState(() => _sort = v);
                               },
                             ),
+                            if (enabledNodes.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              _FilterChipButton(
+                                label: _testingAll
+                                    ? tr('测速中…', 'Testing…')
+                                    : tr('测速全部', 'Test all'),
+                                icon: Icons.bolt_rounded,
+                                active: _testingAll,
+                                onTap: () => _testAllNodes(
+                                  enabledNodes,
+                                  controller,
+                                  connected,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -452,10 +550,8 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                             final groupTag =
                                 SingboxConfigCompiler.customGroupTag(group.id);
                             final groupSelected = connected
-                                ? state.groupSelections[SingboxConfigCompiler
-                                          .proxyTag] ==
-                                      groupTag
-                                : state.settings.selectedNodeTag == groupTag;
+                                ? proxySelection == groupTag
+                                : selectedNodeTag == groupTag;
 
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 10),
@@ -468,7 +564,6 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                 canTest: connected && groupNodes.isNotEmpty,
                                 selectedAsExit: groupSelected,
                                 compact: false,
-                                state: state,
                                 onToggleExpand: () =>
                                     _toggleExpand(key, allow: true),
                                 onTestAll: () =>
@@ -523,10 +618,8 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                   ),
                                 ),
                                 activeNodeTag:
-                                    state.groupSelections[groupTag] ??
-                                    (groupSelected
-                                        ? state.activeNodeTag
-                                        : null),
+                                    groupSelections[groupTag] ??
+                                    (groupSelected ? activeNodeTag : null),
                                 connected: connected,
                               ),
                             );
@@ -566,7 +659,6 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                     sub.enabled &&
                                     sub.nodes.isNotEmpty,
                                 compact: false,
-                                state: state,
                                 onToggleExpand: () =>
                                     _toggleExpand(key, allow: sub.enabled),
                                 onToggleEnabled: (enabled) {
@@ -609,12 +701,11 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                   ),
                                 ),
                                 activeNodeTag: connected
-                                    ? (state.groupSelections[SingboxConfigCompiler
-                                                  .proxyTag] ==
+                                    ? (proxySelection ==
                                               SingboxConfigCompiler.autoTag
                                           ? null
-                                          : state.activeNodeTag)
-                                    : state.settings.selectedNodeTag,
+                                          : activeNodeTag)
+                                    : selectedNodeTag,
                               ),
                             );
                           },
@@ -760,19 +851,16 @@ class _AutoTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       onTap: onTap,
       color: selected ? p.accentSoft : null,
-      border: selected
-          ? Border.all(color: p.accent.withValues(alpha: 0.32))
-          : null,
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: p.accentSoft,
-              shape: BoxShape.circle,
+          SizedBox(
+            width: 24,
+            height: 24,
+            child: Icon(
+              Icons.auto_awesome_rounded,
+              size: 21,
+              color: selected ? p.accent : p.textSecondary,
             ),
-            child: Icon(Icons.auto_awesome_rounded, size: 20, color: p.accent),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -787,25 +875,18 @@ class _AutoTile extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Text(
             trArgs('{0} 节点', '{0} nodes', [nodeCount]),
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: 12,
               color: p.muted,
               fontFeatures: RoutaTheme.tabular,
             ),
           ),
-          const SizedBox(width: 6),
-          RoutaPill(
-            label: 'URLTest',
-            color: p.accent,
-            mono: true,
-            fontSize: 10,
-          ),
           if (selected) ...[
-            const SizedBox(width: 6),
-            Icon(Icons.check_circle_rounded, size: 17, color: p.accent),
+            const SizedBox(width: 8),
+            Icon(Icons.check_rounded, size: 18, color: p.accent),
           ],
         ],
       ),
@@ -864,7 +945,6 @@ class _GroupSectionCard extends StatelessWidget {
     required this.canTest,
     required this.selectedAsExit,
     required this.compact,
-    required this.state,
     required this.onToggleExpand,
     required this.onTestAll,
     required this.onSetExit,
@@ -885,7 +965,6 @@ class _GroupSectionCard extends StatelessWidget {
   final bool canTest;
   final bool selectedAsExit;
   final bool compact;
-  final AppState state;
   final VoidCallback onToggleExpand;
   final VoidCallback onTestAll;
   final VoidCallback onSetExit;
@@ -1042,31 +1121,40 @@ class _GroupSectionCard extends StatelessWidget {
               ),
             ),
           ),
-          if (expanded) ...[
-            Divider(height: 1, color: p.border),
-            if (nodes.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                child: Text(
-                  tr('暂无匹配节点，点击右上角编辑添加', 'No matching nodes'),
-                  style: TextStyle(fontSize: 12.5, color: p.muted),
-                ),
-              )
-            else
-              _NodeListBody(
-                key: ValueKey('group-nodes-${group.id}'),
-                nodes: nodes,
-                compact: compact,
-                state: state,
-                activeNodeTag: activeNodeTag,
-                onSelectNode: onSelectNode,
-                onTestNode: onTestNode,
-                onShowNode: onShowNode,
-              ),
-          ],
+          AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: !expanded
+                ? const SizedBox.shrink()
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Divider(height: 1, color: p.border),
+                      if (nodes.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          child: Text(
+                            tr('暂无匹配节点，点击右上角编辑添加', 'No matching nodes'),
+                            style: TextStyle(fontSize: 12.5, color: p.muted),
+                          ),
+                        )
+                      else
+                        _NodeListBody(
+                          key: ValueKey('group-nodes-${group.id}'),
+                          nodes: nodes,
+                          compact: compact,
+                          activeNodeTag: activeNodeTag,
+                          onSelectNode: onSelectNode,
+                          onTestNode: onTestNode,
+                          onShowNode: onShowNode,
+                        ),
+                    ],
+                  ),
+          ),
         ],
       ),
     );
@@ -1082,7 +1170,6 @@ class _SubscriptionSectionCard extends StatelessWidget {
     required this.updating,
     required this.canTest,
     required this.compact,
-    required this.state,
     required this.onToggleExpand,
     required this.onToggleEnabled,
     required this.onTestAll,
@@ -1103,7 +1190,6 @@ class _SubscriptionSectionCard extends StatelessWidget {
   final bool updating;
   final bool canTest;
   final bool compact;
-  final AppState state;
   final VoidCallback onToggleExpand;
   final ValueChanged<bool> onToggleEnabled;
   final VoidCallback onTestAll;
@@ -1173,8 +1259,8 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          fontSize: 14.5,
-                                          fontWeight: FontWeight.w700,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
                                           color: sub.enabled
                                               ? p.text
                                               : p.textSecondary,
@@ -1251,21 +1337,17 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                         : p.muted.withValues(alpha: 0.45),
                                   ),
                           ),
-                          Transform.scale(
-                            scale: 0.88,
-                            child: Switch(
-                              value: sub.enabled,
-                              onChanged: onToggleEnabled,
-                            ),
-                          ),
                           PopupMenuButton<String>(
+                            tooltip: tr('更多', 'More'),
                             icon: Icon(
                               Icons.more_vert_rounded,
-                              size: 18,
+                              size: 19,
                               color: p.muted,
                             ),
                             onSelected: (v) {
                               switch (v) {
+                                case 'toggle':
+                                  onToggleEnabled(!sub.enabled);
                                 case 'update':
                                   onUpdate?.call();
                                 case 'edit':
@@ -1277,6 +1359,14 @@ class _SubscriptionSectionCard extends StatelessWidget {
                               }
                             },
                             itemBuilder: (_) => [
+                              PopupMenuItem(
+                                value: 'toggle',
+                                child: Text(
+                                  sub.enabled
+                                      ? tr('停用订阅', 'Disable subscription')
+                                      : tr('启用订阅', 'Enable subscription'),
+                                ),
+                              ),
                               if (onUpdate != null)
                                 PopupMenuItem(
                                   value: 'update',
@@ -1336,31 +1426,40 @@ class _SubscriptionSectionCard extends StatelessWidget {
                 ),
               ),
             ),
-            if (expanded && sub.enabled) ...[
-              Divider(height: 1, color: p.border),
-              if (nodes.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  child: Text(
-                    tr('无匹配节点', 'No matching nodes'),
-                    style: TextStyle(fontSize: 12.5, color: p.muted),
-                  ),
-                )
-              else
-                _NodeListBody(
-                  key: ValueKey('sub-nodes-${sub.id}'),
-                  nodes: nodes,
-                  compact: compact,
-                  state: state,
-                  activeNodeTag: activeNodeTag,
-                  onSelectNode: onSelectNode,
-                  onTestNode: onTestNode,
-                  onShowNode: onShowNode,
-                ),
-            ],
+            AnimatedSize(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: !(expanded && sub.enabled)
+                  ? const SizedBox.shrink()
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Divider(height: 1, color: p.border),
+                        if (nodes.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            child: Text(
+                              tr('无匹配节点', 'No matching nodes'),
+                              style: TextStyle(fontSize: 12.5, color: p.muted),
+                            ),
+                          )
+                        else
+                          _NodeListBody(
+                            key: ValueKey('sub-nodes-${sub.id}'),
+                            nodes: nodes,
+                            compact: compact,
+                            activeNodeTag: activeNodeTag,
+                            onSelectNode: onSelectNode,
+                            onTestNode: onTestNode,
+                            onShowNode: onShowNode,
+                          ),
+                      ],
+                    ),
+            ),
           ],
         ),
       ),
@@ -1434,7 +1533,6 @@ class _NodeListBody extends StatefulWidget {
     super.key,
     required this.nodes,
     required this.compact,
-    required this.state,
     required this.activeNodeTag,
     required this.onSelectNode,
     required this.onTestNode,
@@ -1443,7 +1541,6 @@ class _NodeListBody extends StatefulWidget {
 
   final List<ProxyNode> nodes;
   final bool compact;
-  final AppState state;
   final String? activeNodeTag;
   final ValueChanged<ProxyNode> onSelectNode;
   final ValueChanged<ProxyNode>? onTestNode;
@@ -1467,19 +1564,16 @@ class _NodeListBodyState extends State<_NodeListBody> {
         for (var i = 0; i < visibleCount; i++) ...[
           if (i > 0)
             Padding(
-              padding: const EdgeInsets.only(left: 56, right: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Divider(
                 height: 1,
-                color: p.border.withValues(alpha: 0.55),
+                color: p.border.withValues(alpha: 0.45),
               ),
             ),
           _EmbeddedNodeRow(
             node: nodes[i],
             selected: widget.activeNodeTag == nodes[i].tag,
             compact: widget.compact,
-            latency: widget.state.latencies[nodes[i].tag],
-            tested: widget.state.latencies.containsKey(nodes[i].tag),
-            health: widget.state.health[nodes[i].tag] ?? const [],
             onTap: () => widget.onSelectNode(nodes[i]),
             onTest: widget.onTestNode == null
                 ? null
@@ -1509,14 +1603,11 @@ class _NodeListBodyState extends State<_NodeListBody> {
   }
 }
 
-class _EmbeddedNodeRow extends StatelessWidget {
+class _EmbeddedNodeRow extends ConsumerWidget {
   const _EmbeddedNodeRow({
     required this.node,
     required this.selected,
     required this.compact,
-    required this.latency,
-    required this.tested,
-    required this.health,
     required this.onTap,
     required this.onLongPress,
     this.onTest,
@@ -1525,16 +1616,30 @@ class _EmbeddedNodeRow extends StatelessWidget {
   final ProxyNode node;
   final bool selected;
   final bool compact;
-  final int? latency;
-  final bool tested;
-  final List<bool> health;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final VoidCallback? onTest;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
+    final tag = node.tag;
+    // Select only this row's latency/health so bulk delay tests do not rebuild
+    // every subscription card and filter bar on screen.
+    final tested = ref.watch(
+      appControllerProvider.select((s) => s.latencies.containsKey(tag)),
+    );
+    final latency = ref.watch(
+      appControllerProvider.select((s) => s.latencies[tag]),
+    );
+    final health = ref.watch(
+      appControllerProvider.select((s) => s.health[tag] ?? const <bool>[]),
+    );
+    final lColor = !tested ? p.muted : latencyColor(context, latency);
+    final latencyText = !tested
+        ? '—'
+        : (latency == null ? tr('超时', 'TO') : '${latency}ms');
+
     return Material(
       color: selected ? p.accentSoft : Colors.transparent,
       child: InkWell(
@@ -1548,37 +1653,33 @@ class _EmbeddedNodeRow extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Flexible(
-                      child: Text(
-                        node.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: compact ? 14 : 14.5,
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: selected ? p.accent : p.text,
-                        ),
+                    Text(
+                      node.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: compact ? 14 : 14.5,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: selected ? p.accent : p.text,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 92),
-                      child: Text(
-                        node.displayBadge(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          fontFamily: RoutaTheme.monoFont,
-                          color: selected
-                              ? p.accent.withValues(alpha: 0.9)
-                              : p.muted,
-                        ),
+                    const SizedBox(height: 2),
+                    Text(
+                      node.type.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: selected
+                            ? p.accent.withValues(alpha: 0.78)
+                            : p.muted,
+                        letterSpacing: 0.3,
                       ),
                     ),
                   ],
@@ -1594,10 +1695,19 @@ class _EmbeddedNodeRow extends StatelessWidget {
                 onTap: onTest,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 3,
+                    horizontal: 6,
+                    vertical: 4,
                   ),
-                  child: LatencyPill(latency: latency, untested: !tested),
+                  child: Text(
+                    latencyText,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      fontFamily: RoutaTheme.monoFont,
+                      fontFeatures: RoutaTheme.tabular,
+                      color: lColor,
+                    ),
+                  ),
                 ),
               ),
               if (selected) ...[

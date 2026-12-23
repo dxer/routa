@@ -3,7 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Icons, Switch, TextField;
+import 'package:material_ui/material_ui.dart' show Icons, TextField;
 import 'package:routa/app/app.dart';
 import 'package:routa/app/state/app_controller.dart';
 import 'package:routa/core/engine/engine_service.dart';
@@ -228,7 +228,9 @@ void main() {
     final ctx = await _bootstrap(tester, 'routa_editor_page_test_');
     await tester.tap(find.text('线路').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('添加订阅'));
+    await tester.tap(find.byTooltip('添加'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('添加订阅'));
     await tester.pumpAndSettle();
     expect(find.text('添加订阅'), findsAtLeastNWidgets(1));
     expect(find.byType(TextField), findsAtLeastNWidgets(1));
@@ -275,9 +277,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text(sub.nodes.last.name), findsOneWidget);
 
-    await tester.tap(find.byType(Switch).first);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.byTooltip('更多').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('停用订阅'));
+    await tester.pumpAndSettle();
     expect(find.text(sub.nodes.last.name), findsNothing);
 
     await tester.tap(find.text(sub.name));
