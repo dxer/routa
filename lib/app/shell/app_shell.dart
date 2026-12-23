@@ -232,7 +232,15 @@ class _AppShellState extends ConsumerState<AppShell> {
         index: _index,
         children: [
           for (var i = 0; i < pages.length; i++)
-            TickerMode(enabled: i == _index && foreground, child: pages[i]),
+            TickerMode(
+              enabled: i == _index && foreground,
+              child: AnimatedOpacity(
+                opacity: i == _index ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                child: pages[i],
+              ),
+            ),
         ],
       ),
     );
@@ -430,7 +438,7 @@ class _BottomBar extends StatelessWidget {
     final p = context.palette;
     final isZh = context.isZh;
     return ColoredBox(
-      color: p.surface,
+      color: p.isDark ? const Color(0xFF121212) : const Color(0xFFEDF0F5),
       child: SafeArea(
         top: false,
         child: NavigationBar(

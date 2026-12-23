@@ -416,10 +416,12 @@ class RoutaTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: p.surface,
+        backgroundColor: p.isDark
+            ? const Color(0xFF121212)
+            : const Color(0xFFEDF0F5),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        height: 80,
+        height: 76,
         indicatorColor: p.accentSoft,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith(
@@ -530,6 +532,17 @@ class RoutaTheme {
                     ? p.accentContrast
                     : Colors.white)
               : (p.isDark ? p.textSecondary : Colors.white),
+        ),
+        thumbIcon: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? Icon(
+                  Icons.check_rounded,
+                  size: 16,
+                  color: p.accent.computeLuminance() > 0.62
+                      ? Colors.white
+                      : p.accent,
+                )
+              : null,
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected) ? p.accent : p.track,

@@ -813,25 +813,40 @@ class SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final list = <Widget>[];
-    for (var i = 0; i < children.length; i++) {
-      if (i > 0) {
-        list.add(
-          Padding(
-            padding: const EdgeInsets.only(left: 68, right: 16),
-            child: Divider(height: 1, color: p.border.withValues(alpha: 0.75)),
-          ),
-        );
-      }
-      list.add(children[i]);
+    final count = children.length;
+    if (count == 0) return const SizedBox.shrink();
+    const outer = Radius.circular(RoutaTheme.radiusLg);
+    const inner = Radius.circular(4);
+    final items = <Widget>[];
+    for (var i = 0; i < count; i++) {
+      final isFirst = i == 0;
+      final isLast = i == count - 1;
+      final radius = BorderRadius.vertical(
+        top: isFirst ? outer : inner,
+        bottom: isLast ? outer : inner,
+      );
+      if (i > 0) items.add(const SizedBox(height: 2));
+      items.add(
+        Material(
+          color: p.surface,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: children[i],
+        ),
+      );
     }
-    return RoutaCard(
-      padding: padding ?? const EdgeInsets.symmetric(vertical: 6),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: list,
-      ),
+    if (padding != null) {
+      return Padding(
+        padding: padding!,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: items,
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: items,
     );
   }
 }
@@ -867,14 +882,10 @@ class SettingRow extends StatelessWidget {
           Row(
             children: [
               if (icon != null) ...[
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: p.accentSoft,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icon, size: 19, color: p.accent),
+                SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Icon(icon, size: 22, color: p.textSecondary),
                 ),
                 const SizedBox(width: 16),
               ],
