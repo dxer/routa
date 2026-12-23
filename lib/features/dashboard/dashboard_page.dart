@@ -471,11 +471,8 @@ class _HeroStatusCard extends StatelessWidget {
 
     return RoutaCard(
       padding: const EdgeInsets.all(24),
-      color: active
-          ? Color.alphaBlend(
-              p.accent.withValues(alpha: p.isDark ? 0.16 : 0.07),
-              p.surface,
-            )
+      color: active && !p.isDark
+          ? Color.alphaBlend(p.accent.withValues(alpha: 0.07), p.surface)
           : p.surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

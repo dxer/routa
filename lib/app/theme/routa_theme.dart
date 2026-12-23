@@ -106,24 +106,24 @@ class RoutaPalette extends ThemeExtension<RoutaPalette> {
 
   static RoutaPalette dark(Color accent) {
     final brightAccent = Color.lerp(accent, Colors.white, 0.38)!;
-    final surface = _tint(const Color(0xFF18191C), accent, 0.04);
+    // Match Google's neutral dark theme: near-black background, neutral dark
+    // gray cards and white primary text. Accent stays on controls only.
+    const surface = Color(0xFF1A1A1A);
     final accentSoft = Color.alphaBlend(
       brightAccent.withValues(alpha: 0.18),
       surface,
     );
     return RoutaPalette(
       brightness: Brightness.dark,
-      // Keep dark chrome near-neutral like Google's dark theme; accent only
-      // contributes a subtle surface tint, never to primary text.
-      bg: _tint(const Color(0xFF090A0C), accent, 0.03),
+      bg: const Color(0xFF0A0A0A),
       surface: surface,
-      surfaceAlt: _tint(const Color(0xFF222428), accent, 0.05),
-      surfaceRaised: _tint(const Color(0xFF2A2C31), accent, 0.06),
-      border: _tint(const Color(0xFF27292E), accent, 0.08),
-      borderStrong: _tint(const Color(0xFF3C3F45), accent, 0.10),
+      surfaceAlt: const Color(0xFF242424),
+      surfaceRaised: const Color(0xFF2C2C2C),
+      border: const Color(0xFF2A2A2A),
+      borderStrong: const Color(0xFF3D3D3D),
       text: Colors.white,
-      textSecondary: const Color(0xFFB0B3BA),
-      muted: const Color(0xFF888C94),
+      textSecondary: const Color(0xFFA8A8A8),
+      muted: const Color(0xFF868686),
       accent: brightAccent,
       accentSoft: accentSoft,
       accentContrast: _onAccent(brightAccent),
@@ -131,7 +131,7 @@ class RoutaPalette extends ThemeExtension<RoutaPalette> {
       warning: const Color(0xFFF7B955),
       danger: const Color(0xFFFF8A80),
       shadow: const Color(0x66000000),
-      track: _tint(const Color(0xFF2B2E33), accent, 0.08),
+      track: const Color(0xFF2C2C2C),
     );
   }
 
@@ -264,6 +264,7 @@ class RoutaTheme {
       ),
       onErrorContainer: p.danger,
       surface: p.surface,
+      surfaceTint: Colors.transparent,
       onSurface: p.text,
       onSurfaceVariant: p.textSecondary,
       surfaceContainerLowest: p.bg,

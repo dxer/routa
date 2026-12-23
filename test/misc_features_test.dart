@@ -29,7 +29,7 @@ Future<({ProviderContainer container, AppController ctrl, EngineService engine, 
 
 void main() {
   group('Dynamic color settings', () {
-    test('accent seeds harmonize neutral surfaces for Material You feel', () {
+    test('light accents harmonize surfaces while dark stays neutral', () {
       final obsidian = RoutaPalette.light(RoutaPalette.obsidian);
       final cobalt = RoutaPalette.light(RoutaPalette.cobalt);
       expect(obsidian.bg, isNot(cobalt.bg));
@@ -37,8 +37,11 @@ void main() {
       expect(obsidian.border, isNot(cobalt.border));
       final darkA = RoutaPalette.dark(RoutaPalette.obsidian);
       final darkB = RoutaPalette.dark(RoutaPalette.emerald);
-      expect(darkA.bg, isNot(darkB.bg));
-      expect(darkA.surface, isNot(darkB.surface));
+      expect(darkA.bg, darkB.bg);
+      expect(darkA.surface, darkB.surface);
+      expect(darkA.surfaceAlt, darkB.surfaceAlt);
+      expect(darkA.bg, const Color(0xFF0A0A0A));
+      expect(darkA.surface, const Color(0xFF1A1A1A));
       expect(darkA.text, const Color(0xFFFFFFFF));
       expect(darkB.text, const Color(0xFFFFFFFF));
       expect(darkA.textSecondary, isNot(darkA.text));
