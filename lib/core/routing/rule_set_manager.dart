@@ -26,7 +26,8 @@ class RuleSetManager {
 
   final Directory dir;
 
-  File fileFor(String id) => File('${dir.path}${Platform.pathSeparator}$id.srs');
+  File fileFor(String id) =>
+      File('${dir.path}${Platform.pathSeparator}$id.srs');
 
   bool isAvailable(String id) {
     final f = fileFor(id);
@@ -69,7 +70,7 @@ class RuleSetManager {
           (id: c.id, urls: [c.url.trim()]),
     ];
     var cursor = 0;
-    const parallelism = 4;
+    const parallelism = 2;
 
     Future<void> worker() async {
       while (cursor < pending.length) {
@@ -93,21 +94,20 @@ class RuleSetManager {
 
   static const int maxRuleSetBytes = 20 * 1024 * 1024;
 
-  static Future<Uint8List> _readLimited(http.ByteStream stream, int maxBytes) async {
-    final builder = BytesBuilder(copy: false);
-    await for (final chunk in stream) {
-      if (builder.length + chunk.length > maxBytes) {
-        throw const FormatException('rule-set exceeds size limit');
-      }
-      builder.add(chunk);
-    }
-    return builder.takeBytes();
-  }
-
-  static bool _looksLikeTextDocument(Uint8List bytes) {
+  static bool _looksLikeTextDocument(List<int> bytes) {
     for (final b in bytes) {
-      if (b == 0x20 || b == 0x09 || b == 0x0a || b == 0x0d || b == 0xef || b == 0xbb || b == 0xbf) continue;
-      return b == 0x3c || b == 0x7b || b == 0x5b; // '<' HTML/XML, '{' / '[' JSON
+      if (b == 0x20 ||
+          b == 0x09 ||
+          b == 0x0a ||
+          b == 0x0d ||
+          b == 0xef ||
+          b == 0xbb ||
+          b == 0xbf) {
+        continue;
+      }
+      return b == 0x3c ||
+          b == 0x7b ||
+          b == 0x5b; // '<' HTML/XML, '{' / '[' JSON
     }
     return true;
   }
@@ -116,40 +116,76 @@ class RuleSetManager {
     String? lastError;
     for (final url in urls) {
       final client = ProxyHttp.createClient();
+      final tmp = File('${fileFor(id).path}.tmp');
+      IOSink? sink;
+      var moved = false;
       try {
         final req = http.Request('GET', Uri.parse(url))
           ..headers['User-Agent'] = 'routa/1.0 (rule-set updater)';
-        final resp = await client.send(req).timeout(const Duration(seconds: 15));
+        final resp = await client
+            .send(req)
+            .timeout(const Duration(seconds: 15));
         if (resp.statusCode != 200) {
           lastError = 'HTTP ${resp.statusCode}';
           await resp.stream.drain<void>();
           continue;
         }
         final contentType = (resp.headers['content-type'] ?? '').toLowerCase();
-        if (contentType.contains('text/html') || contentType.contains('application/json')) {
+        if (contentType.contains('text/html') ||
+            contentType.contains('application/json')) {
           lastError = 'not a binary rule-set ($contentType)';
           await resp.stream.drain<void>();
           continue;
         }
-        final bytes = await _readLimited(resp.stream, maxRuleSetBytes).timeout(const Duration(seconds: 20));
-        if (bytes.length <= 32) {
+        if (await tmp.exists()) await tmp.delete();
+        sink = tmp.openWrite();
+        var received = 0;
+        final head = BytesBuilder(copy: false);
+        await for (final chunk in resp.stream.timeout(
+          const Duration(seconds: 20),
+        )) {
+          received += chunk.length;
+          if (received > maxRuleSetBytes) {
+            throw const FormatException('rule-set exceeds size limit');
+          }
+          if (head.length < 64) {
+            final remaining = 64 - head.length;
+            head.add(
+              chunk.length <= remaining ? chunk : chunk.sublist(0, remaining),
+            );
+          }
+          sink.add(chunk);
+        }
+        await sink.flush();
+        await sink.close();
+        sink = null;
+        if (received <= 32) {
           lastError = 'empty rule-set';
+          await tmp.delete();
           continue;
         }
-        if (_looksLikeTextDocument(bytes)) {
+        if (_looksLikeTextDocument(head.takeBytes())) {
           lastError = 'response is not a binary .srs file';
+          await tmp.delete();
           continue;
         }
         final target = fileFor(id);
-        final tmp = File('${target.path}.tmp');
-        await tmp.writeAsBytes(bytes, flush: true);
         if (await target.exists()) await target.delete();
         await tmp.rename(target.path);
+        moved = true;
         return null;
       } catch (e) {
         lastError = e.toString();
       } finally {
+        try {
+          await sink?.close();
+        } catch (_) {}
         client.close();
+        if (!moved) {
+          try {
+            if (await tmp.exists()) await tmp.delete();
+          } catch (_) {}
+        }
       }
     }
     return lastError ?? 'download failed';

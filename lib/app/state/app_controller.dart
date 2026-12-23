@@ -61,7 +61,12 @@ class ClosedConnection {
 }
 
 class NetworkCheckItem {
-  const NetworkCheckItem({required this.zh, required this.en, required this.ok, this.detail});
+  const NetworkCheckItem({
+    required this.zh,
+    required this.en,
+    required this.ok,
+    this.detail,
+  });
   final String zh;
   final String en;
   final bool ok;
@@ -137,9 +142,7 @@ class TelemetryState {
       processRssBytes: clearMemory
           ? null
           : (processRssBytes ?? this.processRssBytes),
-      uiMemoryBytes: clearMemory
-          ? null
-          : (uiMemoryBytes ?? this.uiMemoryBytes),
+      uiMemoryBytes: clearMemory ? null : (uiMemoryBytes ?? this.uiMemoryBytes),
       vpnMemoryBytes: clearMemory
           ? null
           : (vpnMemoryBytes ?? this.vpnMemoryBytes),
@@ -563,13 +566,14 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   late TelemetryNotifier _telemetry;
 
   final List<StreamSubscription<dynamic>> _subs = [];
-  Timer? _proxyTimer;
-  Timer? _memoryTimer;
   Timer? _prefetchTimer;
   Timer? _autoUpdateTimer;
   Timer? _startupSubCheckTimer;
   Timer? _applyDebounceTimer;
   Timer? _exitIpTimer;
+  bool _startupTimersArmed = false;
+  bool _prefetchPending = false;
+  bool _subCheckPending = false;
   bool _updatingRuleSets = false;
   final Set<String> _pendingRuleSetUpdates = {};
   bool _autoUpdatingSubs = false;
@@ -580,8 +584,12 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   String _t(String zh, String en) =>
       L10n.trIn(AppLanguage.fromCode(state.settings.language), zh, en);
 
-  String _ta(String zh, String en, List<Object?> args) =>
-      L10n.trArgsIn(AppLanguage.fromCode(state.settings.language), zh, en, args);
+  String _ta(String zh, String en, List<Object?> args) => L10n.trArgsIn(
+    AppLanguage.fromCode(state.settings.language),
+    zh,
+    en,
+    args,
+  );
 
   @override
   AppState build() {
@@ -616,8 +624,6 @@ abstract class _AppControllerBase extends Notifier<AppState> {
         s.cancel();
       }
       _subs.clear();
-      _proxyTimer?.cancel();
-      _memoryTimer?.cancel();
       _prefetchTimer?.cancel();
       _autoUpdateTimer?.cancel();
       _startupSubCheckTimer?.cancel();
@@ -648,13 +654,21 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   }
 
   Future<void> _afterInit() async {
+    _startupTimersArmed = true;
     _prefetchTimer = Timer(const Duration(milliseconds: 1500), () {
-      _prefetchMissingRuleSets();
+      if (!state.appInForeground) {
+        _prefetchPending = true;
+        return;
+      }
+      unawaited(_prefetchMissingRuleSets());
     });
-    _startupSubCheckTimer = Timer(
-      const Duration(seconds: 3),
-      () => checkAutoUpdateSubscriptions(),
-    );
+    _startupSubCheckTimer = Timer(const Duration(seconds: 3), () {
+      if (!state.appInForeground) {
+        _subCheckPending = true;
+        return;
+      }
+      unawaited(checkAutoUpdateSubscriptions());
+    });
     if (Platform.isAndroid && state.engineStatus == EngineStatus.connected) {
       // Reconcile proxyMode if the user cycled it from the notification while
       // the UI process was killed.
@@ -735,7 +749,6 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     );
     if (info.status == EngineStatus.connected) {
       _refreshProxies();
-      _refreshMemory();
       unawaited(_syncSessionTraffic());
       unawaited(_ensureCoreRuleSetsOnConnect());
       if (state.exitIp == null) _scheduleExitIpRefresh();
@@ -794,28 +807,25 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     _engine.setMonitoringDesired(foreground);
     if (foreground) {
       if (Platform.isAndroid) unawaited(_engine.refreshAndroidStatus());
-      _proxyTimer ??= Timer.periodic(
-        const Duration(seconds: 5),
-        (_) => _refreshProxies(),
-      );
       if (state.engineStatus == EngineStatus.connected) {
         _refreshProxies();
-        _refreshMemory();
         unawaited(_syncSessionTraffic());
       }
-      _memoryTimer ??= Timer.periodic(
-        const Duration(seconds: 8),
-        (_) => _refreshMemory(),
-      );
       _autoUpdateTimer ??= Timer.periodic(const Duration(hours: 6), (_) {
         if (state.appInForeground) unawaited(checkAutoUpdateSubscriptions());
       });
-      unawaited(checkAutoUpdateSubscriptions());
+      if (_prefetchPending) {
+        _prefetchPending = false;
+        unawaited(_prefetchMissingRuleSets());
+      }
+      if (_subCheckPending) {
+        _subCheckPending = false;
+        unawaited(checkAutoUpdateSubscriptions());
+      } else if (_startupTimersArmed &&
+          !(_startupSubCheckTimer?.isActive ?? false)) {
+        unawaited(checkAutoUpdateSubscriptions());
+      }
     } else {
-      _proxyTimer?.cancel();
-      _proxyTimer = null;
-      _memoryTimer?.cancel();
-      _memoryTimer = null;
       _autoUpdateTimer?.cancel();
       _autoUpdateTimer = null;
     }
@@ -976,6 +986,10 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   // ---------------------------------------------------------------------------
   // Proxies, delay tests, smart switching
   // ---------------------------------------------------------------------------
+
+  /// Refreshes selector-group runtime selections from the core Clash API.
+  /// Called on tab changes/connect instead of a global 5-second poll.
+  Future<void> refreshProxies() => _refreshProxies();
 
   Future<void> _refreshProxies() async {
     if (state.engineStatus != EngineStatus.connected) return;
@@ -1139,11 +1153,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
         Future<void> worker() async {
           while (cursor < targets.length) {
             final node = targets[cursor++];
-            final latency = await api.delay(
-              node.tag,
-              url,
-              _bulkDelayTimeoutMs,
-            );
+            final latency = await api.delay(node.tag, url, _bulkDelayTimeoutMs);
             _recordLatency(node.tag, latency);
           }
         }
@@ -1175,11 +1185,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     Future<void> worker() async {
       while (cursor < runnable.length) {
         final node = runnable[cursor++];
-        final latency = await api.delay(
-          node.tag,
-          url,
-          _bulkDelayTimeoutMs,
-        );
+        final latency = await api.delay(node.tag, url, _bulkDelayTimeoutMs);
         _recordLatency(node.tag, latency);
       }
     }
@@ -1243,10 +1249,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
         ),
       );
       if (measured.isEmpty) {
-        _notify(
-          _t('没有找到响应正常的节点', 'No responsive node found'),
-          error: true,
-        );
+        _notify(_t('没有找到响应正常的节点', 'No responsive node found'), error: true);
         return;
       }
       final bestTag = chooseOptimizedNode(
@@ -1310,6 +1313,9 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       _telemetry.closeAllConnections();
     } catch (_) {}
   }
+
+  /// Refreshes memory diagnostics on demand from the diagnostics page.
+  Future<void> refreshMemory() => _refreshMemory();
 
   Future<void> _refreshMemory() async {
     if (state.engineStatus != EngineStatus.connected) return;

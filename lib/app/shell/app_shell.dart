@@ -127,6 +127,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   void _goTo(int index) {
     if (index == _index) return;
     hapticSelect();
+    if (index == 1) {
+      unawaited(ref.read(appControllerProvider.notifier).refreshProxies());
+    }
     setState(() {
       _visited.add(index);
       _index = index;

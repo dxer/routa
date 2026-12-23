@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -22,6 +23,30 @@ class DiagnosticsPage extends ConsumerStatefulWidget {
 
 class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
   bool _validating = false;
+  Timer? _memoryTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshMemory();
+    _memoryTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted) return;
+      final route = ModalRoute.of(context);
+      if (route != null && !route.isCurrent) return;
+      if (!ref.read(appControllerProvider).appInForeground) return;
+      _refreshMemory();
+    });
+  }
+
+  void _refreshMemory() {
+    unawaited(ref.read(appControllerProvider.notifier).refreshMemory());
+  }
+
+  @override
+  void dispose() {
+    _memoryTimer?.cancel();
+    super.dispose();
+  }
 
   Future<void> _validateConfig() async {
     if (_validating) return;
@@ -39,9 +64,8 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
   }
 
   Future<void> _openActivity() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const ActivityPage()),
-    );
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => const ActivityPage()));
     if (!mounted) return;
     final controller = ref.read(appControllerProvider.notifier);
     if (ref.read(appControllerProvider).logLevel != 'warn') {
@@ -83,16 +107,18 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final corePath = ref.watch(
-      appControllerProvider.select((s) => s.corePath),
-    );
+    final corePath = ref.watch(appControllerProvider.select((s) => s.corePath));
     final coreVersion = ref.watch(
       appControllerProvider.select((s) => s.coreVersion),
     );
     final showActivityLogEntry = ref.watch(
       appControllerProvider.select((s) => s.settings.showActivityLogEntry),
     );
-    final telemetry = ref.watch(telemetryProvider);
+    final memory = ref.watch(
+      telemetryProvider.select(
+        (t) => (core: t.coreMemoryBytes, rss: t.processRssBytes),
+      ),
+    );
     final controller = ref.read(appControllerProvider.notifier);
     return RoutaSubpageScaffold(
       title: tr('诊断与内核', 'Diagnostics & core'),
@@ -137,7 +163,7 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                 icon: Icons.memory_rounded,
                 title: tr('内核堆内存', 'Core heap'),
                 subtitle: 'Go runtime · Clash API /memory',
-                trailing: _MemoryValue(bytes: telemetry.coreMemoryBytes),
+                trailing: _MemoryValue(bytes: memory.core),
               ),
               SettingRow(
                 icon: Platform.isAndroid
@@ -152,7 +178,7 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                               'UI process + routa-core.exe working set',
                             )
                           : tr('应用进程内存', 'App process memory')),
-                trailing: _MemoryValue(bytes: telemetry.processRssBytes),
+                trailing: _MemoryValue(bytes: memory.rss),
               ),
             ],
           ),
@@ -423,7 +449,6 @@ class _ValidationResultPage extends StatelessWidget {
     );
   }
 }
-
 
 class _MemoryValue extends StatelessWidget {
   const _MemoryValue({this.bytes});

@@ -16,15 +16,19 @@ mixin _AppControllerRouting on _AppControllerBase {
     state = state.copyWith(ruleSetStatus: map);
   }
 
+  Set<String> _neededRuleSetIds() {
+    return <String>{
+      for (final scene in state.scenes)
+        if (scene.enabled) ...scene.ruleSetIds,
+    };
+  }
+
   @override
   Future<void> _prefetchMissingRuleSets() async {
     if (!state.settings.useRuleSets) return;
-    final missing = <String>{
-      for (final e in RuleSetCatalog.entries)
-        if (!_ruleSets.isAvailable(e.id)) e.id,
-      for (final c in state.customRuleSets)
-        if (c.url.trim().isNotEmpty && !_ruleSets.isAvailable(c.id)) c.id,
-    };
+    final missing = _neededRuleSetIds()
+        .where((id) => !_ruleSets.isAvailable(id))
+        .toSet();
     if (missing.isEmpty) return;
     await updateRuleSets(only: missing, notify: false);
   }
@@ -36,10 +40,11 @@ mixin _AppControllerRouting on _AppControllerBase {
         state.settings.proxyMode != ProxyMode.rule) {
       return;
     }
-    final missing = <String>{
-      for (final id in const ['geosite-cn', 'geoip-cn'])
-        if (!_ruleSets.isAvailable(id)) id,
-    };
+    final needed = _neededRuleSetIds();
+    final missing = const [
+      'geosite-cn',
+      'geoip-cn',
+    ].where((id) => needed.contains(id) && !_ruleSets.isAvailable(id)).toSet();
     if (missing.isEmpty) {
       _coreRuleSetsCheckedOnConnect = true;
       return;
@@ -72,8 +77,14 @@ mixin _AppControllerRouting on _AppControllerBase {
       if (notify) {
         _notify(
           result.failed.isEmpty
-              ? _ta('规则集更新完成：{0} 个', 'Rule-sets updated: {0}', [result.downloaded.length])
-              : _ta('规则集更新完成：成功 {0}，失败 {1}', 'Rule-sets updated: {0} ok, {1} failed', [result.downloaded.length, result.failed.length]),
+              ? _ta('规则集更新完成：{0} 个', 'Rule-sets updated: {0}', [
+                  result.downloaded.length,
+                ])
+              : _ta(
+                  '规则集更新完成：成功 {0}，失败 {1}',
+                  'Rule-sets updated: {0} ok, {1} failed',
+                  [result.downloaded.length, result.failed.length],
+                ),
           error: result.downloaded.isEmpty && result.failed.isNotEmpty,
         );
       }
@@ -148,6 +159,14 @@ mixin _AppControllerRouting on _AppControllerBase {
     );
     _persist();
     _scheduleRuntimeApply();
+    if (scene.enabled && state.settings.useRuleSets) {
+      final missing = scene.ruleSetIds
+          .where((id) => !_ruleSets.isAvailable(id))
+          .toSet();
+      if (missing.isNotEmpty) {
+        unawaited(updateRuleSets(only: missing, notify: false));
+      }
+    }
   }
 
   void toggleScene(String id) {
@@ -160,6 +179,14 @@ mixin _AppControllerRouting on _AppControllerBase {
     state = state.copyWith(scenes: [...state.scenes, scene]);
     _persist();
     _scheduleRuntimeApply();
+    if (scene.enabled && state.settings.useRuleSets) {
+      final missing = scene.ruleSetIds
+          .where((id) => !_ruleSets.isAvailable(id))
+          .toSet();
+      if (missing.isNotEmpty) {
+        unawaited(updateRuleSets(only: missing, notify: false));
+      }
+    }
   }
 
   void deleteScene(String id) {
@@ -282,7 +309,10 @@ mixin _AppControllerRouting on _AppControllerBase {
       groupLabel: (id) => state.groupById(id)?.name ?? id,
     );
     _notify(
-      _ta('已添加规则：{0} → {1}', 'Rule added: {0} → {1}', [matcher.value, targetLabel]),
+      _ta('已添加规则：{0} → {1}', 'Rule added: {0} → {1}', [
+        matcher.value,
+        targetLabel,
+      ]),
     );
   }
 
@@ -410,7 +440,10 @@ mixin _AppControllerRouting on _AppControllerBase {
       groupLabel: (id) => state.groupById(id)?.name ?? id,
     );
     _notify(
-      _ta('已设置应用分流：{0} → {1}', 'App rule set: {0} → {1}', [note.isNotEmpty ? note : trimmed, label]),
+      _ta('已设置应用分流：{0} → {1}', 'App rule set: {0} → {1}', [
+        note.isNotEmpty ? note : trimmed,
+        label,
+      ]),
     );
   }
 
@@ -427,14 +460,18 @@ mixin _AppControllerRouting on _AppControllerBase {
     }
     if (scene.matchers.contains(matcher)) {
       _notify(
-        _ta('该域名已在场景「{0}」中', 'Domain already exists in "{0}"', [scene.title(_isZh)]),
+        _ta('该域名已在场景「{0}」中', 'Domain already exists in "{0}"', [
+          scene.title(_isZh),
+        ]),
       );
       return;
     }
     updateScene(scene.copyWith(matchers: [...scene.matchers, matcher]));
     _notify(
-      _ta('已将 {0} 归入「{1}」', 'Added {0} to "{1}"', [matcher.value, scene.title(_isZh)]),
+      _ta('已将 {0} 归入「{1}」', 'Added {0} to "{1}"', [
+        matcher.value,
+        scene.title(_isZh),
+      ]),
     );
   }
-
 }
