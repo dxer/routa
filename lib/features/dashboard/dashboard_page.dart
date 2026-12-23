@@ -1028,44 +1028,47 @@ class _ControlGroupCard extends ConsumerWidget {
                 ),
                 if (connected && nodeCount > 1) ...[
                   const SizedBox(width: 8),
-                  Material(
-                    color: p.surfaceAlt,
-                    borderRadius: BorderRadius.circular(999),
-                    child: InkWell(
+                  Tooltip(
+                    message: tr('测速并优选线路', 'Test and optimize the line'),
+                    child: Material(
+                      color: p.surfaceAlt,
                       borderRadius: BorderRadius.circular(999),
-                      onTap: switching ? null : controller.smartSwitch,
-                      child: SizedBox(
-                        height: 40,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (switching)
-                                SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: p.accent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: switching ? null : controller.smartSwitch,
+                        child: SizedBox(
+                          height: 40,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (switching)
+                                  SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: p.accent,
+                                    ),
+                                  )
+                                else
+                                  Icon(
+                                    Icons.swap_horiz_rounded,
+                                    size: 16,
+                                    color: p.textSecondary,
                                   ),
-                                )
-                              else
-                                Icon(
-                                  Icons.swap_horiz_rounded,
-                                  size: 16,
-                                  color: p.textSecondary,
+                                const SizedBox(width: 4),
+                                Text(
+                                  tr('优选', 'Optimize'),
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: p.textSecondary,
+                                  ),
                                 ),
-                              const SizedBox(width: 4),
-                              Text(
-                                tr('换更稳', 'Switch'),
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: p.textSecondary,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),

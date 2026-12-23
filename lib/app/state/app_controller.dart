@@ -18,6 +18,7 @@ import '../../core/models/subscription.dart';
 import '../../core/parser/subscription_fetcher.dart';
 import '../../core/parser/subscription_parser.dart';
 import '../../core/routing/catalogs.dart';
+import '../../core/routing/node_optimizer.dart';
 import '../../core/routing/route_inspector.dart';
 import '../../core/routing/rule_set_manager.dart';
 import '../../core/utils/net_probe.dart';
@@ -1193,11 +1194,12 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     );
   }
 
-  /// "Switch to a steadier line": test a handful of candidates (same region
-  /// first) and switch to the fastest responsive one without leaving the page.
+  /// Optimize the active line: test a handful of candidates (current node and
+  /// same-region alternatives first) and hot-switch only when a candidate is
+  /// strictly faster than the current node.
   Future<void> smartSwitch() async {
     if (state.engineStatus != EngineStatus.connected) {
-      _notify(_t('连接后才能换线', 'Connect first to switch lines'), error: true);
+      _notify(_t('连接后才能优选', 'Connect first to optimize'), error: true);
       return;
     }
     if (state.switching) return;
@@ -1216,7 +1218,11 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       final others = nodes
           .where((n) => n.tag != current?.tag && n.region.code != currentRegion)
           .toList();
-      final candidates = <ProxyNode>[...sameRegion, ...others].take(8).toList();
+      final candidates = <ProxyNode>[
+        ?current,
+        ...sameRegion,
+        ...others,
+      ].take(8).toList();
       final api = _engine.clashApi;
       final url = state.settings.delayTestUrl;
       final measured = <String, int>{};
@@ -1238,33 +1244,31 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       );
       if (measured.isEmpty) {
         _notify(
-          _t('没有找到响应正常的备用节点', 'No responsive fallback node found'),
+          _t('没有找到响应正常的节点', 'No responsive node found'),
           error: true,
         );
         return;
       }
-      String? bestTag;
-      int? bestLatency;
-      // Prefer same-region candidates if they are reasonably fast.
-      final sameRegionBest =
-          measured.entries
-              .where(
-                (e) => candidates.any(
-                  (n) => n.tag == e.key && n.region.code == currentRegion,
+      final bestTag = chooseOptimizedNode(
+        currentTag: current?.tag,
+        currentRegion: currentRegion,
+        regionByTag: {for (final n in candidates) n.tag: n.region.code},
+        measured: measured,
+      );
+      if (bestTag == null) {
+        final currentLatency = current == null ? null : measured[current.tag];
+        _notify(
+          currentLatency == null
+              ? _t('当前线路已较优', 'Current line is already good')
+              : _ta(
+                  '当前线路已较优（{0} ms）',
+                  'Current line is already good ({0} ms)',
+                  [currentLatency],
                 ),
-              )
-              .toList()
-            ..sort((a, b) => a.value.compareTo(b.value));
-      final allBest = measured.entries.toList()
-        ..sort((a, b) => a.value.compareTo(b.value));
-      if (sameRegionBest.isNotEmpty &&
-          sameRegionBest.first.value <= allBest.first.value * 1.6) {
-        bestTag = sameRegionBest.first.key;
-        bestLatency = sameRegionBest.first.value;
-      } else {
-        bestTag = allBest.first.key;
-        bestLatency = allBest.first.value;
+        );
+        return;
       }
+      final bestLatency = measured[bestTag];
       await api.selectProxy(SingboxConfigCompiler.proxyTag, bestTag);
       final nextSettings = state.settings.copyWith(selectedNodeTag: bestTag);
       state = state.copyWith(
@@ -1281,10 +1285,13 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       await _refreshProxies();
       _scheduleExitIpRefresh(force: true);
       _notify(
-        _ta('已切换到更稳线路：{0}（{1} ms）', 'Switched to a steadier line: {0} ({1} ms)', [bestTag, bestLatency]),
+        _ta('已优选：{0}（{1} ms）', 'Optimized: {0} ({1} ms)', [
+          bestTag,
+          bestLatency,
+        ]),
       );
     } catch (e) {
-      _notify(_ta('换线失败：{0}', 'Smart switch failed: {0}', [e]), error: true);
+      _notify(_ta('优选失败：{0}', 'Optimize failed: {0}', [e]), error: true);
     } finally {
       state = state.copyWith(switching: false);
     }

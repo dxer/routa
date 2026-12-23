@@ -323,6 +323,7 @@ void main() {
     expect(find.text('16:50'), findsOneWidget);
     // Clearer active-connection wording; latency shares the node-card color.
     expect(find.text('活跃连接'), findsOneWidget);
+    expect(find.text('优选'), findsOneWidget);
     final metrics = tester.widgetList<Text>(find.text('191ms')).toList();
     expect(metrics.length, 2);
     expect(metrics[0].style?.color, metrics[1].style?.color);
