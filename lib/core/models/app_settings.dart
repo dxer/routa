@@ -73,15 +73,17 @@ class AppSettings {
     this.ipv6 = false,
     this.tunEnabled = false,
     this.tunMtu = 1500,
-    this.tunStrictRoute = false,
+    this.tunStrictRoute = true,
     this.systemProxy = true,
     this.autoConnect = false,
+    this.backgroundReleaseUi = false,
     this.minimizeToTray = true,
     this.launchAtStartup = false,
     this.remoteDnsId = 'cloudflare',
     this.directDnsId = 'ali',
     this.remoteDnsCustom = '',
     this.directDnsCustom = '',
+    this.strictDns = false,
     this.delayTestUrl = defaultDelayTestUrl,
     this.delayTestUrls = defaultDelayTestUrls,
     this.selectedNodeTag,
@@ -126,12 +128,14 @@ class AppSettings {
   final bool tunStrictRoute;
   final bool systemProxy;
   final bool autoConnect;
+  final bool backgroundReleaseUi;
   final bool minimizeToTray;
   final bool launchAtStartup;
   final String remoteDnsId;
   final String directDnsId;
   final String remoteDnsCustom;
   final String directDnsCustom;
+  final bool strictDns;
   final String delayTestUrl;
   final List<String> delayTestUrls;
   final String? selectedNodeTag;
@@ -176,12 +180,14 @@ class AppSettings {
     bool? tunStrictRoute,
     bool? systemProxy,
     bool? autoConnect,
+    bool? backgroundReleaseUi,
     bool? minimizeToTray,
     bool? launchAtStartup,
     String? remoteDnsId,
     String? directDnsId,
     String? remoteDnsCustom,
     String? directDnsCustom,
+    bool? strictDns,
     String? delayTestUrl,
     List<String>? delayTestUrls,
     String? selectedNodeTag,
@@ -227,12 +233,14 @@ class AppSettings {
       tunStrictRoute: tunStrictRoute ?? this.tunStrictRoute,
       systemProxy: systemProxy ?? this.systemProxy,
       autoConnect: autoConnect ?? this.autoConnect,
+      backgroundReleaseUi: backgroundReleaseUi ?? this.backgroundReleaseUi,
       minimizeToTray: minimizeToTray ?? this.minimizeToTray,
       launchAtStartup: launchAtStartup ?? this.launchAtStartup,
       remoteDnsId: remoteDnsId ?? this.remoteDnsId,
       directDnsId: directDnsId ?? this.directDnsId,
       remoteDnsCustom: remoteDnsCustom ?? this.remoteDnsCustom,
       directDnsCustom: directDnsCustom ?? this.directDnsCustom,
+      strictDns: strictDns ?? this.strictDns,
       delayTestUrl: delayTestUrl ?? this.delayTestUrl,
       delayTestUrls: delayTestUrls ?? this.delayTestUrls,
       selectedNodeTag: clearSelectedNode
@@ -284,12 +292,14 @@ class AppSettings {
     'tunStrictRoute': tunStrictRoute,
     'systemProxy': systemProxy,
     'autoConnect': autoConnect,
+    'backgroundReleaseUi': backgroundReleaseUi,
     'minimizeToTray': minimizeToTray,
     'launchAtStartup': launchAtStartup,
     'remoteDnsId': remoteDnsId,
     'directDnsId': directDnsId,
     'remoteDnsCustom': remoteDnsCustom,
     'directDnsCustom': directDnsCustom,
+    'strictDns': strictDns,
     'delayTestUrl': delayTestUrl,
     'delayTestUrls': delayTestUrls,
     if (selectedNodeTag != null) 'selectedNodeTag': selectedNodeTag,
@@ -360,15 +370,17 @@ class AppSettings {
       ipv6: json['ipv6'] as bool? ?? false,
       tunEnabled: json['tunEnabled'] as bool? ?? false,
       tunMtu: ((json['tunMtu'] as num?)?.toInt() ?? 1500).clamp(1280, 9000),
-      tunStrictRoute: json['tunStrictRoute'] as bool? ?? false,
+      tunStrictRoute: json['tunStrictRoute'] as bool? ?? true,
       systemProxy: json['systemProxy'] as bool? ?? true,
       autoConnect: json['autoConnect'] as bool? ?? false,
+      backgroundReleaseUi: json['backgroundReleaseUi'] as bool? ?? false,
       minimizeToTray: json['minimizeToTray'] as bool? ?? true,
       launchAtStartup: json['launchAtStartup'] as bool? ?? false,
       remoteDnsId: json['remoteDnsId'] as String? ?? 'cloudflare',
       directDnsId: json['directDnsId'] as String? ?? 'ali',
       remoteDnsCustom: json['remoteDnsCustom'] as String? ?? '',
       directDnsCustom: json['directDnsCustom'] as String? ?? '',
+      strictDns: json['strictDns'] as bool? ?? false,
       delayTestUrl: activeDelayUrl,
       delayTestUrls: delayUrls,
       selectedNodeTag: json['selectedNodeTag'] as String?,

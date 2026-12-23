@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,6 +37,29 @@ class AutomationPage extends ConsumerWidget {
               ),
             ],
           ),
+          if (Platform.isAndroid) ...[
+            const SizedBox(height: 20),
+            SectionHeader(title: tr('后台', 'Background')),
+            SettingsGroup(
+              children: [
+                SettingRow(
+                  icon: Icons.memory_rounded,
+                  title: tr('后台释放界面进程', 'Release UI in background'),
+                  subtitle: tr(
+                    '连接时切到后台约 2 秒后退出界面进程，仅保留 VPN 内核；重新打开需冷启动',
+                    'While connected, exit the UI process about 2 seconds after backgrounding and keep only the VPN core; reopening cold-starts the app',
+                  ),
+                  trailing: Switch(
+                    value: settings.backgroundReleaseUi,
+                    onChanged: (v) => updateSettings(
+                      ref,
+                      settings.copyWith(backgroundReleaseUi: v),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

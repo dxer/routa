@@ -340,18 +340,20 @@ class SingboxConfigCompiler {
         'rcode': 'NOERROR',
       });
     }
-    dnsRules.add({
-      'domain_suffix': ['.cn'],
-      'action': 'route',
-      'server': 'dns-direct',
-    });
-    if (settings.useRuleSets && ruleSetPaths.containsKey('geosite-cn')) {
-      registerRuleSet('geosite-cn');
+    if (!settings.strictDns) {
       dnsRules.add({
-        'rule_set': ['rs-geosite-cn'],
+        'domain_suffix': ['.cn'],
         'action': 'route',
         'server': 'dns-direct',
       });
+      if (settings.useRuleSets && ruleSetPaths.containsKey('geosite-cn')) {
+        registerRuleSet('geosite-cn');
+        dnsRules.add({
+          'rule_set': ['rs-geosite-cn'],
+          'action': 'route',
+          'server': 'dns-direct',
+        });
+      }
     }
     if (settings.useRuleSets && ruleSetPaths.containsKey('geoip-cn')) {
       // geoip rule-sets are only valid in route rules, not DNS rules.

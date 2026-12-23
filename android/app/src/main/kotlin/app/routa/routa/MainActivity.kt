@@ -17,6 +17,7 @@ import android.graphics.Canvas
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -68,6 +69,10 @@ class MainActivity : FlutterActivity() {
     private var pendingPickFileResult: MethodChannel.Result? = null
     private var pendingSaveFileResult: MethodChannel.Result? = null
     private var pendingSaveContent: String? = null
+    private var releaseUiInBackground: Boolean = false
+    private var activityStarted: Boolean = false
+    private var externalActivityTransition: Boolean = false
+    private var backgroundReleaseRunnable: Runnable? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -187,6 +192,64 @@ class MainActivity : FlutterActivity() {
         handleActionIntent(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        activityStarted = true
+        cancelBackgroundRelease()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        externalActivityTransition = false
+        cancelBackgroundRelease()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        activityStarted = false
+        scheduleBackgroundRelease()
+    }
+
+    private fun cancelBackgroundRelease() {
+        backgroundReleaseRunnable?.let { mainHandler.removeCallbacks(it) }
+        backgroundReleaseRunnable = null
+    }
+
+    private fun scheduleBackgroundRelease() {
+        cancelBackgroundRelease()
+        if (!releaseUiInBackground || externalActivityTransition) return
+        if (isChangingConfigurations) return
+        if (RoutaVpnState.status != "connected") return
+        val runnable = Runnable {
+            backgroundReleaseRunnable = null
+            if (activityStarted || externalActivityTransition || isChangingConfigurations) return@Runnable
+            if (!releaseUiInBackground || RoutaVpnState.status != "connected") return@Runnable
+            Process.killProcess(Process.myPid())
+        }
+        backgroundReleaseRunnable = runnable
+        mainHandler.postDelayed(runnable, 2500L)
+    }
+
+    override fun startActivity(intent: Intent?) {
+        externalActivityTransition = true
+        super.startActivity(intent)
+    }
+
+    override fun startActivity(intent: Intent?, options: Bundle?) {
+        externalActivityTransition = true
+        super.startActivity(intent, options)
+    }
+
+    override fun startActivityForResult(intent: Intent?, requestCode: Int) {
+        externalActivityTransition = true
+        super.startActivityForResult(intent, requestCode)
+    }
+
+    override fun startActivityForResult(intent: Intent?, requestCode: Int, options: Bundle?) {
+        externalActivityTransition = true
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
     private fun handleActionIntent(intent: Intent?) {
         if (intent?.action != RoutaVpnService.ACTION_CYCLE_MODE) return
         intent.action = Intent.ACTION_MAIN
@@ -273,6 +336,11 @@ class MainActivity : FlutterActivity() {
 
     private fun handleMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "setBackgroundRelease" -> {
+                releaseUiInBackground = call.argument<Boolean>("enabled") ?: false
+                if (!releaseUiInBackground) cancelBackgroundRelease()
+                result.success(null)
+            }
             "getPaths" -> {
                 result.success(
                     mapOf(

@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tray_manager/legacy.dart';
 import 'package:window_manager/legacy.dart';
 
+import '../core/engine/android_vpn_channel.dart';
 import '../core/engine/engine_service.dart';
 import '../core/engine/windows_startup.dart';
 import '../core/models/app_settings.dart';
@@ -47,6 +48,13 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
       final startMinimized =
           Platform.isWindows && ref.read(startMinimizedProvider);
       ref.read(appControllerProvider.notifier).setForeground(!startMinimized);
+      if (Platform.isAndroid) {
+        unawaited(
+          AndroidVpnChannel.setBackgroundRelease(
+            ref.read(appControllerProvider).settings.backgroundReleaseUi,
+          ),
+        );
+      }
       if (Platform.isWindows) unawaited(_initWindowsDesktop(startMinimized));
     });
   }
@@ -361,10 +369,7 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
       themeMode: themeMode,
       theme: RoutaTheme.light(accent),
       darkTheme: RoutaTheme.dark(accent),
-      home: L10nScope(
-        text: AppText(language),
-        child: const AppShell(),
-      ),
+      home: L10nScope(text: AppText(language), child: const AppShell()),
     );
   }
 }

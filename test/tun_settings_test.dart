@@ -5,10 +5,10 @@ import 'package:routa/core/models/routing.dart';
 
 void main() {
   group('TUN advanced settings', () {
-    test('defaults preserve previous Android behavior', () {
+    test('defaults enable strict route for leak protection', () {
       const settings = AppSettings();
       expect(settings.tunMtu, 1500);
-      expect(settings.tunStrictRoute, isFalse);
+      expect(settings.tunStrictRoute, isTrue);
 
       final result = SingboxConfigCompiler.compile(
         settings: settings,
@@ -18,10 +18,11 @@ void main() {
         finalTarget: RouteTarget.proxy,
         forceTun: true,
       );
-      final inbounds = (result.config['inbounds'] as List).cast<Map<String, dynamic>>();
+      final inbounds = (result.config['inbounds'] as List)
+          .cast<Map<String, dynamic>>();
       final tun = inbounds.firstWhere((i) => i['type'] == 'tun');
       expect(tun['mtu'], 1500);
-      expect(tun['strict_route'], isFalse);
+      expect(tun['strict_route'], isTrue);
       expect(tun['auto_route'], isTrue);
     });
 
@@ -35,7 +36,8 @@ void main() {
         finalTarget: RouteTarget.proxy,
         forceTun: true,
       );
-      final inbounds = (result.config['inbounds'] as List).cast<Map<String, dynamic>>();
+      final inbounds = (result.config['inbounds'] as List)
+          .cast<Map<String, dynamic>>();
       final tun = inbounds.firstWhere((i) => i['type'] == 'tun');
       expect(tun['mtu'], 1400);
       expect(tun['strict_route'], isTrue);
@@ -49,7 +51,11 @@ void main() {
 
       final legacy = AppSettings.fromJson(const {});
       expect(legacy.tunMtu, 1500);
-      expect(legacy.tunStrictRoute, isFalse);
+      expect(legacy.tunStrictRoute, isTrue);
+      expect(
+        AppSettings.fromJson(const {'tunStrictRoute': false}).tunStrictRoute,
+        isFalse,
+      );
 
       expect(AppSettings.fromJson(const {'tunMtu': 100}).tunMtu, 1280);
       expect(AppSettings.fromJson(const {'tunMtu': 99999}).tunMtu, 9000);

@@ -11,7 +11,15 @@ import 'package:routa/app/theme/routa_theme.dart';
 import 'package:routa/core/utils/net_probe.dart';
 import 'package:material_ui/material_ui.dart';
 
-Future<({ProviderContainer container, AppController ctrl, EngineService engine, Directory dir})> _setup() async {
+Future<
+  ({
+    ProviderContainer container,
+    AppController ctrl,
+    EngineService engine,
+    Directory dir,
+  })
+>
+_setup() async {
   final dir = Directory.systemTemp.createTempSync('routa_misc_test_');
   final repo = await AppRepository.load(overrideDataDir: dir.path);
   final ruleSets = RuleSetManager(dir);
@@ -52,7 +60,10 @@ void main() {
       const off = AppSettings(dynamicColor: false);
       expect(off.toJson()['dynamicColor'], false);
       expect(AppSettings.fromJson(off.toJson()).dynamicColor, isFalse);
-      expect(AppSettings.fromJson(const {'dynamicColor': true}).dynamicColor, isTrue);
+      expect(
+        AppSettings.fromJson(const {'dynamicColor': true}).dynamicColor,
+        isTrue,
+      );
     });
 
     test('activity logs entry defaults on and persists through JSON', () {
@@ -61,6 +72,19 @@ void main() {
       expect(off.toJson()['showActivityLogEntry'], false);
       expect(AppSettings.fromJson(off.toJson()).showActivityLogEntry, isFalse);
       expect(AppSettings.fromJson(const {}).showActivityLogEntry, isTrue);
+    });
+
+    test('strict DNS and background UI release persist through JSON', () {
+      const defaults = AppSettings();
+      expect(defaults.strictDns, isFalse);
+      expect(defaults.backgroundReleaseUi, isFalse);
+      const custom = AppSettings(strictDns: true, backgroundReleaseUi: true);
+      final restored = AppSettings.fromJson(custom.toJson());
+      expect(restored.strictDns, isTrue);
+      expect(restored.backgroundReleaseUi, isTrue);
+      final legacy = AppSettings.fromJson(const {});
+      expect(legacy.strictDns, isFalse);
+      expect(legacy.backgroundReleaseUi, isFalse);
     });
 
     test('latency test URLs support multiple entries and legacy migration', () {
@@ -85,32 +109,41 @@ void main() {
   });
 
   group('Diagnostics and network probes', () {
-    test('diagnostics report includes status/logs and strips secrets', () async {
-      final ctx = await _setup();
-      addTearDown(() async {
-        ctx.container.dispose();
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        try {
-          if (ctx.dir.existsSync()) ctx.dir.deleteSync(recursive: true);
-        } catch (_) {}
-      });
-      ctx.engine.appendLog('info', 'diagnostic-log-marker', 'app');
-      await Future<void>.delayed(const Duration(milliseconds: 30));
-      ctx.ctrl.updateSettings(const AppSettings(
-        tailscaleAuthKey: 'tskey-secret-xyz',
-        webDavPassword: 'dav-secret-xyz',
-      ));
-      final report = ctx.ctrl.buildDiagnosticsReport();
-      expect(report, contains('Routa diagnostics'));
-      expect(report, contains('diagnostic-log-marker'));
-      expect(report, isNot(contains('tskey-secret-xyz')));
-      expect(report, isNot(contains('dav-secret-xyz')));
-    });
+    test(
+      'diagnostics report includes status/logs and strips secrets',
+      () async {
+        final ctx = await _setup();
+        addTearDown(() async {
+          ctx.container.dispose();
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          try {
+            if (ctx.dir.existsSync()) ctx.dir.deleteSync(recursive: true);
+          } catch (_) {}
+        });
+        ctx.engine.appendLog('info', 'diagnostic-log-marker', 'app');
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        ctx.ctrl.updateSettings(
+          const AppSettings(
+            tailscaleAuthKey: 'tskey-secret-xyz',
+            webDavPassword: 'dav-secret-xyz',
+          ),
+        );
+        final report = ctx.ctrl.buildDiagnosticsReport();
+        expect(report, contains('Routa diagnostics'));
+        expect(report, contains('diagnostic-log-marker'));
+        expect(report, isNot(contains('tskey-secret-xyz')));
+        expect(report, isNot(contains('dav-secret-xyz')));
+      },
+    );
 
     test('tcpLatency succeeds on a listening socket', () async {
       final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(server.close);
-      final latency = await NetProbe.tcpLatency('127.0.0.1', server.port, timeout: const Duration(seconds: 2));
+      final latency = await NetProbe.tcpLatency(
+        '127.0.0.1',
+        server.port,
+        timeout: const Duration(seconds: 2),
+      );
       expect(latency, isNotNull);
       expect(latency!, greaterThanOrEqualTo(0));
     });
@@ -124,13 +157,25 @@ void main() {
           if (ctx.dir.existsSync()) ctx.dir.deleteSync(recursive: true);
         } catch (_) {}
       });
-      expect(ctx.container.read(appControllerProvider).settings.proxyMode, ProxyMode.rule);
+      expect(
+        ctx.container.read(appControllerProvider).settings.proxyMode,
+        ProxyMode.rule,
+      );
       ctx.ctrl.cycleProxyMode();
-      expect(ctx.container.read(appControllerProvider).settings.proxyMode, ProxyMode.global);
+      expect(
+        ctx.container.read(appControllerProvider).settings.proxyMode,
+        ProxyMode.global,
+      );
       ctx.ctrl.cycleProxyMode();
-      expect(ctx.container.read(appControllerProvider).settings.proxyMode, ProxyMode.direct);
+      expect(
+        ctx.container.read(appControllerProvider).settings.proxyMode,
+        ProxyMode.direct,
+      );
       ctx.ctrl.cycleProxyMode();
-      expect(ctx.container.read(appControllerProvider).settings.proxyMode, ProxyMode.rule);
+      expect(
+        ctx.container.read(appControllerProvider).settings.proxyMode,
+        ProxyMode.rule,
+      );
     });
   });
 }

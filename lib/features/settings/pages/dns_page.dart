@@ -204,6 +204,25 @@ class _DnsPageState extends ConsumerState<DnsPage> {
             },
           ),
           const SizedBox(height: 20),
+          SectionHeader(title: tr('DNS 防泄露', 'DNS leak protection')),
+          SettingsGroup(
+            children: [
+              SettingRow(
+                icon: Icons.shield_rounded,
+                title: tr('严格 DNS', 'Strict DNS'),
+                subtitle: tr(
+                  '所有域名均经远程 DNS 解析，不使用直连 DNS 解析 .cn / 国内域名',
+                  'Resolve all domains through Remote DNS; do not use Direct DNS for .cn / China domains',
+                ),
+                trailing: Switch(
+                  value: settings.strictDns,
+                  onChanged: (v) =>
+                      updateSettings(ref, settings.copyWith(strictDns: v)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
           SectionHeader(title: tr('自动选择', 'Auto select')),
           SettingsGroup(
             children: [

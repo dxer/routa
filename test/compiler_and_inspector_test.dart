@@ -131,6 +131,27 @@ void main() {
       expect((tun['address'] as List).length, 2);
     });
 
+    test('strict DNS keeps all lookups on remote DNS', () {
+      const settings = AppSettings(
+        tunEnabled: true,
+        strictDns: true,
+        useRuleSets: true,
+      );
+      final result = SingboxConfigCompiler.compile(
+        settings: settings,
+        nodes: const [],
+        scenes: const [],
+        customRules: const [],
+        finalTarget: RouteTarget.proxy,
+        ruleSetPaths: const {'geosite-cn': r'C:\routa\rulesets\geosite-cn.srs'},
+      );
+      final dnsRules = (result.config['dns']['rules'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(dnsRules.any((r) => r['server'] == 'dns-direct'), isFalse);
+      expect(result.usedRuleSets, isNot(contains('geosite-cn')));
+      expect(result.config['dns']['final'], 'dns-remote');
+    });
+
     test('falls back safely to direct when no nodes exist', () {
       final result = SingboxConfigCompiler.compile(
         settings: const AppSettings(),

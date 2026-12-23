@@ -1396,6 +1396,12 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     if (mapEquals(prev.toJson(), next.toJson())) return;
     state = state.copyWith(settings: next);
     _persist();
+    if (Platform.isAndroid &&
+        prev.backgroundReleaseUi != next.backgroundReleaseUi) {
+      unawaited(
+        AndroidVpnChannel.setBackgroundRelease(next.backgroundReleaseUi),
+      );
+    }
     if (!prev.useRuleSets && next.useRuleSets) {
       unawaited(_prefetchMissingRuleSets());
     }

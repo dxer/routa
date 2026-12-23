@@ -263,6 +263,18 @@ class AndroidVpnChannel {
     } catch (_) {}
   }
 
+  /// When enabled, the Android UI process is released shortly after the app
+  /// goes to the background while VPN is connected; the `:vpn` process and
+  /// tunnel keep running.
+  static Future<void> setBackgroundRelease(bool enabled) async {
+    if (!isSupported) return;
+    try {
+      await _method.invokeMethod<void>('setBackgroundRelease', {
+        'enabled': enabled,
+      });
+    } catch (_) {}
+  }
+
   static Future<String?> pickTextFile() async {
     if (!isSupported) return null;
     try {
