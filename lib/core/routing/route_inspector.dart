@@ -201,53 +201,53 @@ class RouteInspector {
   /// Returns a localized error message, or null when the value is usable.
   static String? validateMatcher(MatchKind kind, String raw, {required bool isZh}) {
     final v = raw.trim();
-    if (v.isEmpty) return trForBool(isZh, '请填写匹配内容', 'Value is required');
+    if (v.isEmpty) return L10n.resolve(isZh).value_is_required_dbf8c3;
     switch (kind) {
       case MatchKind.domainSuffix:
         final suffix = v.startsWith('.') ? v.substring(1) : v;
         if (!_validDomain(suffix)) {
-          return trForBool(isZh, '请输入有效域名后缀，如 openai.com', 'Enter a valid domain suffix, e.g. openai.com');
+          return L10n.resolve(isZh).enter_a_valid_domain_suffix_e_g_open_9e9152;
         }
       case MatchKind.domain:
         if (!_validDomain(v)) {
-          return trForBool(isZh, '请输入有效域名，如 api.example.com', 'Enter a valid domain, e.g. api.example.com');
+          return L10n.resolve(isZh).enter_a_valid_domain_e_g_api_example_d6dadf;
         }
       case MatchKind.domainKeyword:
         if (v.contains(RegExp(r'[\s/:?#@]'))) {
-          return trForBool(isZh, '域名关键词不能包含空格或 / : ? # @', 'Keywords cannot contain spaces or / : ? # @');
+          return L10n.resolve(isZh).keywords_cannot_contain_spaces_or_ff4c27;
         }
       case MatchKind.domainRegex:
         try {
           RegExp(v);
         } catch (_) {
-          return trForBool(isZh, '域名正则表达式无效', 'Invalid domain regular expression');
+          return L10n.resolve(isZh).invalid_domain_regular_expression_55bb8f;
         }
       case MatchKind.ipCidr:
         if (!isValidCidr(v)) {
-          return trForBool(isZh, '请输入有效 IP/CIDR，如 10.0.0.0/8 或 1.1.1.1/32', 'Enter a valid IP/CIDR, e.g. 10.0.0.0/8 or 1.1.1.1/32');
+          return L10n.resolve(isZh).enter_a_valid_ip_cidr_e_g_10_0_0_0_8_d42d2f;
         }
       case MatchKind.port:
         final normalized = v.replaceAll('-', ':');
         final single = int.tryParse(normalized);
         if (single != null) {
           if (single < 1 || single > 65535) {
-            return trForBool(isZh, '端口范围为 1–65535', 'Port must be 1–65535');
+            return L10n.resolve(isZh).port_must_be_1_65535_2dafd9;
           }
         } else {
           final parts = normalized.split(':');
           final from = parts.length == 2 ? int.tryParse(parts[0]) : null;
           final to = parts.length == 2 ? int.tryParse(parts[1]) : null;
           if (from == null || to == null || from < 1 || to > 65535 || from > to) {
-            return trForBool(isZh, '端口格式应为 443 或 8000:9000', 'Port must be 443 or 8000:9000');
+            return L10n.resolve(isZh).port_must_be_443_or_8000_9000_0b3dbe;
           }
         }
       case MatchKind.packageName:
         if (!_validPackage(v)) {
-          return trForBool(isZh, '请输入有效应用包名，如 com.example.app', 'Enter a valid package name, e.g. com.example.app');
+          return L10n.resolve(isZh).enter_a_valid_package_name_e_g_com_e_bce0e7;
         }
       case MatchKind.processName:
         if (v.contains(RegExp(r'\s'))) {
-          return trForBool(isZh, '进程名不能包含空格', 'Process name cannot contain spaces');
+          return L10n.resolve(isZh).process_name_cannot_contain_spaces_d44ea4;
         }
     }
     return null;

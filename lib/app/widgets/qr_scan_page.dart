@@ -51,14 +51,14 @@ class _QrScanPageState extends State<QrScanPage> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: Text(tr('扫码导入', 'Scan to import')),
+        title: Text(context.l10n.scan_to_import_5cc38b),
         actions: [
           ValueListenableBuilder<MobileScannerState>(
             valueListenable: _controller,
             builder: (context, state, _) {
               final on = state.torchState == TorchState.on;
               return IconButton(
-                tooltip: tr('闪光灯', 'Flashlight'),
+                tooltip: context.l10n.flashlight_639cac,
                 onPressed: () => _controller.toggleTorch(),
                 icon: Icon(on ? Icons.flash_on_rounded : Icons.flash_off_rounded),
               );
@@ -82,7 +82,7 @@ class _QrScanPageState extends State<QrScanPage> {
                       const Icon(Icons.no_photography_outlined, color: Colors.white70, size: 42),
                       const SizedBox(height: 12),
                       Text(
-                        tr('无法打开相机，请检查相机权限', 'Unable to open camera. Check camera permission.'),
+                        context.l10n.unable_to_open_camera_check_camera_p_6f98db,
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: Colors.white70, fontSize: 13.5),
                       ),
@@ -114,7 +114,7 @@ class _QrScanPageState extends State<QrScanPage> {
             right: 24,
             bottom: 48,
             child: Text(
-              tr('对准订阅二维码或节点分享二维码', 'Point at a subscription or node QR code'),
+              context.l10n.point_at_a_subscription_or_node_qr_c_aea5b4,
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white70, fontSize: 13),
             ),

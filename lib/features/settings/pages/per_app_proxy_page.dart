@@ -191,33 +191,30 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
         showSettingsSnack(
           context,
           added > 0
-              ? trArgs('已加入 {0} 个内置应用', 'Added {0} built-in apps', [added])
-              : tr('内置规则已开启', 'Built-in rules on'),
+              ? context.l10n.added_arg0_built_in_apps_a84583(l10nArg(added))
+              : context.l10n.built_in_rules_on_8c5325,
         );
       } else {
         showSettingsSnack(
           context,
-          tr('内置规则已关闭，已选应用保留', 'Built-in rules off; selection kept'),
+          context.l10n.built_in_rules_off_selection_kept_d62db6,
         );
       }
     }
 
     String builtInSubtitle() {
       if (_loading) {
-        return tr('正在匹配已安装应用…', 'Matching installed apps…');
+        return context.l10n.matching_installed_apps_98aaf4;
       }
       if (!settings.perAppBuiltInRules) {
-        return tr(
-          '已关闭，不会自动加入内置应用',
-          'Off; built-in apps are not added automatically',
-        );
+        return context.l10n.off_built_in_apps_are_not_added_auto_512751;
       }
       final installedCount = countInstalledBuiltInApps(
         installedPackages: installedPackages,
         rule: builtInAppRule,
       );
       if (installedCount == 0) {
-        return tr('未检测到已安装的内置应用', 'No installed built-in apps found');
+        return context.l10n.no_installed_built_in_apps_found_a30bd1;
       }
       final pendingCount = countPendingBuiltInApps(
         selected: selected,
@@ -225,16 +222,9 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
         rule: builtInAppRule,
       );
       if (pendingCount == 0) {
-        return trArgs(
-          '已加入本机 {0} 个内置应用',
-          'All {0} installed built-in apps included',
-          [installedCount],
-        );
+        return context.l10n.all_arg0_installed_built_in_apps_inc_ada648(l10nArg(installedCount));
       }
-      return trArgs('本机已安装 {0} 个内置应用，已选 {1} 个', '{0} installed, {1} selected', [
-        installedCount,
-        installedCount - pendingCount,
-      ]);
+      return context.l10n.arg0_installed_arg1_selected_7dc111(l10nArg(installedCount), l10nArg(installedCount - pendingCount));
     }
 
     void toggleApp(String packageName) {
@@ -249,30 +239,27 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeader(title: tr('模式', 'Mode')),
+          SectionHeader(title: context.l10n.mode_980649),
           SettingsGroup(
             children: [
               RoutaChoiceRow(
                 icon: Icons.power_settings_new_rounded,
-                title: tr('关闭', 'Off'),
-                subtitle: tr(
-                  '所有应用遵循当前分流规则',
-                  'Every app follows the routing rules',
-                ),
+                title: context.l10n.off_4b212d,
+                subtitle: context.l10n.every_app_follows_the_routing_rules_7f5c9e,
                 selected: mode == 'off',
                 onTap: () => setMode('off'),
               ),
               RoutaChoiceRow(
                 icon: Icons.call_split_rounded,
-                title: tr('绕过所选应用', 'Bypass selected apps'),
-                subtitle: tr('所选应用不经过代理', 'Selected apps skip the proxy'),
+                title: context.l10n.bypass_selected_apps_5d5446,
+                subtitle: context.l10n.selected_apps_skip_the_proxy_1c672e,
                 selected: mode == 'exclude',
                 onTap: () => setMode('exclude'),
               ),
               RoutaChoiceRow(
                 icon: Icons.apps_rounded,
-                title: tr('仅代理所选应用', 'Proxy selected apps only'),
-                subtitle: tr('只有所选应用经过代理', 'Only selected apps use the proxy'),
+                title: context.l10n.proxy_selected_apps_only_559534,
+                subtitle: context.l10n.only_selected_apps_use_the_proxy_5d25e8,
                 selected: mode == 'include',
                 onTap: () => setMode('include'),
               ),
@@ -301,10 +288,7 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(
-                      tr(
-                        '选择一种分流模式后，可在下方挑选应用；已选列表会一直保留。',
-                        'Choose a mode above to pick apps. Your selection is kept when toggling off.',
-                      ),
+                      context.l10n.choose_a_mode_above_to_pick_apps_you_1fece2,
                       style: TextStyle(
                         fontSize: 13.5,
                         color: p.textSecondary,
@@ -317,12 +301,12 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
             )
           else ...[
             if (mode == 'include') ...[
-              SectionHeader(title: tr('内置规则', 'Built-in rules')),
+              SectionHeader(title: context.l10n.built_in_rules_335793),
               SettingsGroup(
                 children: [
                   SettingRow(
                     icon: Icons.public_rounded,
-                    title: tr(builtInAppRule.titleZh, builtInAppRule.titleEn),
+                    title: context.l10n.built_in_apps_title,
                     subtitle: builtInSubtitle(),
                     trailing: Switch(
                       value: settings.perAppBuiltInRules,
@@ -337,9 +321,7 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
               children: [
                 Expanded(
                   child: Text(
-                    trArgs('已选 {0} 个应用', '{0} apps selected', [
-                      selected.length,
-                    ]),
+                    context.l10n.arg0_apps_selected_4fede6(l10nArg(selected.length)),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -362,14 +344,11 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
                       if (cleared.isNotEmpty) {
                         showSettingsSnack(
                           context,
-                          tr(
-                            '已清除手动选择，保留内置应用',
-                            'Cleared manual apps; built-in apps kept',
-                          ),
+                          context.l10n.cleared_manual_apps_built_in_apps_ke_5165d5,
                         );
                       }
                     },
-                    child: Text(tr('清除选择', 'Clear')),
+                    child: Text(context.l10n.clear_f6a352),
                   ),
               ],
             ),
@@ -378,7 +357,7 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _query = v),
               decoration: InputDecoration(
-                hintText: tr('搜索应用', 'Search apps'),
+                hintText: context.l10n.search_apps_6039dc,
                 prefixIcon: Icon(
                   Icons.search_rounded,
                   size: 20,
@@ -387,7 +366,7 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
                 suffixIcon: _query.isEmpty
                     ? null
                     : IconButton(
-                        tooltip: tr('清除', 'Clear'),
+                        tooltip: context.l10n.clear_ee45e4,
                         onPressed: () {
                           _searchCtrl.clear();
                           setState(() => _query = '');
@@ -406,13 +385,13 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
               runSpacing: 8,
               children: [
                 FilterChip(
-                  label: Text(tr('已选', 'Selected')),
+                  label: Text(context.l10n.selected_c2fef0),
                   selected: _onlySelected,
                   onSelected: (v) => setState(() => _onlySelected = v),
                   showCheckmark: false,
                 ),
                 FilterChip(
-                  label: Text(tr('显示系统应用', 'Show system apps')),
+                  label: Text(context.l10n.show_system_apps_10143a),
                   selected: _showSystem,
                   onSelected: (v) => setState(() => _showSystem = v),
                   showCheckmark: false,
@@ -426,7 +405,7 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
     );
 
     return RoutaSubpageScaffold(
-      title: tr('分应用代理', 'Per-app proxy'),
+      title: context.l10n.per_app_proxy_3617fe,
       child: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(child: header),
@@ -444,13 +423,10 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
                       ? Icons.search_off_rounded
                       : Icons.apps_outlined,
                   title: _query.isNotEmpty
-                      ? tr('没有匹配的应用', 'No matching apps')
-                      : tr('没有可显示的应用', 'No apps to show'),
+                      ? context.l10n.no_matching_apps_b81def
+                      : context.l10n.no_apps_to_show_60b12c,
                   description: _onlySelected
-                      ? tr(
-                          '切换筛选条件或选择更多应用',
-                          'Change the filter or select more apps',
-                        )
+                      ? context.l10n.change_the_filter_or_select_more_app_e2cdd0
                       : '',
                 ),
               )

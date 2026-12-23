@@ -60,19 +60,34 @@ class ClosedConnection {
   final DateTime closedAt;
 }
 
+enum NetworkCheckKind {
+  coreStatus,
+  dnsLookup,
+  connectivity,
+  exitIp,
+  activeLatency,
+}
+
 class NetworkCheckItem {
   const NetworkCheckItem({
-    required this.zh,
-    required this.en,
+    required this.kind,
     required this.ok,
     this.detail,
   });
-  final String zh;
-  final String en;
+  final NetworkCheckKind kind;
   final bool ok;
   final String? detail;
 
-  String label(bool isZh) => trForBool(isZh, zh, en);
+  String label(bool isZh) {
+    final l = L10n.resolve(isZh);
+    return switch (kind) {
+      NetworkCheckKind.coreStatus => l.network_core_status,
+      NetworkCheckKind.dnsLookup => l.network_dns_lookup,
+      NetworkCheckKind.connectivity => l.network_connectivity,
+      NetworkCheckKind.exitIp => l.network_exit_ip,
+      NetworkCheckKind.activeLatency => l.network_active_latency,
+    };
+  }
 }
 
 class ValidationOutcome {
@@ -583,15 +598,8 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   bool _coreRuleSetsCheckedOnConnect = false;
 
   bool get _isZh => state.settings.language == 'zh';
-  String _t(String zh, String en) =>
-      L10n.trIn(AppLanguage.fromCode(state.settings.language), zh, en);
 
-  String _ta(String zh, String en, List<Object?> args) => L10n.trArgsIn(
-    AppLanguage.fromCode(state.settings.language),
-    zh,
-    en,
-    args,
-  );
+  AppLocalizations get _l10n => L10n.forCode(state.settings.language);
 
   @override
   AppState build() {
@@ -918,8 +926,8 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     );
     _notify(
       _engine.corePath == null
-          ? _t('仍未找到内核文件', 'Core binary still not found')
-          : _ta('已找到内核 {0}', 'Core detected {0}', [_engine.coreVersion ?? '']),
+          ? _l10n.core_binary_still_not_found_d9dbf4
+          : _l10n.core_detected_arg0_dbf512(l10nArg(_engine.coreVersion ?? '')),
       error: _engine.corePath == null,
     );
   }
@@ -945,7 +953,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     }
     if (state.enabledNodes.isEmpty) {
       _notify(
-        _t('请先导入并启用订阅', 'Import and enable a subscription first'),
+        _l10n.import_and_enable_a_subscription_fir_06937e,
         error: true,
       );
       return;
@@ -998,7 +1006,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       final message = EngineService.humanizeError(e.toString(), isZh: _isZh);
       _engine.appendLog('error', 'Apply config failed: $e', 'app');
       _notify(
-        _ta('应用配置失败：{0}', 'Failed to apply config: {0}', [message]),
+        _l10n.failed_to_apply_config_arg0_03e53f(l10nArg(message)),
         error: true,
       );
     }
@@ -1048,7 +1056,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   }
 
   String _proxyTargetLabel(String tag) {
-    if (tag == SingboxConfigCompiler.autoTag) return _t('自动优选', 'Auto select');
+    if (tag == SingboxConfigCompiler.autoTag) return _l10n.auto_select_ee3d97;
     if (tag.startsWith('group-')) {
       return state.groupById(tag.substring('group-'.length))?.name ?? tag;
     }
@@ -1073,12 +1081,12 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     if (state.engineStatus != EngineStatus.connected) {
       if (!isProxyGroup) {
         _notify(
-          _t('连接后才能切换该分组', 'Connect first to switch this group'),
+          _l10n.connect_first_to_switch_this_group_7ef4fb,
           error: true,
         );
       } else {
         _notify(
-          _ta('已选择出口：{0}', 'Exit set: {0}', [_proxyTargetLabel(targetTag)]),
+          _l10n.exit_set_arg0_dd4c2a(l10nArg(_proxyTargetLabel(targetTag))),
         );
       }
       return;
@@ -1096,13 +1104,13 @@ abstract class _AppControllerBase extends Notifier<AppState> {
           ),
         );
         _notify(
-          _ta('已切换到 {0}', 'Switched to {0}', [_proxyTargetLabel(targetTag)]),
+          _l10n.switched_to_arg0_c1b3ac(l10nArg(_proxyTargetLabel(targetTag))),
         );
       }
       await _refreshProxies();
       if (isProxyGroup) _scheduleExitIpRefresh(force: true);
     } catch (e) {
-      _notify(_ta('切换失败：{0}', 'Switch failed: {0}', [e]), error: true);
+      _notify(_l10n.switch_failed_arg0_31cb58(l10nArg(e)), error: true);
     }
   }
 
@@ -1126,7 +1134,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
 
   Future<int?> testNodeDelay(String tag) async {
     if (state.engineStatus != EngineStatus.connected) {
-      _notify(_t('连接后才能测速', 'Connect first to test latency'), error: true);
+      _notify(_l10n.connect_first_to_test_latency_2a9c04, error: true);
       return null;
     }
     final latency = await _engine.clashApi.delay(
@@ -1143,7 +1151,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
 
   Future<void> testGroupDelay(String groupTag) async {
     if (state.engineStatus != EngineStatus.connected) {
-      _notify(_t('连接后才能测速', 'Connect first to test latency'), error: true);
+      _notify(_l10n.connect_first_to_test_latency_2a9c04, error: true);
       return;
     }
     if (state.testingDelays) return;
@@ -1236,13 +1244,13 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   /// strictly faster than the current node.
   Future<void> smartSwitch() async {
     if (state.engineStatus != EngineStatus.connected) {
-      _notify(_t('连接后才能优选', 'Connect first to optimize'), error: true);
+      _notify(_l10n.connect_first_to_optimize_84d823, error: true);
       return;
     }
     if (state.switching) return;
     final nodes = state.enabledNodes;
     if (nodes.length < 2) {
-      _notify(_t('至少需要两个节点', 'At least two nodes are required'), error: true);
+      _notify(_l10n.at_least_two_nodes_are_required_a570a6, error: true);
       return;
     }
     state = state.copyWith(switching: true);
@@ -1280,7 +1288,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
         ),
       );
       if (measured.isEmpty) {
-        _notify(_t('没有找到响应正常的节点', 'No responsive node found'), error: true);
+        _notify(_l10n.no_responsive_node_found_f19ebe, error: true);
         return;
       }
       final bestTag = chooseOptimizedNode(
@@ -1293,12 +1301,8 @@ abstract class _AppControllerBase extends Notifier<AppState> {
         final currentLatency = current == null ? null : measured[current.tag];
         _notify(
           currentLatency == null
-              ? _t('当前线路已较优', 'Current line is already good')
-              : _ta(
-                  '当前线路已较优（{0} ms）',
-                  'Current line is already good ({0} ms)',
-                  [currentLatency],
-                ),
+              ? _l10n.current_line_is_already_good_421959
+              : _l10n.current_line_is_already_good_arg0_ms_70c9bc(l10nArg(currentLatency)),
         );
         return;
       }
@@ -1319,13 +1323,10 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       await _refreshProxies();
       _scheduleExitIpRefresh(force: true);
       _notify(
-        _ta('已优选：{0}（{1} ms）', 'Optimized: {0} ({1} ms)', [
-          bestTag,
-          bestLatency,
-        ]),
+        _l10n.optimized_arg0_arg1_ms_6cc6ab(l10nArg(bestTag), l10nArg(bestLatency)),
       );
     } catch (e) {
-      _notify(_ta('优选失败：{0}', 'Optimize failed: {0}', [e]), error: true);
+      _notify(_l10n.optimize_failed_arg0_2df4ab(l10nArg(e)), error: true);
     } finally {
       state = state.copyWith(switching: false);
     }
@@ -1461,11 +1462,11 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     };
     setProxyMode(next);
     final label = switch (next) {
-      ProxyMode.rule => _t('自动模式', 'Auto mode'),
-      ProxyMode.global => _t('全局模式', 'Global mode'),
-      ProxyMode.direct => _t('直连模式', 'Direct mode'),
+      ProxyMode.rule => _l10n.auto_mode_c9bc16,
+      ProxyMode.global => _l10n.global_mode_e5160a,
+      ProxyMode.direct => _l10n.direct_mode_350877,
     };
-    _notify(_ta('已切换为{0}', 'Switched to {0}', [label]));
+    _notify(_l10n.switched_to_arg0_f51780(l10nArg(label)));
   }
 
   /// Syncs a silent mode switch initiated from the Android notification action.

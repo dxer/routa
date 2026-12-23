@@ -175,32 +175,32 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
       case 'juicity':
         return 'UUID';
       case 'wireguard':
-        return tr('私钥 (Private Key)', 'Private key');
+        return context.l10n.private_key_685729;
       case 'http':
       case 'socks':
       case 'mieru':
       case 'trusttunnel':
-        return tr('用户名', 'Username');
+        return context.l10n.username_5cc1ad;
       default:
-        return tr('密码', 'Password');
+        return context.l10n.password_35f7ff;
     }
   }
 
   String get _extraLabel {
     switch (_type) {
       case 'wireguard':
-        return tr('公钥 (Public Key)', 'Public key');
+        return context.l10n.public_key_53e474;
       case 'shadowsocks':
-        return tr('加密方式', 'Method');
+        return context.l10n.method_de1f05;
       case 'tuic':
       case 'juicity':
       case 'http':
       case 'socks':
       case 'mieru':
       case 'trusttunnel':
-        return tr('密码', 'Password');
+        return context.l10n.password_35f7ff;
       default:
-        return tr('附加参数（可选）', 'Extra (optional)');
+        return context.l10n.extra_optional_ecd6bf;
     }
   }
 
@@ -417,31 +417,31 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
         outbound = _deepCopyMap(decoded);
         final type = (outbound['type'] ?? '').toString().trim().toLowerCase();
         if (!_nodeTypes.contains(type)) {
-          throw FormatException(tr('不支持的协议类型', 'unsupported type'));
+          throw FormatException(context.l10n.unsupported_type_7fa2f2);
         }
         outbound['type'] = type;
         final server = (outbound['server'] ?? '').toString().trim();
         if (server.isEmpty) {
-          throw FormatException(tr('缺少 server', 'missing server'));
+          throw FormatException(context.l10n.missing_server_acbe43);
         }
         outbound['server'] = server;
         final rawPort = outbound['server_port'];
         final port = rawPort is num ? rawPort.toInt() : int.tryParse(rawPort?.toString() ?? '');
         if (port == null || port <= 0 || port > 65535) {
-          throw FormatException(tr('server_port 无效', 'invalid server_port'));
+          throw FormatException(context.l10n.invalid_server_port_5d2a73);
         }
         outbound['server_port'] = port;
         final name = _nameCtrl.text.trim();
         if (name.isNotEmpty) outbound['tag'] = name;
       } catch (e) {
-        setState(() => _error = trArgs('JSON 无效：{0}', 'Invalid JSON: {0}', [e]));
+        setState(() => _error = context.l10n.invalid_json_arg0_2d098b(l10nArg(e)));
         return;
       }
     } else {
       try {
         outbound = _buildOutboundFromForm();
       } catch (_) {
-        setState(() => _error = tr('请填写有效的服务器与端口', 'Enter a valid server and port'));
+        setState(() => _error = context.l10n.enter_a_valid_server_and_port_45b1d2);
         return;
       }
     }
@@ -483,14 +483,14 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    _editing ? (tr('编辑节点', 'Edit node')) : (tr('手动添加节点', 'Add node manually')),
+                    _editing ? (context.l10n.edit_node_6b35b5) : (context.l10n.add_node_manually_a7d8f6),
                     style: context.texts.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
                 TextButton(
                   onPressed: _toggleJsonMode,
                   child: Text(
-                    _jsonMode ? (tr('表单模式', 'Form')) : 'JSON',
+                    _jsonMode ? (context.l10n.form_ae37a4) : 'JSON',
                     style: TextStyle(fontWeight: FontWeight.w700, color: p.accent),
                   ),
                 ),
@@ -500,12 +500,12 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
             const SizedBox(height: 8),
             TextField(
               controller: _nameCtrl,
-              decoration: InputDecoration(labelText: tr('节点名称', 'Node name'), hintText: tr('例如 日本 IPLC 01', 'e.g. Japan IPLC 01')),
+              decoration: InputDecoration(labelText: context.l10n.node_name_311d55, hintText: context.l10n.e_g_japan_iplc_01_b13695),
             ),
             if (_jsonMode) ...[
               const SizedBox(height: 10),
               Text(
-                tr('原始 sing-box Outbound JSON（可粘贴完整配置或编辑字段）', 'Raw sing-box outbound JSON'),
+                context.l10n.raw_sing_box_outbound_json_14851f,
                 style: TextStyle(fontSize: 11.5, color: p.muted),
               ),
               const SizedBox(height: 6),
@@ -525,7 +525,7 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
                     child: DropdownButtonFormField<String>(
                       initialValue: _type,
                       isExpanded: true,
-                      decoration: InputDecoration(labelText: tr('协议类型', 'Type')),
+                      decoration: InputDecoration(labelText: context.l10n.type_31e4b0),
                       items: [
                         for (final t in _nodeTypes)
                           DropdownMenuItem(value: t, child: Text(t.toUpperCase(), style: const TextStyle(fontSize: 12.5))),
@@ -546,7 +546,7 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
                     child: TextField(
                       controller: _serverCtrl,
                       style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12.5),
-                      decoration: InputDecoration(labelText: tr('服务器', 'Server'), hintText: 'example.com'),
+                      decoration: InputDecoration(labelText: context.l10n.server_08d0e9, hintText: 'example.com'),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -581,7 +581,7 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
                   controller: _addressCtrl,
                   style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12.5),
                   decoration: InputDecoration(
-                    labelText: tr('本地地址 (Address)', 'Local address'),
+                    labelText: context.l10n.local_address_3fbb2d,
                     hintText: '172.16.0.2/32',
                   ),
                 ),
@@ -596,7 +596,7 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
                         child: DropdownButtonFormField<String>(
                           initialValue: _transport,
                           isExpanded: true,
-                          decoration: InputDecoration(labelText: tr('传输', 'Transport')),
+                          decoration: InputDecoration(labelText: context.l10n.transport_abb6f3),
                           items: [
                             for (final t in const ['tcp', 'ws', 'grpc', 'xhttp', 'httpupgrade', 'http'])
                               DropdownMenuItem(
@@ -656,7 +656,7 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
                         child: SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           dense: true,
-                          title: Text(tr('跳过校验', 'Insecure'), style: TextStyle(fontSize: 11.5, color: p.textSecondary)),
+                          title: Text(context.l10n.insecure_021c57, style: TextStyle(fontSize: 11.5, color: p.textSecondary)),
                           value: _insecure,
                           onChanged: (v) => setState(() => _insecure = v),
                         ),
@@ -675,13 +675,13 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 RoutaButton(
-                  label: tr('取消', 'Cancel'),
+                  label: context.l10n.cancel_029402,
                   variant: RoutaButtonVariant.ghost,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
                 const SizedBox(width: 8),
                 RoutaButton(
-                  label: _editing ? (tr('保存修改', 'Save')) : (tr('添加节点', 'Add node')),
+                  label: _editing ? (context.l10n.save_7921fb) : (context.l10n.add_node_d81739),
                   icon: Icons.check_rounded,
                   onPressed: _save,
                 ),

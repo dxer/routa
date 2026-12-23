@@ -158,8 +158,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
         _NoticeBanner(
           color: p.warning,
           icon: Icons.memory_rounded,
-          title: tr('未找到内核 routa-core.exe', 'routa-core.exe not found'),
-          actionLabel: tr('重试', 'Retry'),
+          title: context.l10n.routa_core_exe_not_found_72720c,
+          actionLabel: context.l10n.retry_303964,
           onAction: controller.redetectCore,
         ),
         const SizedBox(height: 12),
@@ -169,7 +169,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
           color: p.danger,
           icon: Icons.error_outline_rounded,
           title: EngineService.humanizeError(engineError, isZh: isZh),
-          actionLabel: tr('重试', 'Retry'),
+          actionLabel: context.l10n.retry_303964,
           onAction: controller.connect,
         ),
         const SizedBox(height: 12),
@@ -308,7 +308,7 @@ class _ClipboardBanner extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              tr('检测到剪贴板订阅 / 节点', 'Clipboard subscription detected'),
+              context.l10n.clipboard_subscription_detected_301293,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -320,13 +320,13 @@ class _ClipboardBanner extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           RoutaButton(
-            label: tr('导入', 'Import'),
+            label: context.l10n.import_2b96bb,
             compact: true,
             busy: busy,
             onPressed: busy ? null : onImport,
           ),
           IconButton(
-            tooltip: tr('忽略', 'Dismiss'),
+            tooltip: context.l10n.dismiss_ee052c,
             visualDensity: VisualDensity.compact,
             onPressed: busy ? null : onDismiss,
             icon: Icon(Icons.close_rounded, size: 17, color: p.muted),
@@ -480,7 +480,7 @@ class _ConnectionDurationState extends State<_ConnectionDuration> {
         ),
         const SizedBox(height: 3),
         Text(
-          tr('已连接时长', 'Connected for'),
+          context.l10n.connected_for_bee746,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,
@@ -538,8 +538,8 @@ class _PowerDialButtonState extends State<_PowerDialButton> {
         : (connecting ? p.warning : (active ? p.success : p.accent));
 
     final semanticsLabel = active
-        ? tr('断开连接', 'Disconnect')
-        : (connecting ? tr('取消连接', 'Cancel connection') : tr('连接', 'Connect'));
+        ? context.l10n.disconnect_58cb3b
+        : (connecting ? context.l10n.cancel_connection_87feaa : context.l10n.connect_5752f8);
 
     return Semantics(
       button: true,
@@ -734,11 +734,11 @@ class _HeroPowerZone extends ConsumerWidget {
     final busy = connecting || status == EngineStatus.disconnecting;
 
     final statusText = switch (status) {
-      EngineStatus.connected => tr('已连接', 'Connected'),
-      EngineStatus.connecting => tr('连接中…', 'Connecting…'),
-      EngineStatus.disconnecting => tr('断开中…', 'Stopping…'),
-      EngineStatus.error => tr('连接异常', 'Error'),
-      EngineStatus.disconnected => tr('未连接', 'Disconnected'),
+      EngineStatus.connected => context.l10n.connected_863545,
+      EngineStatus.connecting => context.l10n.connecting_56d14c,
+      EngineStatus.disconnecting => context.l10n.stopping_19f98f,
+      EngineStatus.error => context.l10n.error_f24e19,
+      EngineStatus.disconnected => context.l10n.disconnected_2bdc29,
     };
     final statusColor = switch (status) {
       EngineStatus.connected => p.success,
@@ -767,8 +767,8 @@ class _HeroPowerZone extends ConsumerWidget {
     } else if (busy) {
       infoSlot = Text(
         connecting
-            ? tr('正在建立连接，轻触可取消', 'Establishing tunnel · tap to cancel')
-            : tr('正在断开连接…', 'Closing tunnel…'),
+            ? context.l10n.establishing_tunnel_tap_to_cancel_887ba2
+            : context.l10n.closing_tunnel_8ad463,
         key: ValueKey(connecting ? 'connecting' : 'disconnecting'),
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 13, color: p.textSecondary),
@@ -781,12 +781,12 @@ class _HeroPowerZone extends ConsumerWidget {
         alignment: WrapAlignment.center,
         children: [
           RoutaButton(
-            label: tr('导入订阅', 'Import subscription'),
+            label: context.l10n.import_subscription_9644e0,
             icon: Icons.add_link_rounded,
             onPressed: () => showAddSubscriptionSheet(context),
           ),
           RoutaButton(
-            label: tr('示例数据', 'Demo data'),
+            label: context.l10n.demo_data_6a3ff2,
             variant: RoutaButtonVariant.ghost,
             onPressed: controller.loadDemoData,
           ),
@@ -794,7 +794,7 @@ class _HeroPowerZone extends ConsumerWidget {
       );
     } else {
       infoSlot = Text(
-        tr('轻触按钮开启连接', 'Tap the button to connect'),
+        context.l10n.tap_the_button_to_connect_79cc05,
         key: const ValueKey('idle'),
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 13, color: p.muted),
@@ -909,7 +909,7 @@ class _ExitIpRowState extends State<_ExitIpRow> {
       ..showSnackBar(
         SnackBar(
           duration: const Duration(seconds: 2),
-          content: Text(tr('已复制出口 IP', 'Exit IP copied')),
+          content: Text(context.l10n.exit_ip_copied_eb2e6c),
         ),
       );
   }
@@ -922,7 +922,7 @@ class _ExitIpRowState extends State<_ExitIpRow> {
     final ip = _fullExitIp(exit);
     final line = hasExit
         ? _formatExitLine(exit, reveal: _reveal)
-        : tr('检测出口 IP', 'Detect exit IP');
+        : context.l10n.detect_exit_ip_b5fde7;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -971,8 +971,8 @@ class _ExitIpRowState extends State<_ExitIpRow> {
                 ? Icons.visibility_off_rounded
                 : Icons.visibility_rounded,
             tooltip: _reveal
-                ? tr('隐藏完整 IP', 'Hide IP')
-                : tr('显示完整 IP', 'Show IP'),
+                ? context.l10n.hide_ip_c3aeae
+                : context.l10n.show_ip_526b27,
             onTap: () {
               hapticSelect();
               setState(() => _reveal = !_reveal);
@@ -980,7 +980,7 @@ class _ExitIpRowState extends State<_ExitIpRow> {
           ),
           _MiniIconButton(
             icon: Icons.copy_rounded,
-            tooltip: tr('复制 IP', 'Copy IP'),
+            tooltip: context.l10n.copy_ip_623850,
             onTap: _copyIp,
           ),
         ],
@@ -1127,8 +1127,8 @@ class _NodeCard extends ConsumerWidget {
                               child: Text(
                                 node?.name ??
                                     (nodeCount == 0
-                                        ? tr('未添加订阅', 'No subscription')
-                                        : tr('自动优选', 'Auto select')),
+                                        ? context.l10n.no_subscription_3e830d
+                                        : context.l10n.auto_select_ee3d97),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -1147,7 +1147,7 @@ class _NodeCard extends ConsumerWidget {
                         if (node == null) ...[
                           const SizedBox(height: 2),
                           Text(
-                            tr('点击选择线路', 'Tap to choose a node'),
+                            context.l10n.tap_to_choose_a_node_0f5385,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -1162,7 +1162,7 @@ class _NodeCard extends ConsumerWidget {
                   if (tested) ...[
                     const SizedBox(width: 8),
                     Text(
-                      latency == null ? tr('超时', 'TO') : '${latency}ms',
+                      latency == null ? context.l10n.to_333f36 : '${latency}ms',
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
@@ -1174,7 +1174,7 @@ class _NodeCard extends ConsumerWidget {
                   ],
                   if (connected && node != null)
                     IconButton(
-                      tooltip: tr('测速', 'Ping'),
+                      tooltip: context.l10n.ping_23b7f3,
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(
@@ -1215,7 +1215,7 @@ class _NodeCard extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      tr('当前延迟偏高 · 建议切换', 'High latency · consider switching'),
+                      context.l10n.high_latency_consider_switching_52281f,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -1311,9 +1311,9 @@ class _OptimizeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final label = busy ? tr('优选中…', 'Optimizing…') : tr('优选', 'Optimize');
+    final label = busy ? context.l10n.optimizing_e60459 : context.l10n.optimize_ac1c36;
     return Tooltip(
-      message: tr('测速并优选线路', 'Test and optimize the line'),
+      message: context.l10n.test_and_optimize_the_line_9d9014,
       child: Semantics(
         button: true,
         enabled: !busy,
@@ -1392,9 +1392,9 @@ class _ModePillBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final items = [
-      (ProxyMode.rule, tr('自动', 'Auto')),
-      (ProxyMode.global, tr('全局', 'Global')),
-      (ProxyMode.direct, tr('直连', 'Direct')),
+      (ProxyMode.rule, context.l10n.auto_214d40),
+      (ProxyMode.global, context.l10n.global_5075eb),
+      (ProxyMode.direct, context.l10n.direct_70d485),
     ];
     return Container(
       height: 46,
@@ -1553,7 +1553,7 @@ class _TrafficPanel extends ConsumerWidget {
             const SizedBox(width: 14),
             Expanded(
               child: Text(
-                tr('活动与日志', 'Activity & logs'),
+                context.l10n.activity_logs_324fb4,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -1564,7 +1564,7 @@ class _TrafficPanel extends ConsumerWidget {
               ),
             ),
             Text(
-              tr('未连接', 'Idle'),
+              context.l10n.idle_115ad3,
               style: TextStyle(fontSize: 12.5, color: p.muted),
             ),
             const SizedBox(width: 4),
@@ -1595,7 +1595,7 @@ class _TrafficPanel extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  tr('实时活动', 'Live activity'),
+                  context.l10n.live_activity_491de4,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -1629,7 +1629,7 @@ class _TrafficPanel extends ConsumerWidget {
               Expanded(
                 child: _SpeedStat(
                   icon: Icons.arrow_downward_rounded,
-                  label: tr('下载', 'Download'),
+                  label: context.l10n.download_db4ce6,
                   value: '${formatBytes(down)}/s',
                   color: p.accent,
                 ),
@@ -1643,7 +1643,7 @@ class _TrafficPanel extends ConsumerWidget {
               Expanded(
                 child: _SpeedStat(
                   icon: Icons.arrow_upward_rounded,
-                  label: tr('上传', 'Upload'),
+                  label: context.l10n.upload_983a55,
                   value: '${formatBytes(up)}/s',
                   color: upColor,
                 ),
@@ -1658,7 +1658,7 @@ class _TrafficPanel extends ConsumerWidget {
               Expanded(
                 flex: 3,
                 child: _InlineMetric(
-                  label: tr('本次流量', 'Session'),
+                  label: context.l10n.session_383bf7,
                   value:
                       '↓${formatBytes(telemetry.sessionDown)} ↑${formatBytes(telemetry.sessionUp)}',
                 ),
@@ -1667,7 +1667,7 @@ class _TrafficPanel extends ConsumerWidget {
               Expanded(
                 flex: 2,
                 child: _InlineMetric(
-                  label: tr('活跃连接', 'Connections'),
+                  label: context.l10n.connections_eb1cec,
                   value: '${telemetry.connections.length}',
                 ),
               ),

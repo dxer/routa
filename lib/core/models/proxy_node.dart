@@ -18,7 +18,27 @@ class RegionInfo {
   final String labelZh;
   final String labelEn;
 
-  String label(bool isZh) => trForBool(isZh, labelZh, labelEn);
+  String label(bool isZh) {
+    final l = L10n.resolve(isZh);
+    return switch (code) {
+      'hk' => l.region_hk,
+      'jp' => l.region_jp,
+      'us' => l.region_us,
+      'sg' => l.region_sg,
+      'tw' => l.region_tw,
+      'kr' => l.region_kr,
+      'gb' => l.region_gb,
+      'de' => l.region_de,
+      'fr' => l.region_fr,
+      'ca' => l.region_ca,
+      'au' => l.region_au,
+      'nl' => l.region_nl,
+      'ru' => l.region_ru,
+      'tr' => l.region_tr,
+      'in' => l.region_in,
+      _ => l.region_other,
+    };
+  }
 }
 
 /// Regions are derived from node names (emoji, country codes and common aliases).

@@ -57,7 +57,7 @@ mixin _AppControllerRouting on _AppControllerBase {
   Future<void> updateRuleSets({Set<String>? only, bool notify = true}) async {
     if (_updatingRuleSets) {
       if (only != null) _pendingRuleSetUpdates.addAll(only);
-      if (notify) _notify(_t('规则集正在更新中…', 'Rule-sets are already updating…'));
+      if (notify) _notify(_l10n.rule_sets_are_already_updating_97c7ed);
       return;
     }
     _updatingRuleSets = true;
@@ -77,14 +77,8 @@ mixin _AppControllerRouting on _AppControllerBase {
       if (notify) {
         _notify(
           result.failed.isEmpty
-              ? _ta('规则集更新完成：{0} 个', 'Rule-sets updated: {0}', [
-                  result.downloaded.length,
-                ])
-              : _ta(
-                  '规则集更新完成：成功 {0}，失败 {1}',
-                  'Rule-sets updated: {0} ok, {1} failed',
-                  [result.downloaded.length, result.failed.length],
-                ),
+              ? _l10n.rule_sets_updated_arg0_7923fb(l10nArg(result.downloaded.length))
+              : _l10n.rule_sets_updated_arg0_ok_arg1_faile_85372b(l10nArg(result.downloaded.length), l10nArg(result.failed.length)),
           error: result.downloaded.isEmpty && result.failed.isNotEmpty,
         );
       }
@@ -111,7 +105,7 @@ mixin _AppControllerRouting on _AppControllerBase {
         (uri.scheme != 'http' && uri.scheme != 'https') ||
         uri.host.isEmpty) {
       _notify(
-        _t('请输入有效的 http(s) 规则集链接', 'Enter a valid http(s) rule-set URL'),
+        _l10n.enter_a_valid_http_s_rule_set_url_19d391,
         error: true,
       );
       return;
@@ -146,7 +140,7 @@ mixin _AppControllerRouting on _AppControllerBase {
     _persist();
     _refreshRuleSetAvailability();
     _scheduleRuntimeApply();
-    _notify(_t('已删除自定义规则集', 'Custom rule-set removed'));
+    _notify(_l10n.custom_rule_set_removed_6f3cab);
   }
 
   // ---------------------------------------------------------------------------
@@ -279,7 +273,7 @@ mixin _AppControllerRouting on _AppControllerBase {
     final matcher = _matcherForConnection(c);
     if (matcher == null) {
       _notify(
-        _t('该连接没有可用的域名或 IP', 'This connection has no domain or IP'),
+        _l10n.this_connection_has_no_domain_or_ip_24f598,
         error: true,
       );
       return;
@@ -288,7 +282,7 @@ mixin _AppControllerRouting on _AppControllerBase {
       (r) => r.matcher == matcher && r.target == target,
     );
     if (dup) {
-      _notify(_t('相同规则已存在', 'An identical rule already exists'));
+      _notify(_l10n.an_identical_rule_already_exists_dd2c68);
       return;
     }
     final rule = CustomRule(
@@ -309,10 +303,7 @@ mixin _AppControllerRouting on _AppControllerBase {
       groupLabel: (id) => state.groupById(id)?.name ?? id,
     );
     _notify(
-      _ta('已添加规则：{0} → {1}', 'Rule added: {0} → {1}', [
-        matcher.value,
-        targetLabel,
-      ]),
+      _l10n.rule_added_arg0_arg1_252f6b(l10nArg(matcher.value), l10nArg(targetLabel)),
     );
   }
 
@@ -324,7 +315,7 @@ mixin _AppControllerRouting on _AppControllerBase {
     state = state.copyWith(customGroups: [...state.customGroups, group]);
     _persist();
     _scheduleRuntimeApply();
-    _notify(_ta('已新建节点组「{0}」', 'Created group "{0}"', [group.name]));
+    _notify(_l10n.created_group_arg0_a12e6e(l10nArg(group.name)));
   }
 
   void updateCustomGroup(CustomNodeGroup group) {
@@ -349,7 +340,7 @@ mixin _AppControllerRouting on _AppControllerBase {
     state = state.copyWith(customGroups: next, settings: nextSettings);
     _persist();
     _scheduleRuntimeApply();
-    _notify(_ta('已更新节点组「{0}」', 'Updated group "{0}"', [group.name]));
+    _notify(_l10n.updated_group_arg0_9601e6(l10nArg(group.name)));
   }
 
   void deleteCustomGroup(String id) {
@@ -389,7 +380,7 @@ mixin _AppControllerRouting on _AppControllerBase {
     );
     _persist();
     _scheduleRuntimeApply();
-    _notify(_t('已删除节点组', 'Group deleted'));
+    _notify(_l10n.group_deleted_2baea1);
   }
 
   /// Adds or updates a per-app routing rule (Android `package_name` / Windows
@@ -440,10 +431,7 @@ mixin _AppControllerRouting on _AppControllerBase {
       groupLabel: (id) => state.groupById(id)?.name ?? id,
     );
     _notify(
-      _ta('已设置应用分流：{0} → {1}', 'App rule set: {0} → {1}', [
-        note.isNotEmpty ? note : trimmed,
-        label,
-      ]),
+      _l10n.app_rule_set_arg0_arg1_6b7004(l10nArg(note.isNotEmpty ? note : trimmed), l10nArg(label)),
     );
   }
 
@@ -453,25 +441,20 @@ mixin _AppControllerRouting on _AppControllerBase {
     final matcher = _matcherForConnection(c);
     if (matcher == null) {
       _notify(
-        _t('该连接没有可用的域名或 IP', 'This connection has no domain or IP'),
+        _l10n.this_connection_has_no_domain_or_ip_24f598,
         error: true,
       );
       return;
     }
     if (scene.matchers.contains(matcher)) {
       _notify(
-        _ta('该域名已在场景「{0}」中', 'Domain already exists in "{0}"', [
-          scene.title(_isZh),
-        ]),
+        _l10n.domain_already_exists_in_arg0_6f70eb(l10nArg(scene.title(_isZh))),
       );
       return;
     }
     updateScene(scene.copyWith(matchers: [...scene.matchers, matcher]));
     _notify(
-      _ta('已将 {0} 归入「{1}」', 'Added {0} to "{1}"', [
-        matcher.value,
-        scene.title(_isZh),
-      ]),
+      _l10n.added_arg0_to_arg1_502fe6(l10nArg(matcher.value), l10nArg(scene.title(_isZh))),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:routa/core/l10n.dart';
 
@@ -6,50 +7,41 @@ void main() {
     L10n.setLanguage(AppLanguage.zhHans);
   });
 
-  group('L10n abstraction', () {
-    test('resolves zh/en from the active language', () {
-      L10n.setLanguage(AppLanguage.zhHans);
-      expect(tr('设置', 'Settings'), '设置');
-      L10n.setLanguage(AppLanguage.en);
-      expect(tr('设置', 'Settings'), 'Settings');
+  group('Generated localization', () {
+    test('resolves zh/en messages and placeholders', () {
+      final zh = lookupAppLocalizations(const Locale('zh'));
+      final en = lookupAppLocalizations(const Locale('en'));
+      expect(zh.nav_connect, '连接');
+      expect(en.nav_connect, 'Connect');
+      expect(zh.region_hk, '香港');
+      expect(en.region_hk, 'Hong Kong');
+      expect(zh.group_summary_nodes_arg0_arg1_arg2('自动优选', '2', ''), '自动优选 · 2 节点');
+      expect(
+        en.group_summary_nodes_arg0_arg1_arg2('Auto select', '2', ''),
+        'Auto select · 2 nodes',
+      );
+    });
+
+    test('language codes drive settings and pickers', () {
+      expect(AppLanguage.values.map((l) => l.code).toList(), ['zh', 'en']);
+      expect(
+        AppLanguage.values.map((l) => l.nativeName).toList(),
+        ['简体中文', 'English'],
+      );
       expect(AppLanguage.fromCode('en'), AppLanguage.en);
       expect(AppLanguage.fromCode('zh'), AppLanguage.zhHans);
       expect(AppLanguage.fromCode('unknown'), AppLanguage.zhHans);
     });
 
-    test('trIn resolves a specific language without touching global state', () {
+    test('L10n exposes generated localizations for non-widget code', () {
+      expect(L10n.current.nav_connect, '连接');
       L10n.setLanguage(AppLanguage.en);
-      expect(L10n.trIn(AppLanguage.zhHans, '中文', 'English'), '中文');
-      expect(L10n.trIn(AppLanguage.en, '中文', 'English'), 'English');
-      expect(L10n.current, AppLanguage.en);
-    });
-
-    test('AppText exposes language-aware translation and legacy flags', () {
-      const text = AppText(AppLanguage.en);
-      expect(text.isZh, isFalse);
-      expect(text.tr('中文', 'English'), 'English');
-      expect(text.t('中文', 'English'), 'English');
-      expect(text.languageName, 'English');
-    });
-
-    test('trForBool keeps explicit zh/en and prefers extended languages', () {
-      L10n.setLanguage(AppLanguage.zhHans);
-      expect(trForBool(true, '中文', 'English'), '中文');
-      expect(trForBool(false, '中文', 'English'), 'English');
-    });
-
-    test('trArgs substitutes placeholders after resolving language', () {
-      L10n.setLanguage(AppLanguage.zhHans);
-      expect(trArgs('已选 {0} 个，共 {1} 个', '{0} selected of {1}', [3, 9]), '已选 3 个，共 9 个');
-      L10n.setLanguage(AppLanguage.en);
-      expect(trArgs('已选 {0} 个，共 {1} 个', '{0} selected of {1}', [3, 9]), '3 selected of 9');
-      expect(const AppText(AppLanguage.en).trArgs('共 {0} 项', '{0} items', [2]), '2 items');
-      expect(AppText(AppLanguage.zhHans).trArgs('共 {0} 项', '{0} items', [2]), '共 2 项');
-    });
-
-    test('language codes drive settings and pickers', () {
-      expect(AppLanguage.values.map((l) => l.code).toList(), ['zh', 'en']);
-      expect(AppLanguage.values.map((l) => l.nativeName).toList(), ['简体中文', 'English']);
+      expect(L10n.current.nav_connect, 'Connect');
+      expect(L10n.forCode('zh').nav_connect, '连接');
+      expect(L10n.resolve(true).nav_connect, '连接');
+      expect(L10n.resolve(false).nav_connect, 'Connect');
+      expect(l10nArg(null), '');
+      expect(l10nArg(3), '3');
     });
   });
 }

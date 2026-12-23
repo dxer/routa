@@ -27,15 +27,15 @@ class AdvancedConnectionPage extends ConsumerWidget {
       final value = await showSettingsTextPage(
         context: context,
         title: 'TUN MTU',
-        label: tr('MTU（1280–9000）', 'MTU (1280–9000)'),
+        label: context.l10n.mtu_1280_9000_b842a0,
         initial: '${settings.tunMtu}',
         hint: '1500',
         keyboardType: TextInputType.number,
-        helper: tr('修改后会重启 VPN 连接', 'Restarts the VPN connection when changed'),
+        helper: context.l10n.restarts_the_vpn_connection_when_cha_76cf87,
         validate: (v) {
           final parsed = int.tryParse(v);
           if (parsed == null || parsed < 1280 || parsed > 9000) {
-            return tr('MTU 范围 1280–9000', 'MTU range: 1280–9000');
+            return context.l10n.mtu_range_1280_9000_badbb1;
           }
           return null;
         },
@@ -57,20 +57,14 @@ class AdvancedConnectionPage extends ConsumerWidget {
         SettingRow(
           icon: Icons.straighten_rounded,
           title: 'TUN MTU',
-          subtitle: tr(
-            '修改后会重启 VPN 连接',
-            'Restarts the VPN connection when changed',
-          ),
+          subtitle: context.l10n.restarts_the_vpn_connection_when_cha_76cf87,
           onTap: editTunMtu,
           trailing: MonoValue('${settings.tunMtu}'),
         ),
         SettingRow(
           icon: Icons.gpp_maybe_outlined,
-          title: tr('严格路由', 'Strict route'),
-          subtitle: tr(
-            '禁止应用绕过 VPN（strict_route）',
-            'Prevent apps from bypassing the VPN (strict_route)',
-          ),
+          title: context.l10n.strict_route_cd6e67,
+          subtitle: context.l10n.prevent_apps_from_bypassing_the_vpn_46d686,
           trailing: Switch(
             value: settings.tunStrictRoute,
             onChanged: (v) => update(settings.copyWith(tunStrictRoute: v)),
@@ -86,12 +80,9 @@ class AdvancedConnectionPage extends ConsumerWidget {
         }
         final confirm = await showConfirmDialog(
           context,
-          title: tr('需要管理员权限', 'Administrator required'),
-          message: tr(
-            'Windows TUN 模式会创建虚拟网卡，需要以管理员身份重启 Routa。是否立即重启？',
-            'TUN mode on Windows creates a virtual adapter and requires restarting Routa as administrator. Restart now?',
-          ),
-          confirmLabel: tr('以管理员重启', 'Restart as admin'),
+          title: context.l10n.administrator_required_a9aea5,
+          message: context.l10n.tun_mode_on_windows_creates_a_virtua_a8d6f9,
+          confirmLabel: context.l10n.restart_as_admin_ae9231,
         );
         if (!confirm || !context.mounted) return;
         update(settings.copyWith(tunEnabled: true));
@@ -105,7 +96,7 @@ class AdvancedConnectionPage extends ConsumerWidget {
           update(settings.copyWith(tunEnabled: false));
           showSettingsSnack(
             context,
-            tr('未授予管理员权限，已保持关闭', 'Elevation cancelled; TUN stays off'),
+            context.l10n.elevation_cancelled_tun_stays_off_8730ed,
           );
         }
       }
@@ -113,7 +104,7 @@ class AdvancedConnectionPage extends ConsumerWidget {
       rows.addAll([
         SettingRow(
           icon: Icons.settings_ethernet_rounded,
-          title: tr('系统代理', 'System proxy'),
+          title: context.l10n.system_proxy_794ba6,
           trailing: Switch(
             value: settings.systemProxy,
             onChanged: (v) => update(settings.copyWith(systemProxy: v)),
@@ -121,11 +112,11 @@ class AdvancedConnectionPage extends ConsumerWidget {
         ),
         SettingRow(
           icon: Icons.lan_outlined,
-          title: tr('TUN 模式', 'TUN mode'),
+          title: context.l10n.tun_mode_04852f,
           subtitle: Platform.isWindows
               ? (elevated
-                    ? tr('已以管理员运行（内置 Wintun）', 'Running elevated (bundled Wintun)')
-                    : tr('需要管理员权限，开启后将提示重启', 'Requires admin; prompts to restart'))
+                    ? context.l10n.running_elevated_bundled_wintun_56ed8c
+                    : context.l10n.requires_admin_prompts_to_restart_62d618)
               : null,
           trailing: Switch(
             value: settings.tunEnabled,
@@ -137,7 +128,7 @@ class AdvancedConnectionPage extends ConsumerWidget {
         rows.addAll([
           SettingRow(
             icon: Icons.minimize_rounded,
-            title: tr('关闭时最小化到托盘', 'Minimize to tray on close'),
+            title: context.l10n.minimize_to_tray_on_close_6e2cdc,
             trailing: Switch(
               value: settings.minimizeToTray,
               onChanged: (v) => update(settings.copyWith(minimizeToTray: v)),
@@ -145,8 +136,8 @@ class AdvancedConnectionPage extends ConsumerWidget {
           ),
           SettingRow(
             icon: Icons.rocket_launch_outlined,
-            title: tr('开机自启', 'Launch at startup'),
-            subtitle: tr('登录 Windows 后静默驻留托盘', 'Start minimized in tray on login'),
+            title: context.l10n.launch_at_startup_23aa43,
+            subtitle: context.l10n.start_minimized_in_tray_on_login_d4e718,
             trailing: Switch(
               value: settings.launchAtStartup,
               onChanged: (v) {
@@ -160,25 +151,22 @@ class AdvancedConnectionPage extends ConsumerWidget {
     }
 
     return RoutaSubpageScaffold(
-      title: tr('高级连接', 'Advanced connection'),
+      title: context.l10n.advanced_connection_1bc5cc,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
           SectionHeader(
-            title: Platform.isAndroid ? 'VPN / TUN' : tr('代理模式', 'Proxy mode'),
+            title: Platform.isAndroid ? 'VPN / TUN' : context.l10n.proxy_mode_ecb611,
           ),
           SettingsGroup(children: rows),
           const SizedBox(height: 20),
-          SectionHeader(title: tr('本地端口与内核', 'Local ports & core')),
+          SectionHeader(title: context.l10n.local_ports_core_4df8a0),
           SettingsGroup(
             children: [
               SettingRow(
                 icon: Icons.device_hub_rounded,
-                title: tr('允许局域网', 'Allow LAN'),
-                subtitle: tr(
-                  '允许同一局域网设备使用混合端口',
-                  'Let devices on your LAN use the mixed port',
-                ),
+                title: context.l10n.allow_lan_4f1432,
+                subtitle: context.l10n.let_devices_on_your_lan_use_the_mixe_9c2552,
                 trailing: Switch(
                   value: settings.allowLan,
                   onChanged: (v) => update(settings.copyWith(allowLan: v)),
@@ -186,10 +174,10 @@ class AdvancedConnectionPage extends ConsumerWidget {
               ),
               SettingRow(
                 icon: Icons.swap_horiz_rounded,
-                title: tr('混合端口', 'Mixed port'),
+                title: context.l10n.mixed_port_14ba2a,
                 onTap: () => editNumberSetting(
                   context: context,
-                  title: tr('混合端口', 'Mixed port'),
+                  title: context.l10n.mixed_port_14ba2a,
                   current: settings.mixedPort,
                   min: 1024,
                   max: 65535,
@@ -230,8 +218,8 @@ class AdvancedConnectionPage extends ConsumerWidget {
               ),
               SettingRow(
                 icon: Icons.dataset_outlined,
-                title: tr('规则集 (.srs)', 'Rule-sets (.srs)'),
-                subtitle: tr('启用二进制规则集匹配', 'Enable binary rule-set matching'),
+                title: context.l10n.rule_sets_srs_4698e1,
+                subtitle: context.l10n.enable_binary_rule_set_matching_15e6b3,
                 trailing: Switch(
                   value: settings.useRuleSets,
                   onChanged: (v) => update(settings.copyWith(useRuleSets: v)),
@@ -239,7 +227,7 @@ class AdvancedConnectionPage extends ConsumerWidget {
               ),
               SettingRow(
                 icon: Icons.speed_rounded,
-                title: tr('测速地址', 'Test URLs'),
+                title: context.l10n.test_urls_666aa2,
                 subtitle: settings.delayTestUrl,
                 monoSubtitle: true,
                 onTap: openDelayUrls,
@@ -293,7 +281,7 @@ class DelayTestUrlsPage extends ConsumerWidget {
     Future<void> addUrl() async {
       final value = await showSettingsTextPage(
         context: context,
-        title: tr('添加测速地址', 'Add test URL'),
+        title: context.l10n.add_test_url_116771,
         label: 'URL',
         initial: '',
         hint: defaultDelayTestUrl,
@@ -313,8 +301,8 @@ class DelayTestUrlsPage extends ConsumerWidget {
         showSettingsSnack(
           context,
           exists
-              ? tr('已切换到该测速地址', 'Switched to this test URL')
-              : tr('已添加并启用测速地址', 'Test URL added and selected'),
+              ? context.l10n.switched_to_this_test_url_ae5b48
+              : context.l10n.test_url_added_and_selected_99c8ff,
         );
       }
     }
@@ -327,14 +315,14 @@ class DelayTestUrlsPage extends ConsumerWidget {
         ref,
         settings.copyWith(delayTestUrls: next, delayTestUrl: nextSelected),
       );
-      showSettingsSnack(context, tr('已删除测速地址', 'Test URL removed'));
+      showSettingsSnack(context, context.l10n.test_url_removed_1e5db9);
     }
 
     return RoutaSubpageScaffold(
-      title: tr('测速地址', 'Latency test URLs'),
+      title: context.l10n.latency_test_urls_585712,
       actions: [
         IconButton(
-          tooltip: tr('添加地址', 'Add URL'),
+          tooltip: context.l10n.add_url_0f7933,
           onPressed: addUrl,
           icon: Icon(Icons.add_rounded, size: 23, color: p.accent),
         ),
@@ -343,11 +331,8 @@ class DelayTestUrlsPage extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
           SectionHeader(
-            title: tr('测速地址', 'Test URLs'),
-            subtitle: tr(
-              '选择一个用于节点延迟测试',
-              'Choose one for latency tests',
-            ),
+            title: context.l10n.test_urls_666aa2,
+            subtitle: context.l10n.choose_one_for_latency_tests_b35245,
           ),
           SettingsGroup(
             children: [
@@ -363,7 +348,7 @@ class DelayTestUrlsPage extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           RoutaButton(
-            label: tr('添加测速地址', 'Add test URL'),
+            label: context.l10n.add_test_url_116771,
             icon: Icons.add_rounded,
             variant: RoutaButtonVariant.tonal,
             expand: true,
@@ -371,10 +356,7 @@ class DelayTestUrlsPage extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
           Text(
-            tr(
-              'HTTP 204 地址握手更少、测速更快；HTTPS 更严格但延迟会偏高。默认地址已优先使用 HTTP。',
-              'HTTP 204 URLs need fewer handshakes and test faster; HTTPS is stricter but adds handshake latency. The default prefers HTTP.',
-            ),
+            context.l10n.http_204_urls_need_fewer_handshakes_c0a9cd,
             style: TextStyle(
               fontSize: 12.5,
               color: p.muted,
@@ -445,7 +427,7 @@ class _DelayUrlRow extends StatelessWidget {
                           if (selected) ...[
                             const SizedBox(height: 2),
                             Text(
-                              tr('当前使用', 'Currently used'),
+                              context.l10n.currently_used_29b40f,
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
@@ -463,7 +445,7 @@ class _DelayUrlRow extends StatelessWidget {
           ),
           if (canDelete)
             IconButton(
-              tooltip: tr('删除', 'Delete'),
+              tooltip: context.l10n.delete_7a8c3e,
               onPressed: onDelete,
               icon: Icon(
                 Icons.delete_outline_rounded,

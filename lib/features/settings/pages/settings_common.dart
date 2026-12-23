@@ -250,7 +250,7 @@ class _SettingsTextPageState extends State<_SettingsTextPage> {
     return RoutaSubpageScaffold(
       title: widget.title,
       bottom: RoutaButton(
-        label: tr('保存', 'Save'),
+        label: context.l10n.save_78ee9d,
         icon: Icons.check_rounded,
         expand: true,
         onPressed: _save,
@@ -312,16 +312,16 @@ Future<void> editNumberSetting({
   final value = await showSettingsTextPage(
     context: context,
     title: title,
-    label: trArgs('端口 ({0}–{1})', 'Port ({0}–{1})', [min, max]),
+    label: context.l10n.port_arg0_arg1_0e2691(l10nArg(min), l10nArg(max)),
     initial: '$current',
     keyboardType: TextInputType.number,
     validate: (v) {
       final parsed = int.tryParse(v);
       if (parsed == null || parsed < min || parsed > max) {
-        return trArgs('范围 {0}–{1}', 'Range: {0}–{1}', [min, max]);
+        return context.l10n.range_arg0_arg1_d221b6(l10nArg(min), l10nArg(max));
       }
       if (mustDifferFrom != null && parsed == mustDifferFrom) {
-        return tr('不能与另一个端口相同', 'Ports must be different');
+        return context.l10n.ports_must_be_different_a41763;
       }
       return null;
     },
@@ -346,12 +346,12 @@ String? validateHttpUrl(String value, {bool allowEmpty = false}) {
   if (v.isEmpty) {
     return allowEmpty
         ? null
-        : tr('请输入有效的 http(s) 地址', 'Enter a valid http(s) URL');
+        : L10n.current.enter_a_valid_http_s_url_38cf78;
   }
   final uri = Uri.tryParse(v);
   final ok =
       uri != null &&
       (uri.scheme == 'http' || uri.scheme == 'https') &&
       uri.host.isNotEmpty;
-  return ok ? null : tr('请输入有效的 http(s) 地址', 'Enter a valid http(s) URL');
+  return ok ? null : L10n.current.enter_a_valid_http_s_url_38cf78;
 }

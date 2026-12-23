@@ -77,7 +77,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
       final messenger = ScaffoldMessenger.of(context);
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
-        SnackBar(content: Text(tr('请先连接后再测速', 'Connect first to test latency'))),
+        SnackBar(content: Text(context.l10n.connect_first_to_test_latency_e6ba09)),
       );
       return;
     }
@@ -116,7 +116,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr('已复制订阅链接', 'Subscription link copied'))),
+      SnackBar(content: Text(context.l10n.subscription_link_copied_670600)),
     );
   }
 
@@ -167,11 +167,9 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
   ) async {
     final ok = await showConfirmDialog(
       context,
-      title: trArgs('删除「{0}」？', 'Delete "{0}"?', [sub.name]),
-      message: trArgs('将移除该订阅的 {0} 个节点。', '{0} nodes will be removed.', [
-        sub.nodes.length,
-      ]),
-      confirmLabel: tr('删除', 'Delete'),
+      title: context.l10n.delete_arg0_b17ee5(l10nArg(sub.name)),
+      message: context.l10n.arg0_nodes_will_be_removed_98e937(l10nArg(sub.nodes.length)),
+      confirmLabel: context.l10n.delete_7a8c3e,
       danger: true,
     );
     if (ok) await controller.removeSubscription(sub.id);
@@ -285,11 +283,11 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     RoutaPageBar(
-                      title: tr('线路', 'Proxies'),
+                      title: context.l10n.proxies_05d7a6,
                       actions: [
                         if (hasRemote)
                           IconButton(
-                            tooltip: tr('更新全部订阅', 'Update all subscriptions'),
+                            tooltip: context.l10n.update_all_subscriptions_a37e3b,
                             onPressed: _updatingAll
                                 ? null
                                 : () => _updateAll(controller),
@@ -309,7 +307,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                   ),
                           ),
                         PopupMenuButton<String>(
-                          tooltip: tr('添加', 'Add'),
+                          tooltip: context.l10n.add_22e278,
                           onSelected: (v) {
                             switch (v) {
                               case 'sub':
@@ -338,7 +336,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                     color: p.textSecondary,
                                   ),
                                   const SizedBox(width: 10),
-                                  Text(tr('添加订阅', 'Add subscription')),
+                                  Text(context.l10n.add_subscription_6c35d6),
                                 ],
                               ),
                             ),
@@ -352,7 +350,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                     color: p.textSecondary,
                                   ),
                                   const SizedBox(width: 10),
-                                  Text(tr('扫码导入', 'Scan QR')),
+                                  Text(context.l10n.scan_qr_d88d71),
                                 ],
                               ),
                             ),
@@ -366,7 +364,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                     color: p.textSecondary,
                                   ),
                                   const SizedBox(width: 10),
-                                  Text(tr('新建节点组', 'New group')),
+                                  Text(context.l10n.new_group_517627),
                                 ],
                               ),
                             ),
@@ -380,7 +378,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                     color: p.textSecondary,
                                   ),
                                   const SizedBox(width: 10),
-                                  Text(tr('手动添加节点', 'Add node manually')),
+                                  Text(context.l10n.add_node_manually_a7d8f6),
                                 ],
                               ),
                             ),
@@ -393,24 +391,21 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                       RoutaCard(
                         child: EmptyState(
                           icon: Icons.hub_outlined,
-                          title: tr('暂无订阅', 'No subscriptions'),
-                          description: tr(
-                            '导入订阅或创建自定义节点组',
-                            'Import a subscription or create a group',
-                          ),
+                          title: context.l10n.no_subscriptions_f47d03,
+                          description: context.l10n.import_a_subscription_or_create_a_gr_0fab7b,
                           action: Wrap(
                             spacing: 8,
                             runSpacing: 8,
                             alignment: WrapAlignment.center,
                             children: [
                               RoutaButton(
-                                label: tr('导入订阅', 'Import'),
+                                label: context.l10n.import_736c01,
                                 icon: Icons.add_link_rounded,
                                 onPressed: () =>
                                     showAddSubscriptionSheet(context),
                               ),
                               RoutaButton(
-                                label: tr('示例数据', 'Demo'),
+                                label: context.l10n.demo_5276ee,
                                 variant: RoutaButtonVariant.ghost,
                                 onPressed: controller.loadDemoData,
                               ),
@@ -424,10 +419,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                         controller: _searchCtrl,
                         onChanged: (v) => setState(() => _query = v),
                         decoration: InputDecoration(
-                          hintText: tr(
-                            '搜索订阅 / 节点组 / 节点',
-                            'Search subscriptions / groups / nodes',
-                          ),
+                          hintText: context.l10n.search_subscriptions_groups_nodes_eecbc5,
                           prefixIcon: Icon(
                             Icons.search_rounded,
                             size: 18,
@@ -454,7 +446,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                         child: Row(
                           children: [
                             _FilterChipButton(
-                              label: tr('仅看可用', 'Available only'),
+                              label: context.l10n.available_only_19cb4f,
                               icon: Icons.check_circle_outline_rounded,
                               active: _onlyAvailable,
                               onTap: () {
@@ -477,8 +469,8 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                               const SizedBox(width: 8),
                               _FilterChipButton(
                                 label: _testingAll
-                                    ? tr('测速中…', 'Testing…')
-                                    : tr('测速全部', 'Test all'),
+                                    ? context.l10n.testing_9f705e
+                                    : context.l10n.test_all_527b74,
                                 icon: Icons.bolt_rounded,
                                 active: _testingAll,
                                 onTap: () => _testAllNodes(
@@ -580,14 +572,9 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                 onDelete: () async {
                                   final ok = await showConfirmDialog(
                                     context,
-                                    title: trArgs('删除「{0}」？', 'Delete "{0}"?', [
-                                      group.name,
-                                    ]),
-                                    message: tr(
-                                      '引用该组的场景与规则将回退至默认代理。',
-                                      'References will fall back to default proxy.',
-                                    ),
-                                    confirmLabel: tr('删除', 'Delete'),
+                                    title: context.l10n.delete_arg0_b17ee5(l10nArg(group.name)),
+                                    message: context.l10n.references_will_fall_back_to_default_b17145,
+                                    confirmLabel: context.l10n.delete_7a8c3e,
                                     danger: true,
                                   );
                                   if (ok) {
@@ -773,12 +760,12 @@ class _SortMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final label = switch (sort) {
-      _NodeSort.order => tr('默认排序', 'Default'),
-      _NodeSort.latency => tr('延迟升序', 'Latency'),
-      _NodeSort.name => tr('名称排序', 'Name'),
+      _NodeSort.order => context.l10n.default_894fc0,
+      _NodeSort.latency => context.l10n.latency_f72801,
+      _NodeSort.name => context.l10n.name_17ba4d,
     };
     return PopupMenuButton<_NodeSort>(
-      tooltip: tr('排序方式', 'Sort'),
+      tooltip: context.l10n.sort_baa3d0,
       onSelected: onChanged,
       itemBuilder: (_) => [
         for (final mode in _NodeSort.values)
@@ -795,9 +782,9 @@ class _SortMenu extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(switch (mode) {
-                  _NodeSort.order => tr('默认顺序', 'Default order'),
-                  _NodeSort.latency => tr('延迟升序', 'Lowest latency'),
-                  _NodeSort.name => tr('名称排序', 'Name'),
+                  _NodeSort.order => context.l10n.default_order_6bb479,
+                  _NodeSort.latency => context.l10n.lowest_latency_a84bdf,
+                  _NodeSort.name => context.l10n.name_17ba4d,
                 }),
               ],
             ),
@@ -865,7 +852,7 @@ class _AutoTile extends StatelessWidget {
           const SizedBox(width: 14),
           Expanded(
             child: Text(
-              tr('自动优选', 'Auto select'),
+              context.l10n.auto_select_ee3d97,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -877,7 +864,7 @@ class _AutoTile extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            trArgs('{0} 节点', '{0} nodes', [nodeCount]),
+            context.l10n.arg0_nodes_bf5930(l10nArg(nodeCount)),
             style: TextStyle(
               fontSize: 12,
               color: p.muted,
@@ -920,7 +907,7 @@ class _GroupExitChip extends StatelessWidget {
               ),
               const SizedBox(width: 3),
               Text(
-                selected ? (tr('当前出口', 'Exit')) : (tr('设为出口', 'Use')),
+                selected ? (context.l10n.exit_56f436) : (context.l10n.use_f37df1),
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
@@ -981,10 +968,9 @@ class _GroupSectionCard extends StatelessWidget {
     final p = context.palette;
     final isAuto = group.kind == NodeGroupKind.urltest;
     final isFallback = group.kind == NodeGroupKind.fallback;
-    final groupKindZh = isAuto ? '自动优选' : (isFallback ? '故障转移' : '手动选择');
-    final groupKindEn = isAuto
-        ? 'URLTest'
-        : (isFallback ? 'Failover' : 'Selector');
+    final groupKindLabel = isAuto
+        ? context.l10n.group_kind_auto
+        : (isFallback ? context.l10n.group_kind_failover : context.l10n.group_kind_manual);
 
     return RoutaCard(
       padding: EdgeInsets.zero,
@@ -1038,7 +1024,7 @@ class _GroupSectionCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 6),
                               RoutaPill(
-                                label: tr('节点组', 'Group'),
+                                label: context.l10n.group_d22ea7,
                                 color: p.accent,
                                 fontSize: 10,
                               ),
@@ -1046,15 +1032,15 @@ class _GroupSectionCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            trArgs('{0} · {1} 节点{2}', '{3} · {1} nodes{4}', [
-                              groupKindZh,
-                              totalCount,
+                            context.l10n.group_summary_nodes_arg0_arg1_arg2(
+                              groupKindLabel,
+                              l10nArg(totalCount),
                               activeNodeTag != null
-                                  ? " · 当前 $activeNodeTag"
-                                  : "",
-                              groupKindEn,
-                              activeNodeTag != null ? " · $activeNodeTag" : "",
-                            ]),
+                                  ? context.l10n.group_current_suffix_arg0(
+                                      activeNodeTag!,
+                                    )
+                                  : '',
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -1069,7 +1055,7 @@ class _GroupSectionCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     _GroupExitChip(selected: selectedAsExit, onTap: onSetExit),
                     IconButton(
-                      tooltip: tr('测延迟', 'Test delay'),
+                      tooltip: context.l10n.test_delay_0289c8,
                       visualDensity: VisualDensity.compact,
                       onPressed: canTest && !testing ? onTestAll : null,
                       icon: testing
@@ -1105,12 +1091,12 @@ class _GroupSectionCard extends StatelessWidget {
                       itemBuilder: (_) => [
                         PopupMenuItem(
                           value: 'edit',
-                          child: Text(tr('编辑节点组', 'Edit group')),
+                          child: Text(context.l10n.edit_group_57d305),
                         ),
                         PopupMenuItem(
                           value: 'delete',
                           child: Text(
-                            tr('删除', 'Delete'),
+                            context.l10n.delete_7a8c3e,
                             style: TextStyle(color: p.danger),
                           ),
                         ),
@@ -1138,7 +1124,7 @@ class _GroupSectionCard extends StatelessWidget {
                             vertical: 14,
                           ),
                           child: Text(
-                            tr('暂无匹配节点，点击右上角编辑添加', 'No matching nodes'),
+                            context.l10n.no_matching_nodes_82d315,
                             style: TextStyle(fontSize: 12.5, color: p.muted),
                           ),
                         )
@@ -1270,11 +1256,7 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                     if (updateFailed) ...[
                                       const SizedBox(width: 6),
                                       Tooltip(
-                                        message: trArgs(
-                                          '上次更新失败：{0}',
-                                          'Last update failed: {0}',
-                                          [updateError],
-                                        ),
+                                        message: context.l10n.last_update_failed_arg0_85eb8a(l10nArg(updateError)),
                                         child: Icon(
                                           Icons.error_outline_rounded,
                                           size: 15,
@@ -1287,24 +1269,15 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                 const SizedBox(height: 2),
                                 Text(
                                   sub.enabled
-                                      ? (trArgs(
-                                          '{0} 节点{1} · 更新 {2}{3}',
-                                          '{0} nodes{1} · {2}{4}',
-                                          [
-                                            sub.nodes.length,
-                                            quotaText,
-                                            stamp,
-                                            updateFailed ? ' · 上次失败' : '',
-                                            updateFailed
-                                                ? ' · last failed'
-                                                : '',
-                                          ],
-                                        ))
-                                      : (trArgs(
-                                          '已关闭 · {0} 节点',
-                                          'Disabled · {0} nodes',
-                                          [sub.nodes.length],
-                                        )),
+                                      ? context.l10n.subscription_status_line_arg0_arg1_arg2_arg3(
+                                          l10nArg(sub.nodes.length),
+                                          quotaText,
+                                          stamp,
+                                          updateFailed
+                                              ? context.l10n.update_failed_suffix
+                                              : '',
+                                        )
+                                      : (context.l10n.disabled_arg0_nodes_6897c5(l10nArg(sub.nodes.length))),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -1317,7 +1290,7 @@ class _SubscriptionSectionCard extends StatelessWidget {
                             ),
                           ),
                           IconButton(
-                            tooltip: tr('测延迟', 'Test delay'),
+                            tooltip: context.l10n.test_delay_0289c8,
                             visualDensity: VisualDensity.compact,
                             onPressed: canTest && !testing ? onTestAll : null,
                             icon: testing
@@ -1338,7 +1311,7 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                   ),
                           ),
                           PopupMenuButton<String>(
-                            tooltip: tr('更多', 'More'),
+                            tooltip: context.l10n.more_596bbd,
                             icon: Icon(
                               Icons.more_vert_rounded,
                               size: 19,
@@ -1363,8 +1336,8 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                 value: 'toggle',
                                 child: Text(
                                   sub.enabled
-                                      ? tr('停用订阅', 'Disable subscription')
-                                      : tr('启用订阅', 'Enable subscription'),
+                                      ? context.l10n.disable_subscription_1b5c41
+                                      : context.l10n.enable_subscription_bb4ec5,
                                 ),
                               ),
                               if (onUpdate != null)
@@ -1388,23 +1361,23 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                           color: p.textSecondary,
                                         ),
                                       const SizedBox(width: 8),
-                                      Text(tr('更新订阅', 'Update')),
+                                      Text(context.l10n.update_b10f3f),
                                     ],
                                   ),
                                 ),
                               PopupMenuItem(
                                 value: 'edit',
-                                child: Text(tr('编辑名称与链接', 'Edit name & URL')),
+                                child: Text(context.l10n.edit_name_url_cf042f),
                               ),
                               if (onCopy != null)
                                 PopupMenuItem(
                                   value: 'copy',
-                                  child: Text(tr('复制订阅链接', 'Copy URL')),
+                                  child: Text(context.l10n.copy_url_f83f1f),
                                 ),
                               PopupMenuItem(
                                 value: 'delete',
                                 child: Text(
-                                  tr('删除', 'Delete'),
+                                  context.l10n.delete_7a8c3e,
                                   style: TextStyle(color: p.danger),
                                 ),
                               ),
@@ -1443,7 +1416,7 @@ class _SubscriptionSectionCard extends StatelessWidget {
                               vertical: 14,
                             ),
                             child: Text(
-                              tr('无匹配节点', 'No matching nodes'),
+                              context.l10n.no_matching_nodes_517f49,
                               style: TextStyle(fontSize: 12.5, color: p.muted),
                             ),
                           )
@@ -1482,12 +1455,10 @@ class _TrafficStrip extends StatelessWidget {
         : p.accent;
     final expire = traffic.expireAt;
     final expireText = expire == null
-        ? (tr('长期有效', 'No expiry'))
+        ? (context.l10n.no_expiry_b8cc0a)
         : traffic.expired
-        ? (tr('已过期', 'Expired'))
-        : (trArgs('{0} 天后到期', '{0}d left', [
-            expire.difference(DateTime.now()).inDays,
-          ]));
+        ? (context.l10n.expired_03fd90)
+        : (context.l10n.arg0_d_left_ddc2ec(l10nArg(expire.difference(DateTime.now()).inDays)));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1587,9 +1558,7 @@ class _NodeListBodyState extends State<_NodeListBody> {
             child: TextButton(
               onPressed: () => setState(() => _limit += _pageSize),
               child: Text(
-                trArgs('显示更多（剩余 {0} 个）', 'Show more ({0} left)', [
-                  nodes.length - visibleCount,
-                ]),
+                context.l10n.show_more_arg0_left_e9ba35(l10nArg(nodes.length - visibleCount)),
                 style: TextStyle(
                   fontSize: 12,
                   color: p.accent,
@@ -1638,7 +1607,7 @@ class _EmbeddedNodeRow extends ConsumerWidget {
     final lColor = !tested ? p.muted : latencyColor(context, latency);
     final latencyText = !tested
         ? '—'
-        : (latency == null ? tr('超时', 'TO') : '${latency}ms');
+        : (latency == null ? context.l10n.to_333f36 : '${latency}ms');
 
     return Material(
       color: selected ? p.accentSoft : Colors.transparent,
@@ -1763,21 +1732,14 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
           (uri.scheme != 'http' && uri.scheme != 'https') ||
           uri.host.isEmpty) {
         setState(
-          () => _error = tr(
-            '请输入有效的 http(s) 订阅链接',
-            'Enter a valid http(s) subscription URL',
-          ),
+          () => _error = context.l10n.enter_a_valid_http_s_subscription_ur_c091d6,
         );
         return;
       }
       final parsed = SubscriptionFetcher.parseHeaders(_headersCtrl.text);
       if (parsed.badLine != null) {
         setState(() {
-          _error = trArgs(
-            '请求头第 {0} 行格式应为 Key: Value',
-            'Header line {0} must be Key: Value',
-            [parsed.badLine],
-          );
+          _error = context.l10n.header_line_arg0_must_be_key_value_573757(l10nArg(parsed.badLine));
         });
         return;
       }
@@ -1805,12 +1767,12 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
 
   String _intervalLabel(int minutes, bool isZh) {
     return switch (minutes) {
-      0 => tr('关闭', 'Off'),
-      360 => tr('每 6 小时', 'Every 6 h'),
-      720 => tr('每 12 小时', 'Every 12 h'),
-      1440 => tr('每 24 小时', 'Every 24 h'),
-      4320 => tr('每 3 天', 'Every 3 days'),
-      _ => trArgs('每 {0} 小时', 'Every {0} h', [minutes ~/ 60]),
+      0 => context.l10n.off_4b212d,
+      360 => context.l10n.every_6_h_ab7a38,
+      720 => context.l10n.every_12_h_2430f3,
+      1440 => context.l10n.every_24_h_9410bf,
+      4320 => context.l10n.every_3_days_6952a0,
+      _ => context.l10n.every_arg0_h_128e9c(l10nArg(minutes ~/ 60)),
     };
   }
 
@@ -1827,9 +1789,9 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
       intervalOptions.sort();
     }
     return RoutaSubpageScaffold(
-      title: tr('编辑订阅', 'Edit subscription'),
+      title: context.l10n.edit_subscription_f6de46,
       bottom: RoutaButton(
-        label: tr('保存', 'Save'),
+        label: context.l10n.save_78ee9d,
         icon: Icons.check_rounded,
         expand: true,
         onPressed: _submit,
@@ -1840,7 +1802,7 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
           TextField(
             controller: _nameCtrl,
             autofocus: true,
-            decoration: InputDecoration(labelText: tr('名称', 'Name')),
+            decoration: InputDecoration(labelText: context.l10n.name_4f8e99),
           ),
           if (editableUrl) ...[
             const SizedBox(height: 14),
@@ -1851,7 +1813,7 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
               minLines: 1,
               style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
               decoration: InputDecoration(
-                labelText: tr('订阅链接', 'Subscription URL'),
+                labelText: context.l10n.subscription_url_c4aac8,
               ),
             ),
             const SizedBox(height: 14),
@@ -1866,10 +1828,7 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
               minLines: 2,
               style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
               decoration: InputDecoration(
-                labelText: tr(
-                  '请求头（每行 Key: Value）',
-                  'Headers (Key: Value per line)',
-                ),
+                labelText: context.l10n.headers_key_value_per_line_c1ee20,
                 hintText: 'X-Token: ...\nReferer: https://...',
               ),
             ),
@@ -1877,7 +1836,7 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
           const SizedBox(height: 14),
           InputDecorator(
             decoration: InputDecoration(
-              labelText: tr('订阅自动更新', 'Subscription auto-update'),
+              labelText: context.l10n.subscription_auto_update_7eb2f3,
             ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<int>(
@@ -1903,10 +1862,7 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
           ],
           const SizedBox(height: 12),
           Text(
-            tr(
-              '修改链接或抓取设置后会自动重新拉取节点',
-              'Changing URL or fetch settings re-fetches nodes automatically',
-            ),
+            context.l10n.changing_url_or_fetch_settings_re_fe_4616b7,
             style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.4),
           ),
         ],

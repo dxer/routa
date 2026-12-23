@@ -682,7 +682,7 @@ class LatencyPill extends StatelessWidget {
     }
     final c = latencyColor(context, latency);
     return Text(
-      latency == null ? (tr('超时', 'Timeout')) : '$latency ms',
+      latency == null ? (context.l10n.timeout_6b9cb8) : '$latency ms',
       style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,

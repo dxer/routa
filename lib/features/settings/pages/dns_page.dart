@@ -22,7 +22,7 @@ class _DnsPageState extends ConsumerState<DnsPage> {
 
   String _presetLabel(List<DnsPreset> presets, String id, bool isZh) {
     for (final p in presets) {
-      if (p.id == id) return tr(p.labelZh, p.labelEn);
+      if (p.id == id) return p.label(isZh);
     }
     return presets.first.id;
   }
@@ -37,23 +37,17 @@ class _DnsPageState extends ConsumerState<DnsPage> {
     final value = await showSettingsTextPage(
       context: context,
       title: remote
-          ? tr('自定义远程 DNS', 'Custom remote DNS')
-          : tr('自定义直连 DNS', 'Custom direct DNS'),
-      label: tr(
-        'DNS 地址（https:// / tls:// / udp:// / 纯 IP）',
-        'DNS URL (https:// / tls:// / udp:// / IP)',
-      ),
+          ? context.l10n.custom_remote_dns_463dd0
+          : context.l10n.custom_direct_dns_1ae883,
+      label: context.l10n.dns_url_https_tls_udp_ip_1fb4df,
       initial: current,
       hint: remote
           ? 'https://1.1.1.1/dns-query'
           : '223.5.5.5 或 udp://223.5.5.5',
       validate: (v) {
-        if (v.isEmpty) return tr('请输入 DNS 地址', 'Enter a DNS address');
+        if (v.isEmpty) return context.l10n.enter_a_dns_address_28a100;
         if (!SingboxConfigCompiler.isValidCustomDns(v)) {
-          return tr(
-            '格式无效：使用 https:// / tls:// / quic:// / udp:// / tcp:// / 纯 IP（可带端口）或 system',
-            'Invalid DNS: use https:// / tls:// / quic:// / udp:// / tcp:// / IP[:port] / system',
-          );
+          return context.l10n.invalid_dns_use_https_tls_quic_udp_t_7af525;
         }
         return null;
       },
@@ -98,7 +92,7 @@ class _DnsPageState extends ConsumerState<DnsPage> {
       if (remoteBest == null && directBest == null) {
         showSettingsSnack(
           context,
-          tr('DNS 测速失败：预设服务器均不可达', 'DNS test failed: no preset is reachable'),
+          context.l10n.dns_test_failed_no_preset_is_reachab_79e1bb,
         );
         return;
       }
@@ -115,18 +109,12 @@ class _DnsPageState extends ConsumerState<DnsPage> {
       final parts = <String>[];
       if (remoteBest != null) {
         parts.add(
-          trArgs('远程 DNS：{0} {1} ms', 'Remote DNS: {0} {1} ms', [
-            isZh ? remoteBest.$2.labelZh : remoteBest.$2.labelEn,
-            remoteBest.$3,
-          ]),
+          context.l10n.remote_dns_arg0_arg1_ms_168532(l10nArg(remoteBest.$2.label(isZh)), l10nArg(remoteBest.$3)),
         );
       }
       if (directBest != null) {
         parts.add(
-          trArgs('直连 DNS：{0} {1} ms', 'Direct DNS: {0} {1} ms', [
-            isZh ? directBest.$2.labelZh : directBest.$2.labelEn,
-            directBest.$3,
-          ]),
+          context.l10n.direct_dns_arg0_arg1_ms_b4c4ea(l10nArg(directBest.$2.label(isZh)), l10nArg(directBest.$3)),
         );
       }
       if (mounted) showSettingsSnack(context, parts.join(' · '));
@@ -156,10 +144,10 @@ class _DnsPageState extends ConsumerState<DnsPage> {
             children: [
               for (final preset in presets)
                 RoutaChoiceRow(
-                  title: tr(preset.labelZh, preset.labelEn),
+                  title: preset.label(context.isZh),
                   subtitle: preset.id == 'custom'
                       ? (customValue.isEmpty
-                            ? tr('输入自定义 DNS 服务器', 'Enter a custom DNS server')
+                            ? context.l10n.enter_a_custom_dns_server_96236a
                             : customValue)
                       : null,
                   selected: selectedId == preset.id,
@@ -177,7 +165,7 @@ class _DnsPageState extends ConsumerState<DnsPage> {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
           presetSection(
-            title: tr('远程 DNS', 'Remote DNS'),
+            title: context.l10n.remote_dns_be9286,
             presets: DnsPresets.remote,
             selectedId: settings.remoteDnsId,
             customValue: settings.remoteDnsCustom,
@@ -191,7 +179,7 @@ class _DnsPageState extends ConsumerState<DnsPage> {
           ),
           const SizedBox(height: 20),
           presetSection(
-            title: tr('直连 DNS', 'Direct DNS'),
+            title: context.l10n.direct_dns_0c3215,
             presets: DnsPresets.direct,
             selectedId: settings.directDnsId,
             customValue: settings.directDnsCustom,
@@ -204,16 +192,13 @@ class _DnsPageState extends ConsumerState<DnsPage> {
             },
           ),
           const SizedBox(height: 20),
-          SectionHeader(title: tr('DNS 防泄露', 'DNS leak protection')),
+          SectionHeader(title: context.l10n.dns_leak_protection_2a98fe),
           SettingsGroup(
             children: [
               SettingRow(
                 icon: Icons.shield_rounded,
-                title: tr('严格 DNS', 'Strict DNS'),
-                subtitle: tr(
-                  '所有域名均经远程 DNS 解析，不使用直连 DNS 解析 .cn / 国内域名',
-                  'Resolve all domains through Remote DNS; do not use Direct DNS for .cn / China domains',
-                ),
+                title: context.l10n.strict_dns_9dbdef,
+                subtitle: context.l10n.resolve_all_domains_through_remote_d_fce8f2,
                 trailing: Switch(
                   value: settings.strictDns,
                   onChanged: (v) =>
@@ -223,16 +208,13 @@ class _DnsPageState extends ConsumerState<DnsPage> {
             ],
           ),
           const SizedBox(height: 20),
-          SectionHeader(title: tr('自动选择', 'Auto select')),
+          SectionHeader(title: context.l10n.auto_select_f70f0b),
           SettingsGroup(
             children: [
               SettingRow(
                 icon: Icons.speed_rounded,
-                title: tr('测速并自动选择', 'Test & auto-select DNS'),
-                subtitle: tr(
-                  '测量预设 DNS 的 TCP 延迟并选择最快；自定义配置保持不变',
-                  'Measure TCP latency of presets and pick the fastest; custom DNS is kept',
-                ),
+                title: context.l10n.test_auto_select_dns_71ab89,
+                subtitle: context.l10n.measure_tcp_latency_of_presets_and_p_349224,
                 onTap: _probing ? null : () => _testAndPickDns(settings),
                 trailing: _probing
                     ? const SizedBox(
@@ -252,10 +234,7 @@ class _DnsPageState extends ConsumerState<DnsPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
-              trArgs('当前远程：{0} · 直连：{1}', 'Remote: {0} · Direct: {1}', [
-                _presetLabel(DnsPresets.remote, settings.remoteDnsId, isZh),
-                _presetLabel(DnsPresets.direct, settings.directDnsId, isZh),
-              ]),
+              context.l10n.remote_arg0_direct_arg1_1e82fd(l10nArg(_presetLabel(DnsPresets.remote, settings.remoteDnsId, isZh)), l10nArg(_presetLabel(DnsPresets.direct, settings.directDnsId, isZh))),
               style: TextStyle(fontSize: 12.5, color: p.muted),
             ),
           ),

@@ -14,7 +14,17 @@ class RuleSetEntry {
   final String nameEn;
   final String category; // scene | dns
 
-  String name(bool isZh) => trForBool(isZh, nameZh, nameEn);
+  String name(bool isZh) {
+    final l = L10n.resolve(isZh);
+    return switch (id) {
+      'geosite-category-ai-!cn' => l.ruleset_ai_global,
+      'geosite-category-dev' => l.ruleset_dev,
+      'geosite-cn' => l.ruleset_cn_domain,
+      'geoip-cn' => l.ruleset_cn_ip,
+      'geosite-category-ads-all' => l.ruleset_ads,
+      _ => isZh ? nameZh : nameEn,
+    };
+  }
 
   String get repo => id.startsWith('geoip-') ? 'sing-geoip' : 'sing-geosite';
   String get fileName => '$id.srs';
@@ -221,39 +231,29 @@ class SceneCatalog {
 }
 
 class MatchKindLabels {
-  static String zh(MatchKind kind) => switch (kind) {
-        MatchKind.domainSuffix => '域名后缀',
-        MatchKind.domain => '完整域名',
-        MatchKind.domainKeyword => '域名关键词',
-        MatchKind.domainRegex => '域名正则',
-        MatchKind.ipCidr => 'IP / CIDR',
-        MatchKind.port => '目标端口',
-        MatchKind.processName => '进程名',
-        MatchKind.packageName => '应用包名',
-      };
-
-  static String en(MatchKind kind) => switch (kind) {
-        MatchKind.domainSuffix => 'Domain suffix',
-        MatchKind.domain => 'Exact domain',
-        MatchKind.domainKeyword => 'Domain keyword',
-        MatchKind.domainRegex => 'Domain regex',
-        MatchKind.ipCidr => 'IP / CIDR',
-        MatchKind.port => 'Destination port',
-        MatchKind.processName => 'Process name',
-        MatchKind.packageName => 'Package name',
-      };
-
-  static String label(MatchKind kind, bool isZh) => trForBool(isZh, zh(kind), en(kind));
+  static String label(MatchKind kind, bool isZh) {
+    final l = L10n.resolve(isZh);
+    return switch (kind) {
+      MatchKind.domainSuffix => l.match_domain_suffix,
+      MatchKind.domain => l.match_domain,
+      MatchKind.domainKeyword => l.match_domain_keyword,
+      MatchKind.domainRegex => l.match_domain_regex,
+      MatchKind.ipCidr => l.match_ip_cidr,
+      MatchKind.port => l.match_port,
+      MatchKind.processName => l.match_process_name,
+      MatchKind.packageName => l.match_package_name,
+    };
+  }
 
   static String placeholder(MatchKind kind, bool isZh) => switch (kind) {
-        MatchKind.domainSuffix => trForBool(isZh, '例如 openai.com', 'e.g. openai.com'),
-        MatchKind.domain => trForBool(isZh, '例如 api.example.com', 'e.g. api.example.com'),
-        MatchKind.domainKeyword => trForBool(isZh, '例如 google', 'e.g. google'),
-        MatchKind.domainRegex => trForBool(isZh, r'例如 ^api\.example\.com$', r'e.g. ^api\.example\.com$'),
-        MatchKind.ipCidr => trForBool(isZh, '例如 10.0.0.0/8', 'e.g. 10.0.0.0/8'),
-        MatchKind.port => trForBool(isZh, '例如 443 或 8000:9000', 'e.g. 443 or 8000:9000'),
-        MatchKind.processName => trForBool(isZh, '例如 chrome.exe', 'e.g. chrome.exe'),
-        MatchKind.packageName => trForBool(isZh, '例如 com.tencent.mm', 'e.g. com.tencent.mm'),
+        MatchKind.domainSuffix => L10n.resolve(isZh).e_g_openai_com_09b1fc,
+        MatchKind.domain => L10n.resolve(isZh).e_g_api_example_com_5c0105,
+        MatchKind.domainKeyword => L10n.resolve(isZh).e_g_google_5e0d9d,
+        MatchKind.domainRegex => L10n.resolve(isZh).e_g_api_example_com_c71560,
+        MatchKind.ipCidr => L10n.resolve(isZh).e_g_10_0_0_0_8_e5741d,
+        MatchKind.port => L10n.resolve(isZh).e_g_443_or_8000_9000_aa1097,
+        MatchKind.processName => L10n.resolve(isZh).e_g_chrome_exe_6bce60,
+        MatchKind.packageName => L10n.resolve(isZh).e_g_com_tencent_mm_1f95fe,
       };
 
   static String targetLabel(
@@ -264,23 +264,23 @@ class MatchKindLabels {
   }) {
     switch (target.kind) {
       case TargetKind.direct:
-        return trForBool(isZh, '直连', 'Direct');
+        return L10n.resolve(isZh).direct_70d485;
       case TargetKind.proxy:
-        return trForBool(isZh, '默认代理', 'Default proxy');
+        return L10n.resolve(isZh).default_proxy_936134;
       case TargetKind.auto:
-        return trForBool(isZh, '自动优选', 'Auto select');
+        return L10n.resolve(isZh).auto_select_ee3d97;
       case TargetKind.reject:
-        return trForBool(isZh, '拦截', 'Reject');
+        return L10n.resolve(isZh).reject_a0c538;
       case TargetKind.region:
         final code = target.value ?? 'other';
         final label = regionLabel?.call(code) ?? code.toUpperCase();
-        return trForBoolArgs(isZh, '地区 · {0}', 'Region · {0}', [label]);
+        return L10n.resolve(isZh).region_arg0_2100eb(l10nArg(label));
       case TargetKind.group:
         final id = target.value ?? '';
         final label = groupLabel?.call(id) ?? id;
-        return trForBoolArgs(isZh, '节点组 · {0}', 'Group · {0}', [label]);
+        return L10n.resolve(isZh).group_arg0_0c7098(l10nArg(label));
       case TargetKind.node:
-        return target.value ?? (trForBool(isZh, '指定节点', 'Specific node'));
+        return target.value ?? (L10n.resolve(isZh).specific_node_21ea45);
     }
   }
 }

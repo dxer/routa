@@ -73,7 +73,7 @@ bool _looksLikeEncodedImport(String compact) {
 Future<void> scanAndImport(BuildContext context, WidgetRef ref) async {
   if (!Platform.isAndroid) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr('扫码导入当前仅支持 Android', 'QR scanning is Android-only for now'))),
+      SnackBar(content: Text(context.l10n.qr_scanning_is_android_only_for_now_f0108a)),
     );
     return;
   }
@@ -83,7 +83,7 @@ Future<void> scanAndImport(BuildContext context, WidgetRef ref) async {
     context,
     ref,
     text,
-    sourceLabel: tr('扫码', 'QR scan'),
+    sourceLabel: context.l10n.qr_scan_c8f4b9,
   );
 }
 
@@ -103,13 +103,13 @@ Future<bool> confirmAndImportText(
     final preview = text.length > 220 ? '${text.substring(0, 220)}…' : text;
     final label = sourceLabel == null || sourceLabel.isEmpty
         ? ''
-        : (trArgs('来源：{0}\n', 'Source: {0}\n', [sourceLabel]));
-    final nameLine = name == null || name.isEmpty ? '' : (trArgs('名称：{0}\n', 'Name: {0}\n', [name]));
+        : (context.l10n.source_arg0_63e125(l10nArg(sourceLabel)));
+    final nameLine = name == null || name.isEmpty ? '' : (context.l10n.name_arg0_0e4fd6(l10nArg(name)));
     final ok = await showConfirmDialog(
       context,
-      title: isSub ? (tr('导入订阅', 'Import subscription')) : (tr('导入节点 / 配置', 'Import nodes / config')),
+      title: isSub ? (context.l10n.import_subscription_9644e0) : (context.l10n.import_nodes_config_c8cc1e),
       message: '$label$nameLine$preview',
-      confirmLabel: tr('导入', 'Import'),
+      confirmLabel: context.l10n.import_2b96bb,
     );
     if (!ok) return false;
   }

@@ -44,14 +44,14 @@ Future<bool> showConfirmDialog(
       ),
       actions: [
         RoutaButton(
-          label: tr('取消', 'Cancel'),
+          label: context.l10n.cancel_029402,
           variant: RoutaButtonVariant.ghost,
           compact: true,
           onPressed: () => Navigator.of(ctx).pop(false),
         ),
         const SizedBox(width: 6),
         RoutaButton(
-          label: confirmLabel ?? (tr('确认', 'Confirm')),
+          label: confirmLabel ?? (context.l10n.confirm_c9299f),
           variant: danger
               ? RoutaButtonVariant.danger
               : RoutaButtonVariant.primary,
@@ -79,8 +79,8 @@ Future<String?> showTextPromptDialog(
         label: label,
         initial: initial ?? '',
         hint: hint,
-        confirmLabel: confirmLabel ?? (tr('确定', 'OK')),
-        cancelLabel: tr('取消', 'Cancel'),
+        confirmLabel: confirmLabel ?? (context.l10n.ok_f3ed8c),
+        cancelLabel: context.l10n.cancel_029402,
       ),
     ),
   );
@@ -293,8 +293,8 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
           const RouteTarget(TargetKind.proxy),
           Icons.shield_outlined,
           p.accent,
-          tr('默认代理', 'Default proxy'),
-          tr('跟随首页当前选择的节点或自动优选', 'Follow the currently selected node / auto'),
+          context.l10n.default_proxy_936134,
+          context.l10n.follow_the_currently_selected_node_a_c26615,
         ),
       );
       builders.add(
@@ -302,8 +302,8 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
           const RouteTarget(TargetKind.auto),
           Icons.auto_awesome_rounded,
           p.accent,
-          tr('自动优选', 'Auto select'),
-          tr('由内核自动选择延迟最低的节点', 'Core picks the lowest-latency node'),
+          context.l10n.auto_select_ee3d97,
+          context.l10n.core_picks_the_lowest_latency_node_0732fc,
         ),
       );
       builders.add(
@@ -311,8 +311,8 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
           const RouteTarget(TargetKind.direct),
           Icons.link_off_rounded,
           p.success,
-          tr('直连', 'Direct'),
-          tr('不经过代理，直接访问', 'Bypass the proxy'),
+          context.l10n.direct_70d485,
+          context.l10n.bypass_the_proxy_9cdeaf,
         ),
       );
       if (widget.allowReject) {
@@ -321,8 +321,8 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
             const RouteTarget(TargetKind.reject),
             Icons.block_rounded,
             p.danger,
-            tr('拦截', 'Reject'),
-            tr('直接拒绝连接', 'Reject the connection'),
+            context.l10n.reject_a0c538,
+            context.l10n.reject_the_connection_edff56,
           ),
         );
       }
@@ -332,7 +332,7 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
         .where((g) => q.isEmpty || g.name.toLowerCase().contains(q))
         .toList();
     if (matchingGroups.isNotEmpty) {
-      addSection(tr('自定义节点组', 'CUSTOM GROUPS'));
+      addSection(context.l10n.custom_groups_c8726a);
       for (final g in matchingGroups) {
         builders.add(
           () => option(
@@ -344,19 +344,14 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
                 : Icons.workspaces_rounded,
             p.accent,
             g.name,
-            trArgs('{0} · {1} 个节点', '{2} · {1} nodes', [
+            context.l10n.group_target_subtitle_arg0_arg1(
               g.kind == NodeGroupKind.urltest
-                  ? "自动优选"
+                  ? context.l10n.group_kind_auto
                   : g.kind == NodeGroupKind.fallback
-                  ? "故障转移"
-                  : "手动选择",
-              g.resolveMembers(nodes).length,
-              g.kind == NodeGroupKind.urltest
-                  ? "Auto select"
-                  : g.kind == NodeGroupKind.fallback
-                  ? "Failover"
-                  : "Manual",
-            ]),
+                  ? context.l10n.group_kind_failover
+                  : context.l10n.group_kind_manual,
+              l10nArg(g.resolveMembers(nodes).length),
+            ),
           ),
         );
       }
@@ -373,15 +368,13 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
               .toList()
         : const <RegionInfo>[];
     if (matchingRegions.isNotEmpty) {
-      addSection(tr('地区分组', 'REGIONS'));
+      addSection(context.l10n.regions_02db31);
       for (final r in matchingRegions) {
         builders.add(
           () => _PickerTile(
             leading: RegionBadge(code: r.code, size: 36),
             title: r.label(isZh),
-            subtitle: trArgs('{0} 个节点', '{0} nodes', [
-              nodes.where((n) => n.region.code == r.code).length,
-            ]),
+            subtitle: context.l10n.arg0_nodes_217302(l10nArg(nodes.where((n) => n.region.code == r.code).length)),
             selected: widget.current == RouteTarget.region(r.code),
             onTap: () => Navigator.of(context).pop(RouteTarget.region(r.code)),
           ),
@@ -402,7 +395,7 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
                 .toList();
       if (matchingNodes.isNotEmpty) {
         addSection(
-          trArgs('指定节点 ({0})', 'SPECIFIC NODE ({0})', [matchingNodes.length]),
+          context.l10n.specific_node_arg0_bcd62f(l10nArg(matchingNodes.length)),
         );
         for (final n in matchingNodes) {
           builders.add(
@@ -424,11 +417,8 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
           padding: const EdgeInsets.all(24),
           child: Text(
             q.isNotEmpty
-                ? (tr('没有匹配的节点或节点组', 'No matching node or group'))
-                : (tr(
-                    '导入订阅后即可绑定地区分组或具体节点。',
-                    'Import a subscription to bind region groups or specific nodes.',
-                  )),
+                ? (context.l10n.no_matching_node_or_group_a11519)
+                : (context.l10n.import_a_subscription_to_bind_region_8d3924),
             style: context.texts.bodySmall?.copyWith(color: p.muted),
             textAlign: TextAlign.center,
           ),
@@ -447,7 +437,7 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    tr('选择出口', 'Destination'),
+                    context.l10n.destination_cabf82,
                     style: context.texts.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -466,10 +456,7 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _query = v),
               decoration: InputDecoration(
-                hintText: tr(
-                  '搜索节点 / 地区 / 节点组',
-                  'Search nodes / regions / groups',
-                ),
+                hintText: context.l10n.search_nodes_regions_groups_83e2e9,
                 prefixIcon: Icon(
                   Icons.search_rounded,
                   size: 18,
@@ -664,8 +651,8 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
                 Expanded(
                   child: Text(
                     widget.rule == null
-                        ? (tr('添加规则', 'Add rule'))
-                        : (tr('编辑规则', 'Edit rule')),
+                        ? (context.l10n.add_rule_f4d381)
+                        : (context.l10n.edit_rule_8fc6c7),
                     style: context.texts.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -686,7 +673,7 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
                   child: DropdownButtonFormField<MatchKind>(
                     initialValue: _kind,
                     isExpanded: true,
-                    decoration: InputDecoration(labelText: tr('类型', 'Type')),
+                    decoration: InputDecoration(labelText: context.l10n.type_645adb),
                     items: [
                       for (final kind in MatchKind.values)
                         DropdownMenuItem(
@@ -714,7 +701,7 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
                       fontSize: 13,
                     ),
                     decoration: InputDecoration(
-                      labelText: tr('匹配值', 'Value'),
+                      labelText: context.l10n.value_0d4e9b,
                       hintText: MatchKindLabels.placeholder(_kind, isZh),
                       errorText: _error,
                     ),
@@ -724,7 +711,7 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
             ),
             const SizedBox(height: 14),
             Text(
-              tr('出口动作', 'Destination'),
+              context.l10n.destination_62dd85,
               style: context.texts.labelMedium?.copyWith(
                 color: p.muted,
                 fontWeight: FontWeight.w600,
@@ -783,8 +770,8 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
             TextField(
               controller: _noteCtrl,
               decoration: InputDecoration(
-                labelText: tr('备注（可选）', 'Note (optional)'),
-                hintText: tr('例如：给工作软件固定走日本节点', 'e.g. pin work apps to Japan'),
+                labelText: context.l10n.note_optional_86142b,
+                hintText: context.l10n.e_g_pin_work_apps_to_japan_b505bd,
               ),
             ),
             const SizedBox(height: 18),
@@ -792,13 +779,13 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 RoutaButton(
-                  label: tr('取消', 'Cancel'),
+                  label: context.l10n.cancel_029402,
                   variant: RoutaButtonVariant.ghost,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
                 const SizedBox(width: 8),
                 RoutaButton(
-                  label: tr('保存规则', 'Save rule'),
+                  label: context.l10n.save_rule_a47bb6,
                   icon: Icons.check_rounded,
                   onPressed: _save,
                 ),
@@ -923,7 +910,7 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
     setState(() => _error = null);
     final title = _titleCtrl.text.trim();
     if (!_isBuiltin && title.isEmpty) {
-      setState(() => _error = tr('请填写场景名称', 'Please enter a scene name'));
+      setState(() => _error = context.l10n.please_enter_a_scene_name_7468b4);
       return;
     }
     final ctrl = ref.read(appControllerProvider.notifier);
@@ -981,8 +968,8 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
                 Expanded(
                   child: Text(
                     widget.scene == null
-                        ? (tr('新建场景卡片', 'New scene card'))
-                        : (tr('编辑场景卡片', 'Edit scene card')),
+                        ? (context.l10n.new_scene_card_266840)
+                        : (context.l10n.edit_scene_card_26a1f3),
                     style: context.texts.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -1014,7 +1001,7 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      tr(widget.scene!.titleZh, widget.scene!.titleEn),
+                      widget.scene!.title(context.isZh),
                       style: context.texts.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -1028,8 +1015,8 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
               TextField(
                 controller: _titleCtrl,
                 decoration: InputDecoration(
-                  labelText: tr('场景名称', 'Scene name'),
-                  hintText: tr('例如 游戏加速', 'e.g. Gaming'),
+                  labelText: context.l10n.scene_name_f302ac,
+                  hintText: context.l10n.e_g_gaming_ae8744,
                 ),
               ),
             if (!_isBuiltin) ...[
@@ -1072,7 +1059,7 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
             ],
             const SizedBox(height: 16),
             Text(
-              tr('出口动作', 'Destination'),
+              context.l10n.destination_62dd85,
               style: context.texts.labelMedium?.copyWith(
                 color: p.muted,
                 fontWeight: FontWeight.w600,
@@ -1131,7 +1118,7 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
             Row(
               children: [
                 Text(
-                  tr('内置域名（始终生效）', 'Inline domains (always active)'),
+                  context.l10n.inline_domains_always_active_8b8d40,
                   style: context.texts.labelMedium?.copyWith(
                     color: p.muted,
                     fontWeight: FontWeight.w600,
@@ -1150,10 +1137,7 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Text(
-                  tr(
-                    '还没有内置域名，可添加域名或 IP。',
-                    'No inline domains yet. Add a domain or IP below.',
-                  ),
+                  context.l10n.no_inline_domains_yet_add_a_domain_o_5f1278,
                   style: context.texts.bodySmall?.copyWith(color: p.muted),
                 ),
               )
@@ -1234,13 +1218,13 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
                 IconButton.filledTonal(
                   onPressed: _addMatcher,
                   icon: const Icon(Icons.add_rounded, size: 19),
-                  tooltip: tr('添加', 'Add'),
+                  tooltip: context.l10n.add_22e278,
                 ),
               ],
             ),
             const SizedBox(height: 14),
             Text(
-              tr('规则集 (.srs) 绑定', 'Rule-sets (.srs)'),
+              context.l10n.rule_sets_srs_bba75a,
               style: context.texts.labelMedium?.copyWith(
                 color: p.muted,
                 fontWeight: FontWeight.w600,
@@ -1333,13 +1317,13 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 RoutaButton(
-                  label: tr('取消', 'Cancel'),
+                  label: context.l10n.cancel_029402,
                   variant: RoutaButtonVariant.ghost,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
                 const SizedBox(width: 8),
                 RoutaButton(
-                  label: tr('保存场景', 'Save scene'),
+                  label: context.l10n.save_scene_d2ad8d,
                   icon: Icons.check_rounded,
                   onPressed: _save,
                 ),
@@ -1354,21 +1338,21 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
   String _matcherLabel(MatchKind kind, bool isZh) {
     switch (kind) {
       case MatchKind.domainSuffix:
-        return trForBool(isZh, '后缀', 'suffix');
+        return L10n.resolve(isZh).suffix_d4528a;
       case MatchKind.domain:
-        return trForBool(isZh, '域名', 'domain');
+        return L10n.resolve(isZh).domain_31bb50;
       case MatchKind.domainKeyword:
-        return trForBool(isZh, '关键词', 'keyword');
+        return L10n.resolve(isZh).keyword_21e15b;
       case MatchKind.domainRegex:
-        return trForBool(isZh, '正则', 'regex');
+        return L10n.resolve(isZh).regex_4f18ab;
       case MatchKind.ipCidr:
         return 'IP';
       case MatchKind.port:
-        return trForBool(isZh, '端口', 'port');
+        return L10n.resolve(isZh).port_23272b;
       case MatchKind.processName:
-        return trForBool(isZh, '进程', 'process');
+        return L10n.resolve(isZh).process_e14613;
       case MatchKind.packageName:
-        return trForBool(isZh, '应用', 'app');
+        return L10n.resolve(isZh).app_724710;
     }
   }
 }
@@ -1491,8 +1475,8 @@ class _CustomGroupEditorSheetState
                 Expanded(
                   child: Text(
                     widget.group == null
-                        ? (tr('新建自定义节点组', 'New custom node group'))
-                        : (tr('编辑节点组', 'Edit node group')),
+                        ? (context.l10n.new_custom_node_group_3449ef)
+                        : (context.l10n.edit_node_group_809808),
                     style: context.texts.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -1510,11 +1494,8 @@ class _CustomGroupEditorSheetState
               autofocus: widget.group == null,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: tr('节点组名称', 'Group name'),
-                hintText: tr(
-                  '例如：AI 专线 / 低倍率 / 日美自动',
-                  'e.g. AI Fast / Low-rate / JP-US Auto',
-                ),
+                labelText: context.l10n.group_name_e20c6a,
+                hintText: context.l10n.e_g_ai_fast_low_rate_jp_us_auto_b7f044,
               ),
             ),
             const SizedBox(height: 12),
@@ -1522,19 +1503,19 @@ class _CustomGroupEditorSheetState
               spacing: 8,
               children: [
                 ChoiceChip(
-                  label: Text(tr('手动选择 (Selector)', 'Manual (Selector)')),
+                  label: Text(context.l10n.manual_selector_054157),
                   selected: _kind == NodeGroupKind.selector,
                   onSelected: (_) =>
                       setState(() => _kind = NodeGroupKind.selector),
                 ),
                 ChoiceChip(
-                  label: Text(tr('自动优选 (URLTest)', 'Auto select (URLTest)')),
+                  label: Text(context.l10n.auto_select_urltest_533009),
                   selected: _kind == NodeGroupKind.urltest,
                   onSelected: (_) =>
                       setState(() => _kind = NodeGroupKind.urltest),
                 ),
                 ChoiceChip(
-                  label: Text(tr('故障转移 (Fallback)', 'Failover (Fallback)')),
+                  label: Text(context.l10n.failover_fallback_8af2dc),
                   selected: _kind == NodeGroupKind.fallback,
                   onSelected: (_) =>
                       setState(() => _kind = NodeGroupKind.fallback),
@@ -1546,17 +1527,14 @@ class _CustomGroupEditorSheetState
               controller: _kwCtrl,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: tr(
-                  '动态关键词筛选（可选）',
-                  'Dynamic keyword filter (optional)',
-                ),
-                hintText: tr('例如：IPLC 或 0.2x', 'e.g. IPLC or 0.2x'),
+                labelText: context.l10n.dynamic_keyword_filter_optional_d49cf1,
+                hintText: context.l10n.e_g_iplc_or_0_2x_ac4017,
               ),
             ),
             if (availRegions.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
-                tr('按地区自动纳入', 'Include regions dynamically'),
+                context.l10n.include_regions_dynamically_2dcc6a,
                 style: context.texts.bodySmall?.copyWith(
                   color: p.muted,
                   fontWeight: FontWeight.w600,
@@ -1588,7 +1566,7 @@ class _CustomGroupEditorSheetState
                 children: [
                   Expanded(
                     child: Text(
-                      tr('从所有订阅勾选节点', 'Pick nodes from all subscriptions'),
+                      context.l10n.pick_nodes_from_all_subscriptions_adf5e1,
                       style: context.texts.bodySmall?.copyWith(
                         color: p.muted,
                         fontWeight: FontWeight.w600,
@@ -1596,7 +1574,7 @@ class _CustomGroupEditorSheetState
                     ),
                   ),
                   Text(
-                    trArgs('已选 {0}', '{0} selected', [_nodeTags.length]),
+                    context.l10n.arg0_selected_a7b8fc(l10nArg(_nodeTags.length)),
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
@@ -1611,7 +1589,7 @@ class _CustomGroupEditorSheetState
                 controller: _nodeSearchCtrl,
                 onChanged: (v) => setState(() => _nodeQuery = v),
                 decoration: InputDecoration(
-                  hintText: tr('筛选节点或订阅名', 'Filter nodes or subscription'),
+                  hintText: context.l10n.filter_nodes_or_subscription_5311ca,
                   prefixIcon: Icon(
                     Icons.search_rounded,
                     size: 17,
@@ -1676,7 +1654,7 @@ class _CustomGroupEditorSheetState
                                       if (!sub.enabled) ...[
                                         const SizedBox(width: 6),
                                         RoutaPill(
-                                          label: tr('已关闭', 'Off'),
+                                          label: context.l10n.off_82f37d,
                                           color: p.muted,
                                           fontSize: 9.5,
                                         ),
@@ -1722,9 +1700,7 @@ class _CustomGroupEditorSheetState
             ],
             const SizedBox(height: 10),
             Text(
-              trArgs('当前匹配到 {0} 个节点', 'Matches {0} nodes right now', [
-                preview.length,
-              ]),
+              context.l10n.matches_arg0_nodes_right_now_2f9aed(l10nArg(preview.length)),
               style: context.texts.bodySmall?.copyWith(
                 color: preview.isEmpty ? p.warning : p.accent,
                 fontWeight: FontWeight.w600,
@@ -1735,13 +1711,13 @@ class _CustomGroupEditorSheetState
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 RoutaButton(
-                  label: tr('取消', 'Cancel'),
+                  label: context.l10n.cancel_029402,
                   variant: RoutaButtonVariant.ghost,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
                 const SizedBox(width: 8),
                 RoutaButton(
-                  label: tr('保存节点组', 'Save group'),
+                  label: context.l10n.save_group_6c41c9,
                   icon: Icons.check_rounded,
                   onPressed: _nameCtrl.text.trim().isEmpty ? null : _save,
                 ),
@@ -1824,10 +1800,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
     }
     if (Platform.isAndroid && _sdkInt != null && _sdkInt! < 29) {
       setState(
-        () => _error = tr(
-          '当前 Android 版本不支持应用分流（需要 Android 10+）',
-          'Per-app routing requires Android 10+',
-        ),
+        () => _error = context.l10n.per_app_routing_requires_android_10_b5fa39,
       );
       return;
     }
@@ -1867,7 +1840,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    tr('应用分流', 'Per-app routing'),
+                    context.l10n.per_app_routing_4a659c,
                     style: context.texts.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -1892,10 +1865,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
                   border: Border.all(color: p.warning.withValues(alpha: 0.35)),
                 ),
                 child: Text(
-                  tr(
-                    '当前 Android 版本低于 10，内核无法获取应用归属，应用分流规则不会生效。请升级系统或改用域名 / IP 规则。',
-                    'Per-app routing requires Android 10+. The bundled core cannot resolve app ownership on this device.',
-                  ),
+                  context.l10n.per_app_routing_requires_android_10_7b6446,
                   style: TextStyle(
                     fontSize: 11.5,
                     color: p.warning,
@@ -1910,7 +1880,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
                 controller: _searchCtrl,
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
-                  hintText: tr('搜索已安装应用或包名', 'Search installed app or package'),
+                  hintText: context.l10n.search_installed_app_or_package_58beb1,
                   prefixIcon: Icon(
                     Icons.search_rounded,
                     size: 18,
@@ -1921,7 +1891,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
-                title: Text(tr('显示系统应用', 'Show system apps')),
+                title: Text(context.l10n.show_system_apps_10143a),
                 value: _showSystem,
                 onChanged: (v) => setState(() => _showSystem = v ?? false),
               ),
@@ -1944,7 +1914,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
                           child: Padding(
                             padding: const EdgeInsets.all(16),
                             child: Text(
-                              tr('没有匹配的应用', 'No matching apps'),
+                              context.l10n.no_matching_apps_b81def,
                               style: TextStyle(color: p.muted),
                             ),
                           ),
@@ -1993,8 +1963,8 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: Platform.isAndroid
-                    ? (tr('应用包名', 'Package name'))
-                    : (tr('进程名', 'Process name')),
+                    ? (context.l10n.package_name_585139)
+                    : (context.l10n.process_name_f51db5),
                 hintText: Platform.isAndroid ? 'com.tencent.mm' : 'chrome.exe',
               ),
             ),
@@ -2030,7 +2000,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
                       ),
                     ),
                     Text(
-                      tr('点击更换', 'Change'),
+                      context.l10n.change_c6d2f0,
                       style: TextStyle(
                         fontSize: 12,
                         color: p.accent,
@@ -2061,10 +2031,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      tr(
-                        '冲突：该应用在「分应用代理黑名单」中，会被 VPN 完全绕过，应用分流规则不会生效。',
-                        'Conflict: this app bypasses the VPN via Per-app proxy, so this rule will have no effect.',
-                      ),
+                      context.l10n.conflict_this_app_bypasses_the_vpn_v_d94e1d,
                       style: TextStyle(
                         fontSize: 11.5,
                         color: p.warning,
@@ -2075,7 +2042,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: RoutaButton(
-                        label: tr('移出黑名单并保存', 'Remove from bypass & save'),
+                        label: context.l10n.remove_from_bypass_save_4ec2d4,
                         variant: RoutaButtonVariant.tonal,
                         compact: true,
                         onPressed: () {
@@ -2119,10 +2086,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      tr(
-                        '冲突：当前为「仅代理所选应用」白名单模式，该应用不在白名单中，不会经过 VPN。',
-                        'Conflict: Per-app proxy is in allow-list mode and this app is not included, so it will not use the VPN.',
-                      ),
+                      context.l10n.conflict_per_app_proxy_is_in_allow_l_81c720,
                       style: TextStyle(
                         fontSize: 11.5,
                         color: p.warning,
@@ -2133,7 +2097,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: RoutaButton(
-                        label: tr('加入白名单并保存', 'Add to allow-list & save'),
+                        label: context.l10n.add_to_allow_list_save_f2839a,
                         variant: RoutaButtonVariant.tonal,
                         compact: true,
                         onPressed: () {
@@ -2165,13 +2129,13 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 RoutaButton(
-                  label: tr('取消', 'Cancel'),
+                  label: context.l10n.cancel_029402,
                   variant: RoutaButtonVariant.ghost,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
                 const SizedBox(width: 8),
                 RoutaButton(
-                  label: tr('保存应用规则', 'Save app rule'),
+                  label: context.l10n.save_app_rule_23c626,
                   icon: Icons.check_rounded,
                   onPressed: _idCtrl.text.trim().isEmpty ? null : _save,
                 ),

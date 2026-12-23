@@ -94,11 +94,11 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
       );
       _refreshRuleSetAvailability();
       _persist();
-      _notify(_t('已从备份恢复配置', 'Configuration restored from backup'));
+      _notify(_l10n.configuration_restored_from_backup_b59ed4);
       unawaited(_prefetchMissingRuleSets());
       return true;
     } catch (e) {
-      _notify(_ta('备份解析失败：{0}', 'Invalid backup: {0}', [e]), error: true);
+      _notify(_l10n.invalid_backup_arg0_da7274(l10nArg(e)), error: true);
       return false;
     }
   }
@@ -107,8 +107,7 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
     final items = <NetworkCheckItem>[];
     final connected = state.engineStatus == EngineStatus.connected;
     items.add(NetworkCheckItem(
-      zh: '内核状态',
-      en: 'Core status',
+      kind: NetworkCheckKind.coreStatus,
       ok: connected,
       detail: connected
           ? '${state.coreVersion ?? 'core'} · ${state.settings.proxyMode.name}'
@@ -122,19 +121,17 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
       final addrs = await InternetAddress.lookup(host).timeout(const Duration(seconds: 5));
       sw.stop();
       items.add(NetworkCheckItem(
-        zh: 'DNS 解析',
-        en: 'DNS lookup',
+        kind: NetworkCheckKind.dnsLookup,
         ok: addrs.isNotEmpty,
         detail: addrs.isEmpty ? host : '${addrs.first.address} · ${sw.elapsedMilliseconds} ms',
       ));
     } catch (e) {
-      items.add(NetworkCheckItem(zh: 'DNS 解析', en: 'DNS lookup', ok: false, detail: e.toString()));
+      items.add(NetworkCheckItem(kind: NetworkCheckKind.dnsLookup, ok: false, detail: e.toString()));
     }
 
     final (httpOk, status, httpDetail) = await NetProbe.httpStatus(delayUrl);
     items.add(NetworkCheckItem(
-      zh: '网络连通性',
-      en: 'Connectivity',
+      kind: NetworkCheckKind.connectivity,
       ok: httpOk,
       detail: status > 0 ? 'HTTP $status · $httpDetail' : httpDetail,
     ));
@@ -142,14 +139,13 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
     if (connected) {
       final map = await detectExitIp(silent: true);
       if (map == null) {
-        items.add(const NetworkCheckItem(zh: '出口 IP', en: 'Exit IP', ok: false, detail: 'timeout / blocked'));
+        items.add(const NetworkCheckItem(kind: NetworkCheckKind.exitIp, ok: false, detail: 'timeout / blocked'));
       } else {
         final q = map['query']?.toString() ?? '';
         final country = map['country']?.toString() ?? '';
         final city = map['city']?.toString() ?? '';
         items.add(NetworkCheckItem(
-          zh: '出口 IP',
-          en: 'Exit IP',
+          kind: NetworkCheckKind.exitIp,
           ok: q.isNotEmpty,
           detail: [q, if (country.isNotEmpty) country, if (city.isNotEmpty) city].join(' · '),
         ));
@@ -159,13 +155,12 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
         try {
           final latency = await _engine.clashApi.delay(node, delayUrl, 5000);
           items.add(NetworkCheckItem(
-            zh: '当前节点延迟',
-            en: 'Active node latency',
+            kind: NetworkCheckKind.activeLatency,
             ok: latency != null,
             detail: latency != null ? '$latency ms · $node' : 'timeout · $node',
           ));
         } catch (e) {
-          items.add(NetworkCheckItem(zh: '当前节点延迟', en: 'Active node latency', ok: false, detail: e.toString()));
+          items.add(NetworkCheckItem(kind: NetworkCheckKind.activeLatency, ok: false, detail: e.toString()));
         }
       }
     }
@@ -204,7 +199,7 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
       connectionTimeout: const Duration(seconds: 8),
     );
     try {
-      final lang = tr('zh-CN', 'en');
+      final lang = _l10n.en_7b333c;
       final req = await client
           .getUrl(
             Uri.parse(
@@ -222,15 +217,12 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
         }
         return map;
       }
-      if (!silent) _notify(_t('出口检测失败', 'Exit IP check failed'), error: true);
+      if (!silent) _notify(_l10n.exit_ip_check_failed_607ae5, error: true);
       return null;
     } catch (e) {
       if (!silent) {
         _notify(
-          _t(
-            '出口检测失败：连接可能未建立',
-            'Exit IP check failed: connection may not be established',
-          ),
+          _l10n.exit_ip_check_failed_connection_may_f67b53,
           error: true,
         );
       }

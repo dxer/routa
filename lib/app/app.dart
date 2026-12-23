@@ -10,10 +10,10 @@ import 'package:tray_manager/legacy.dart';
 import 'package:window_manager/legacy.dart';
 
 import '../core/engine/android_vpn_channel.dart';
+import '../core/l10n.dart';
 import '../core/engine/engine_service.dart';
 import '../core/engine/windows_startup.dart';
 import '../core/models/app_settings.dart';
-import 'l10n.dart';
 import 'shell/app_shell.dart';
 import 'state/app_controller.dart';
 import 'theme/routa_theme.dart';
@@ -93,11 +93,11 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
 
   String _trayTooltip(AppState s) {
     final status = switch (s.engineStatus) {
-      EngineStatus.connected => tr('已连接', 'Connected'),
-      EngineStatus.connecting => tr('连接中…', 'Connecting…'),
-      EngineStatus.disconnecting => tr('断开中…', 'Disconnecting…'),
-      EngineStatus.error => tr('连接异常', 'Error'),
-      EngineStatus.disconnected => tr('未连接', 'Disconnected'),
+      EngineStatus.connected => L10n.current.connected_863545,
+      EngineStatus.connecting => L10n.current.connecting_56d14c,
+      EngineStatus.disconnecting => L10n.current.disconnecting_539b35,
+      EngineStatus.error => L10n.current.error_f24e19,
+      EngineStatus.disconnected => L10n.current.disconnected_2bdc29,
     };
     final node = s.activeNodeTag?.trim() ?? '';
     final raw = (s.engineStatus == EngineStatus.connected && node.isNotEmpty)
@@ -118,14 +118,14 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
       final node = s.activeNodeTag?.trim() ?? '';
       final statusHeader = connected
           ? (node.isNotEmpty
-                ? '${tr('已连接', 'Connected')} · $node'
-                : tr('已连接', 'Connected'))
+                ? '${L10n.current.connected_863545} · $node'
+                : L10n.current.connected_863545)
           : switch (s.engineStatus) {
-              EngineStatus.connecting => tr('正在连接…', 'Connecting…'),
-              EngineStatus.disconnecting => tr('正在断开…', 'Disconnecting…'),
-              EngineStatus.error => tr('连接失败', 'Connection error'),
-              EngineStatus.disconnected => tr('未连接', 'Disconnected'),
-              EngineStatus.connected => tr('已连接', 'Connected'),
+              EngineStatus.connecting => L10n.current.connecting_765ae9,
+              EngineStatus.disconnecting => L10n.current.disconnecting_ff2ad0,
+              EngineStatus.error => L10n.current.connection_error_82d608,
+              EngineStatus.disconnected => L10n.current.disconnected_2bdc29,
+              EngineStatus.connected => L10n.current.connected_863545,
             };
       final mode = s.settings.proxyMode;
       final menu = Menu(
@@ -138,45 +138,45 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
             disabled: true,
           ),
           MenuItem.separator(),
-          MenuItem(key: 'show', label: tr('显示主窗口', 'Show Routa')),
+          MenuItem(key: 'show', label: L10n.current.show_routa_3e4c96),
           MenuItem(
             key: 'toggle',
             label: connected
-                ? tr('断开连接', 'Disconnect')
-                : (busy ? tr('处理中…', 'Working…') : tr('连接', 'Connect')),
+                ? L10n.current.disconnect_58cb3b
+                : (busy ? L10n.current.working_dde1d8 : L10n.current.connect_5752f8),
             disabled: busy,
           ),
           MenuItem.separator(),
           MenuItem.checkbox(
             key: 'system_proxy',
-            label: tr('系统代理', 'System proxy'),
+            label: L10n.current.system_proxy_794ba6,
             checked: s.settings.systemProxy,
           ),
           MenuItem.submenu(
             key: 'mode_menu',
-            label: tr('代理模式', 'Proxy mode'),
+            label: L10n.current.proxy_mode_ecb611,
             submenu: Menu(
               items: [
                 MenuItem.checkbox(
                   key: 'mode_rule',
-                  label: tr('自动（规则）', 'Auto (Rule)'),
+                  label: L10n.current.auto_rule_5507cc,
                   checked: mode == ProxyMode.rule,
                 ),
                 MenuItem.checkbox(
                   key: 'mode_global',
-                  label: tr('全局', 'Global'),
+                  label: L10n.current.global_5075eb,
                   checked: mode == ProxyMode.global,
                 ),
                 MenuItem.checkbox(
                   key: 'mode_direct',
-                  label: tr('直连', 'Direct'),
+                  label: L10n.current.direct_70d485,
                   checked: mode == ProxyMode.direct,
                 ),
               ],
             ),
           ),
           MenuItem.separator(),
-          MenuItem(key: 'exit', label: tr('退出 Routa', 'Quit Routa')),
+          MenuItem(key: 'exit', label: L10n.current.quit_routa_ea36e2),
         ],
       );
       await trayManager.setToolTip(_trayTooltip(s));
@@ -369,7 +369,10 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
       themeMode: themeMode,
       theme: RoutaTheme.light(accent),
       darkTheme: RoutaTheme.dark(accent),
-      home: L10nScope(text: AppText(language), child: const AppShell()),
+      locale: language.locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: const AppShell(),
     );
   }
 }
@@ -378,10 +381,10 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
 String proxyModeLabel(ProxyMode mode, bool isZh) {
   switch (mode) {
     case ProxyMode.rule:
-      return trForBool(isZh, '自动', 'Auto');
+      return L10n.resolve(isZh).auto_214d40;
     case ProxyMode.global:
-      return trForBool(isZh, '全局', 'Global');
+      return L10n.resolve(isZh).global_5075eb;
     case ProxyMode.direct:
-      return trForBool(isZh, '直连', 'Direct');
+      return L10n.resolve(isZh).direct_70d485;
   }
 }

@@ -13,20 +13,17 @@ class NotificationsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(appControllerProvider.select((s) => s.settings));
     return RoutaSubpageScaffold(
-      title: tr('通知与快捷方式', 'Notifications & shortcuts'),
+      title: context.l10n.notifications_shortcuts_579b76,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          SectionHeader(title: tr('前台通知', 'Ongoing notification')),
+          SectionHeader(title: context.l10n.ongoing_notification_0dc31b),
           SettingsGroup(
             children: [
               SettingRow(
                 icon: Icons.speed_rounded,
-                title: tr('通知栏实时速率', 'Live speed in notification'),
-                subtitle: tr(
-                  '仅亮屏时刷新，息屏自动暂停',
-                  'Updates only while the screen is on',
-                ),
+                title: context.l10n.live_speed_in_notification_4f4bb3,
+                subtitle: context.l10n.updates_only_while_the_screen_is_on_6812fd,
                 trailing: Switch(
                   value: settings.notifyShowSpeed,
                   onChanged: (v) => updateSettings(
@@ -37,11 +34,8 @@ class NotificationsPage extends ConsumerWidget {
               ),
               SettingRow(
                 icon: Icons.visibility_outlined,
-                title: tr('通知栏显示节点名称', 'Show node name in notification'),
-                subtitle: tr(
-                  '关闭后锁屏与通知栏不显示节点',
-                  'Hide node on lock screen and notification',
-                ),
+                title: context.l10n.show_node_name_in_notification_ae13dd,
+                subtitle: context.l10n.hide_node_on_lock_screen_and_notific_e14a68,
                 trailing: Switch(
                   value: settings.notifyShowNode,
                   onChanged: (v) =>
@@ -51,16 +45,13 @@ class NotificationsPage extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 20),
-          SectionHeader(title: tr('系统快捷入口', 'System shortcuts')),
+          SectionHeader(title: context.l10n.system_shortcuts_ded496),
           SettingsGroup(
             children: [
               SettingRow(
                 icon: Icons.widgets_outlined,
-                title: tr('快捷设置磁贴', 'Quick Settings tile'),
-                subtitle: tr(
-                  '在系统下拉快捷设置中添加 Routa 磁贴，一键连接或断开',
-                  'Add the Routa tile in Quick Settings to connect or disconnect',
-                ),
+                title: context.l10n.quick_settings_tile_cb1c96,
+                subtitle: context.l10n.add_the_routa_tile_in_quick_settings_b3fd8b,
               ),
             ],
           ),

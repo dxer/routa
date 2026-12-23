@@ -96,11 +96,11 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
         title: isZh ? '导出诊断日志' : 'Export diagnostic logs',
       );
       if (saved != null && mounted) {
-        showSettingsSnack(context, tr('已导出诊断日志', 'Diagnostic logs exported'));
+        showSettingsSnack(context, context.l10n.diagnostic_logs_exported_e279d0);
       }
     } catch (e) {
       if (!mounted) return;
-      showSettingsSnack(context, trArgs('导出失败：{0}', 'Export failed: {0}', [e]));
+      showSettingsSnack(context, context.l10n.export_failed_arg0_1d063b(l10nArg(e)));
     }
   }
 
@@ -121,22 +121,22 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
     );
     final controller = ref.read(appControllerProvider.notifier);
     return RoutaSubpageScaffold(
-      title: tr('诊断与内核', 'Diagnostics & core'),
+      title: context.l10n.diagnostics_core_6fcc6a,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          SectionHeader(title: tr('内核', 'Core')),
+          SectionHeader(title: context.l10n.core_abe8de),
           SettingsGroup(
             children: [
               SettingRow(
                 icon: Icons.memory_rounded,
-                title: tr('内核', 'Core'),
+                title: context.l10n.core_abe8de,
                 subtitle:
                     corePath ??
                     (Platform.isAndroid ? 'libbox.aar' : 'routa-core.exe'),
                 monoSubtitle: true,
                 trailing: RoutaPill(
-                  label: coreVersion ?? tr('缺失', 'Missing'),
+                  label: coreVersion ?? context.l10n.missing_a22b4f,
                   color: corePath == null ? p.danger : p.success,
                   mono: true,
                   maxWidth: 120,
@@ -145,7 +145,7 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
               if (!Platform.isAndroid)
                 SettingRow(
                   icon: Icons.refresh_rounded,
-                  title: tr('重新检测内核', 'Re-detect core'),
+                  title: context.l10n.re_detect_core_db1c31,
                   onTap: controller.redetectCore,
                   trailing: Icon(
                     Icons.chevron_right_rounded,
@@ -156,12 +156,12 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
             ],
           ),
           const SizedBox(height: 20),
-          SectionHeader(title: tr('内存占用', 'Memory usage')),
+          SectionHeader(title: context.l10n.memory_usage_d18616),
           SettingsGroup(
             children: [
               SettingRow(
                 icon: Icons.memory_rounded,
-                title: tr('内核堆内存', 'Core heap'),
+                title: context.l10n.core_heap_159dcd,
                 subtitle: 'Go runtime · Clash API /memory',
                 trailing: _MemoryValue(bytes: memory.core),
               ),
@@ -169,30 +169,24 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                 icon: Platform.isAndroid
                     ? Icons.phone_android_rounded
                     : Icons.desktop_windows_rounded,
-                title: tr('应用总内存', 'App total'),
+                title: context.l10n.app_total_9f590f,
                 subtitle: Platform.isAndroid
-                    ? tr('UI 进程 + :vpn 进程 PSS', 'UI process + :vpn process PSS')
+                    ? context.l10n.ui_process_vpn_process_pss_559fbf
                     : (Platform.isWindows
-                          ? tr(
-                              'UI 进程 + routa-core.exe 工作集',
-                              'UI process + routa-core.exe working set',
-                            )
-                          : tr('应用进程内存', 'App process memory')),
+                          ? context.l10n.ui_process_routa_core_exe_working_se_e34a5b
+                          : context.l10n.app_process_memory_fa0d39),
                 trailing: _MemoryValue(bytes: memory.rss),
               ),
             ],
           ),
           const SizedBox(height: 20),
-          SectionHeader(title: tr('诊断工具', 'Diagnostic tools')),
+          SectionHeader(title: context.l10n.diagnostic_tools_d6a652),
           SettingsGroup(
             children: [
               SettingRow(
                 icon: Icons.receipt_long_outlined,
-                title: tr('活动与日志', 'Activity & logs'),
-                subtitle: tr(
-                  '查看活跃连接、连接历史与运行日志',
-                  'Active connections, history and live logs',
-                ),
+                title: context.l10n.activity_logs_324fb4,
+                subtitle: context.l10n.active_connections_history_and_live_ddb161,
                 onTap: _openActivity,
                 trailing: Icon(
                   Icons.chevron_right_rounded,
@@ -202,11 +196,8 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
               ),
               SettingRow(
                 icon: Icons.visibility_outlined,
-                title: tr('首页显示活动与日志入口', 'Show Activity & logs on Home'),
-                subtitle: tr(
-                  '关闭后仅从诊断与内核进入',
-                  'When off, open it from Diagnostics & core only',
-                ),
+                title: context.l10n.show_activity_logs_on_home_a8103a,
+                subtitle: context.l10n.when_off_open_it_from_diagnostics_co_e55ba9,
                 trailing: Switch(
                   value: showActivityLogEntry,
                   onChanged: (v) => updateSettings(
@@ -220,11 +211,8 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
               ),
               SettingRow(
                 icon: Icons.fact_check_outlined,
-                title: tr('校验配置', 'Validate config'),
-                subtitle: tr(
-                  '检查生成的 sing-box 配置是否可用',
-                  'Check whether the generated config is valid',
-                ),
+                title: context.l10n.validate_config_9fad49,
+                subtitle: context.l10n.check_whether_the_generated_config_i_a2af8a,
                 onTap: _validating ? null : _validateConfig,
                 trailing: _validating
                     ? const SizedBox(
@@ -240,11 +228,8 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
               ),
               SettingRow(
                 icon: Icons.code_rounded,
-                title: tr('查看配置', 'View config'),
-                subtitle: tr(
-                  '预览当前生成的 sing-box JSON',
-                  'Preview the generated sing-box JSON',
-                ),
+                title: context.l10n.view_config_b01c77,
+                subtitle: context.l10n.preview_the_generated_sing_box_json_a0fb8e,
                 onTap: _viewConfig,
                 trailing: Icon(
                   Icons.chevron_right_rounded,
@@ -254,11 +239,8 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
               ),
               SettingRow(
                 icon: Icons.network_check_rounded,
-                title: tr('网络自检', 'Network check'),
-                subtitle: tr(
-                  '检测内核、DNS、连通性、出口 IP 与当前节点延迟',
-                  'Check core, DNS, connectivity, exit IP and active node latency',
-                ),
+                title: context.l10n.network_check_58441d,
+                subtitle: context.l10n.check_core_dns_connectivity_exit_ip_9cb18a,
                 onTap: () => showNetworkCheckPage(context),
                 trailing: Icon(
                   Icons.chevron_right_rounded,
@@ -268,11 +250,8 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
               ),
               SettingRow(
                 icon: Icons.bug_report_outlined,
-                title: tr('导出诊断日志', 'Export diagnostic logs'),
-                subtitle: tr(
-                  '包含状态与日志，不含密钥与节点凭据',
-                  'Status and logs, without keys or node credentials',
-                ),
+                title: context.l10n.export_diagnostic_logs_6f68bd,
+                subtitle: context.l10n.status_and_logs_without_keys_or_node_3a31b5,
                 onTap: _exportDiagnostics,
                 trailing: Icon(
                   Icons.chevron_right_rounded,
@@ -296,14 +275,14 @@ class _ConfigPreviewPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return RoutaSubpageScaffold(
-      title: tr('配置预览', 'Config preview'),
+      title: context.l10n.config_preview_1fc4dc,
       actions: [
         IconButton(
-          tooltip: tr('复制', 'Copy'),
+          tooltip: context.l10n.copy_77a3d4,
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: json));
             if (context.mounted) {
-              showSettingsSnack(context, tr('已复制配置', 'Config copied'));
+              showSettingsSnack(context, context.l10n.config_copied_c344b5);
             }
           },
           icon: Icon(Icons.copy_rounded, size: 21, color: p.textSecondary),
@@ -344,9 +323,9 @@ class _ValidationResultPage extends StatelessWidget {
     final p = context.palette;
     final ok = outcome.ok;
     return RoutaSubpageScaffold(
-      title: tr('配置校验', 'Config validation'),
+      title: context.l10n.config_validation_eaa176,
       bottom: RoutaButton(
-        label: tr('完成', 'Done'),
+        label: context.l10n.done_d9887a,
         expand: true,
         onPressed: () => Navigator.of(context).pop(),
       ),
@@ -376,8 +355,8 @@ class _ValidationResultPage extends StatelessWidget {
                 Expanded(
                   child: Text(
                     ok
-                        ? tr('校验通过', 'Validation passed')
-                        : tr('校验失败', 'Validation failed'),
+                        ? context.l10n.validation_passed_17ae06
+                        : context.l10n.validation_failed_4c3da0,
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
@@ -390,7 +369,7 @@ class _ValidationResultPage extends StatelessWidget {
           ),
           if (outcome.warnings.isNotEmpty) ...[
             const SizedBox(height: 16),
-            SectionHeader(title: tr('提示', 'Notes')),
+            SectionHeader(title: context.l10n.notes_099295),
             RoutaCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -426,7 +405,7 @@ class _ValidationResultPage extends StatelessWidget {
           ],
           if (outcome.output.isNotEmpty) ...[
             const SizedBox(height: 16),
-            SectionHeader(title: tr('内核输出', 'Core output')),
+            SectionHeader(title: context.l10n.core_output_667d5d),
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(

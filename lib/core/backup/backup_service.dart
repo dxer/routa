@@ -513,29 +513,29 @@ String localizeBackupError(Object error, bool isZh) {
       : error.toString().split(':').first.trim();
   switch (code) {
     case 'invalid_url':
-      return trForBool(isZh, '地址无效，请输入 http(s) 地址', 'Invalid URL, enter an http(s) address');
+      return L10n.resolve(isZh).invalid_url_enter_an_http_s_address_5c32eb;
     case 'auth_failed':
-      return trForBool(isZh, 'WebDAV 认证失败，请检查用户名与密码', 'WebDAV authentication failed');
+      return L10n.resolve(isZh).webdav_authentication_failed_fa31de;
     case 'timeout':
-      return trForBool(isZh, '连接超时，请检查网络或服务器地址', 'Connection timed out');
+      return L10n.resolve(isZh).connection_timed_out_d39519;
     case 'network':
-      return trForBool(isZh, '网络错误，无法连接到服务器', 'Network error: cannot reach the server');
+      return L10n.resolve(isZh).network_error_cannot_reach_the_serve_839436;
     case 'missing_parent':
-      return trForBool(isZh, '远端目录不存在，请先在 WebDAV 服务器上创建目录', 'Remote folder is missing; create it on the WebDAV server first');
+      return L10n.resolve(isZh).remote_folder_is_missing_create_it_o_97e118;
     case 'file_too_large':
-      return trForBool(isZh, '备份文件超过大小限制', 'Backup file exceeds the size limit');
+      return L10n.resolve(isZh).backup_file_exceeds_the_size_limit_b1a97a;
     case 'lan_token_invalid':
-      return trForBool(isZh, '二维码/链接已失效或无效', 'This transfer link is invalid or expired');
+      return L10n.resolve(isZh).this_transfer_link_is_invalid_or_exp_5feaf7;
     case 'lan_unavailable':
-      return trForBool(isZh, '分享端已关闭或已被使用，请重新发起分享', 'The share has ended or was already used');
+      return L10n.resolve(isZh).the_share_has_ended_or_was_already_u_04b644;
     case 'invalid_backup':
-      return trForBool(isZh, '备份内容无效或已损坏', 'Backup content is invalid or corrupted');
+      return L10n.resolve(isZh).backup_content_is_invalid_or_corrupt_4db39e;
     case 'not_configured':
-      return trForBool(isZh, '请先配置 WebDAV 地址', 'Configure a WebDAV URL first');
+      return L10n.resolve(isZh).configure_a_webdav_url_first_f4a1ae;
     default:
       if (code.startsWith('http_')) {
         final status = code.substring(5);
-        return trForBoolArgs(isZh, '服务器返回 HTTP {0}', 'Server returned HTTP {0}', [status]);
+        return L10n.resolve(isZh).server_returned_http_arg0_320c42(l10nArg(status));
       }
       return error is BackupException ? error.toString() : error.toString();
   }

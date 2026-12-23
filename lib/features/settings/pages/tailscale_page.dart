@@ -31,7 +31,7 @@ class TailscalePage extends ConsumerWidget {
         initial: current,
         hint: hint,
         validate: (v) =>
-            !allowEmpty && v.isEmpty ? tr('不能为空', 'Cannot be empty') : null,
+            !allowEmpty && v.isEmpty ? context.l10n.cannot_be_empty_fedf41 : null,
       );
       if (value == null || !context.mounted) return;
       final next = apply(value.trim());
@@ -42,10 +42,7 @@ class TailscalePage extends ConsumerWidget {
       SettingRow(
         icon: Icons.vpn_lock_outlined,
         title: 'Tailscale',
-        subtitle: tr(
-          '连接尾网设备 / 接受子网路由 / 使用 Exit Node',
-          'Reach tailnet devices, accept routes, use an exit node',
-        ),
+        subtitle: context.l10n.reach_tailnet_devices_accept_routes_d6abb6,
         trailing: Switch(
           value: settings.tailscaleEnabled,
           onChanged: (v) =>
@@ -57,17 +54,11 @@ class TailscalePage extends ConsumerWidget {
           icon: Icons.key_outlined,
           title: 'Auth Key',
           subtitle: settings.tailscaleAuthKey.isEmpty
-              ? tr(
-                  '未设置（首次连接需切换日志级别为 Info 查看登录链接）',
-                  'Not set (switch Logs level to Info to see the login URL)',
-                )
+              ? context.l10n.not_set_switch_logs_level_to_info_to_94a1a1
               : maskSecret(settings.tailscaleAuthKey),
           onTap: () => editField(
             title: 'Tailscale Auth Key',
-            label: tr(
-              'Auth Key（tskey-…，留空清除）',
-              'Auth Key (tskey-…, empty to clear)',
-            ),
+            label: context.l10n.auth_key_tskey_empty_to_clear_a8b84f,
             current: settings.tailscaleAuthKey,
             hint: 'tskey-auth-…',
             allowEmpty: true,
@@ -83,7 +74,7 @@ class TailscalePage extends ConsumerWidget {
           icon: Icons.cloud_outlined,
           title: 'Control URL',
           subtitle: settings.tailscaleControlUrl.isEmpty
-              ? tr('默认官方控制面', 'Official control plane (default)')
+              ? context.l10n.official_control_plane_default_adf6ed
               : settings.tailscaleControlUrl,
           monoSubtitle: true,
           onTap: () => editField(
@@ -104,12 +95,12 @@ class TailscalePage extends ConsumerWidget {
           icon: Icons.dns_outlined,
           title: 'Hostname',
           subtitle: settings.tailscaleHostname.isEmpty
-              ? tr('默认设备名', 'System hostname')
+              ? context.l10n.system_hostname_962464
               : settings.tailscaleHostname,
           monoSubtitle: true,
           onTap: () => editField(
             title: 'Tailscale Hostname',
-            label: tr('此设备在尾网中的名称', 'Node hostname in tailnet'),
+            label: context.l10n.node_hostname_in_tailnet_c2a24f,
             current: settings.tailscaleHostname,
             hint: 'routa-phone',
             allowEmpty: true,
@@ -125,15 +116,12 @@ class TailscalePage extends ConsumerWidget {
           icon: Icons.exit_to_app_rounded,
           title: 'Exit Node',
           subtitle: settings.tailscaleExitNode.isEmpty
-              ? tr('不使用', 'None')
+              ? context.l10n.none_fa470b
               : settings.tailscaleExitNode,
           monoSubtitle: true,
           onTap: () => editField(
             title: 'Tailscale Exit Node',
-            label: tr(
-              'Exit Node 名称或 IP（留空关闭）',
-              'Exit node name or IP (empty to disable)',
-            ),
+            label: context.l10n.exit_node_name_or_ip_empty_to_disabl_51b829,
             current: settings.tailscaleExitNode,
             hint: 'exit-node-name',
             allowEmpty: true,
@@ -147,11 +135,8 @@ class TailscalePage extends ConsumerWidget {
         ),
         SettingRow(
           icon: Icons.route_outlined,
-          title: tr('接受子网路由', 'Accept routes'),
-          subtitle: tr(
-            '接受尾网其他节点广播的子网路由',
-            'Accept subnet routes advertised by tailnet peers',
-          ),
+          title: context.l10n.accept_routes_b1dc0f,
+          subtitle: context.l10n.accept_subnet_routes_advertised_by_t_58c387,
           trailing: Switch(
             value: settings.tailscaleAcceptRoutes,
             onChanged: (v) => updateSettings(
@@ -164,7 +149,7 @@ class TailscalePage extends ConsumerWidget {
     ];
 
     return RoutaSubpageScaffold(
-      title: tr('扩展网络 · Tailscale', 'Extended network · Tailscale'),
+      title: context.l10n.extended_network_tailscale_91df20,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
@@ -174,10 +159,7 @@ class TailscalePage extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
-              tr(
-                'Tailscale 由订阅配置编译为内核出站，修改后重新连接生效。',
-                'Tailscale is compiled into the core outbound; reconnect to apply changes.',
-              ),
+              context.l10n.tailscale_is_compiled_into_the_core_0967c0,
               style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.45),
             ),
           ),

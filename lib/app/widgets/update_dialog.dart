@@ -84,7 +84,7 @@ class _UpdateDialog extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            tr('发现新版本', 'Update available'),
+                            context.l10n.update_available_31cc6f,
                             style: TextStyle(
                               fontSize: 12.5,
                               color: p.muted,
@@ -103,7 +103,7 @@ class _UpdateDialog extends ConsumerWidget {
                       ),
                     ),
                     IconButton(
-                      tooltip: tr('关闭', 'Close'),
+                      tooltip: context.l10n.close_3d24bb,
                       onPressed: busy ? null : close,
                       icon: Icon(
                         Icons.close_rounded,
@@ -172,7 +172,7 @@ class _UpdateDialog extends ConsumerWidget {
                 ],
                 const SizedBox(height: 12),
                 Text(
-                  tr('更新说明', 'What\'s new'),
+                  context.l10n.what_s_new_b04d28,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -191,7 +191,7 @@ class _UpdateDialog extends ConsumerWidget {
                   child: SingleChildScrollView(
                     child: SelectableText(
                       notes.isEmpty
-                          ? (tr('暂无更新说明', 'No release notes provided'))
+                          ? (context.l10n.no_release_notes_provided_d7b40a)
                           : notes,
                       style: TextStyle(
                         fontSize: 12.5,
@@ -218,7 +218,7 @@ class _UpdateDialog extends ConsumerWidget {
                   Row(
                     children: [
                       Text(
-                        tr('正在下载…', 'Downloading…'),
+                        context.l10n.downloading_ada843,
                         style: TextStyle(fontSize: 12, color: p.textSecondary),
                       ),
                       const Spacer(),
@@ -250,7 +250,7 @@ class _UpdateDialog extends ConsumerWidget {
                       ),
                       const SizedBox(width: 9),
                       Text(
-                        tr('正在校验安装包…', 'Verifying package…'),
+                        context.l10n.verifying_package_eea0ec,
                         style: TextStyle(
                           fontSize: 12.5,
                           color: p.textSecondary,
@@ -272,14 +272,14 @@ class _UpdateDialog extends ConsumerWidget {
                   _Notice(
                     icon: Icons.check_circle_outline_rounded,
                     color: p.success,
-                    text: tr('已调起系统安装器。如安装界面未出现，可点击下方重新安装。', 'System installer launched. Tap reinstall if it did not appear.'),
+                    text: context.l10n.system_installer_launched_tap_reinst_cf44a8,
                   ),
                 ] else if (state.installStatus == 'needs_permission') ...[
                   const SizedBox(height: 12),
                   _Notice(
                     icon: Icons.info_outline_rounded,
                     color: p.warning,
-                    text: tr('请在系统设置中允许 Routa 安装未知应用，然后返回点击「重新安装」。', 'Allow Routa to install unknown apps in system settings, then come back and tap Reinstall.'),
+                    text: context.l10n.allow_routa_to_install_unknown_apps_093a6a,
                   ),
                 ] else if (state.installStatus == 'error') ...[
                   const SizedBox(height: 12),
@@ -300,21 +300,21 @@ class _UpdateDialog extends ConsumerWidget {
                   children: [
                     if (!busy)
                       RoutaButton(
-                        label: tr('稍后', 'Later'),
+                        label: context.l10n.later_71deea,
                         variant: RoutaButtonVariant.ghost,
                         compact: true,
                         onPressed: close,
                       ),
                     if (state.downloading)
                       RoutaButton(
-                        label: tr('取消下载', 'Cancel download'),
+                        label: context.l10n.cancel_download_075830,
                         variant: RoutaButtonVariant.ghost,
                         compact: true,
                         onPressed: controller.cancelDownload,
                       ),
                     if (!busy && canOpenPage)
                       RoutaButton(
-                        label: tr('打开发布页', 'Open release page'),
+                        label: context.l10n.open_release_page_f3b68c,
                         variant: RoutaButtonVariant.tonal,
                         compact: true,
                         icon: Icons.open_in_new_rounded,
@@ -327,8 +327,8 @@ class _UpdateDialog extends ConsumerWidget {
                               state.installStatus == 'needs_permission' ||
                                   state.installStatus == 'started' ||
                                   state.installStatus == 'error'
-                              ? (tr('重新安装', 'Reinstall'))
-                              : (tr('安装', 'Install')),
+                              ? (context.l10n.reinstall_262dda)
+                              : (context.l10n.install_1dbf28),
                           icon: Icons.install_mobile_rounded,
                           compact: true,
                           onPressed: controller.installDownloaded,
@@ -336,8 +336,8 @@ class _UpdateDialog extends ConsumerWidget {
                       else
                         RoutaButton(
                           label: state.downloadError != null
-                              ? (tr('重试下载', 'Retry download'))
-                              : (tr('下载并安装', 'Download & install')),
+                              ? (context.l10n.retry_download_1a69da)
+                              : (context.l10n.download_install_fe95ce),
                           icon: Icons.download_rounded,
                           compact: true,
                           onPressed: controller.downloadAndInstall,
@@ -346,7 +346,7 @@ class _UpdateDialog extends ConsumerWidget {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Text(
-                          tr('该更新源未提供下载地址', 'This feed provides no download link'),
+                          context.l10n.this_feed_provides_no_download_link_8c50ad,
                           style: TextStyle(fontSize: 12, color: p.muted),
                         ),
                       ),

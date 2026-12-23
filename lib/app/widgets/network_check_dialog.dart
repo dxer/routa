@@ -63,9 +63,9 @@ class _NetworkCheckPageState extends ConsumerState<_NetworkCheckPage> {
     final p = context.palette;
     final isZh = context.isZh;
     return RoutaSubpageScaffold(
-      title: tr('网络自检', 'Network check'),
+      title: context.l10n.network_check_58441d,
       bottom: RoutaButton(
-        label: tr('重新检测', 'Run again'),
+        label: context.l10n.run_again_9a8478,
         icon: Icons.refresh_rounded,
         expand: true,
         busy: _running,
@@ -86,10 +86,7 @@ class _NetworkCheckPageState extends ConsumerState<_NetworkCheckPage> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    tr(
-                      '正在检测内核、DNS、连通性与当前节点…',
-                      'Checking core, DNS, connectivity and active node…',
-                    ),
+                    context.l10n.checking_core_dns_connectivity_and_a_158edb,
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 14, color: p.textSecondary),
                   ),

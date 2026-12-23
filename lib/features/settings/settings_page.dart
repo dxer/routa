@@ -46,37 +46,37 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   String _perAppSummary(AppSettings s) {
     switch (s.perAppMode) {
       case 'exclude':
-        return trArgs('绕过 {0} 个应用', '{0} bypassed', [s.perAppList.length]);
+        return context.l10n.arg0_bypassed_dc32e5(l10nArg(s.perAppList.length));
       case 'include':
-        return trArgs('仅代理 {0} 个应用', '{0} proxied', [s.perAppList.length]);
+        return context.l10n.arg0_proxied_00495f(l10nArg(s.perAppList.length));
       default:
-        return tr('关闭', 'Off');
+        return context.l10n.off_4b212d;
     }
   }
 
   String _dnsSummary(AppSettings s) {
-    if (s.remoteDnsId == 'custom') return tr('自定义', 'Custom');
+    if (s.remoteDnsId == 'custom') return context.l10n.custom_2fc91a;
     for (final preset in DnsPresets.remote) {
       if (preset.id == s.remoteDnsId) {
-        return tr(preset.labelZh, preset.labelEn);
+        return preset.label(context.isZh);
       }
     }
-    return tr('自动', 'Auto');
+    return context.l10n.auto_214d40;
   }
 
   String _notificationsSummary(AppSettings s) {
     final parts = <String>[
-      if (s.notifyShowSpeed) tr('实时速率', 'Speed'),
-      if (s.notifyShowNode) tr('节点名称', 'Node'),
+      if (s.notifyShowSpeed) context.l10n.speed_6465b2,
+      if (s.notifyShowNode) context.l10n.node_b85017,
     ];
-    return parts.isEmpty ? tr('关闭', 'Off') : parts.join(' · ');
+    return parts.isEmpty ? context.l10n.off_4b212d : parts.join(' · ');
   }
 
   String _appearanceSummary(AppSettings s) {
     final theme = switch (s.themeMode) {
-      'light' => tr('浅色', 'Light'),
-      'dark' => tr('深色', 'Dark'),
-      _ => tr('跟随系统', 'System'),
+      'light' => context.l10n.light_4bc350,
+      'dark' => context.l10n.dark_be475f,
+      _ => context.l10n.system_aa847a,
     };
     final lang = s.language == 'zh'
         ? '中文'
@@ -86,26 +86,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   String _automationSummary(AppSettings s) {
     final parts = <String>[
-      if (s.autoConnect) tr('启动连接', 'Launch'),
-      if (Platform.isAndroid && s.backgroundReleaseUi) tr('后台释放', 'Low memory'),
+      if (s.autoConnect) context.l10n.launch_455902,
+      if (Platform.isAndroid && s.backgroundReleaseUi) context.l10n.low_memory_9a3165,
     ];
-    return parts.isEmpty ? tr('关闭', 'Off') : parts.join(' · ');
+    return parts.isEmpty ? context.l10n.off_4b212d : parts.join(' · ');
   }
 
   String _tailscaleSummary(AppSettings s) {
-    if (!s.tailscaleEnabled) return tr('关闭', 'Off');
+    if (!s.tailscaleEnabled) return context.l10n.off_4b212d;
     return s.tailscaleAuthKey.trim().isEmpty
-        ? tr('待配置', 'Setup')
-        : tr('已启用', 'On');
+        ? context.l10n.setup_07762e
+        : context.l10n.on_b305d5;
   }
 
   String _connectionSummary(AppSettings s) {
     if (Platform.isAndroid) return 'TUN · ${s.mixedPort}';
-    return '${s.mixedPort} · ${s.tunEnabled ? 'TUN' : (tr('系统代理', 'System proxy'))}';
+    return '${s.mixedPort} · ${s.tunEnabled ? 'TUN' : (context.l10n.system_proxy_794ba6)}';
   }
 
   String _backupSummary(AppSettings s) =>
-      s.webDavUrl.trim().isNotEmpty ? 'WebDAV' : tr('本地快照', 'Local');
+      s.webDavUrl.trim().isNotEmpty ? 'WebDAV' : context.l10n.local_58cd7c;
 
   List<Widget> _connectionRows(
     BuildContext context,
@@ -117,7 +117,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       if (Platform.isAndroid)
         SettingNavRow(
           icon: Icons.apps_rounded,
-          title: tr('分应用代理', 'Per-app proxy'),
+          title: context.l10n.per_app_proxy_3617fe,
           value: _perAppSummary(settings),
           onTap: () => push(const PerAppProxyPage()),
         ),
@@ -129,7 +129,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ),
       SettingNavRow(
         icon: Icons.tune_rounded,
-        title: tr('高级连接', 'Advanced connection'),
+        title: context.l10n.advanced_connection_1bc5cc,
         value: _connectionSummary(settings),
         onTap: () => push(const AdvancedConnectionPage()),
       ),
@@ -142,14 +142,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       if (Platform.isAndroid)
         SettingRow(
           icon: Icons.vpn_key_outlined,
-          title: tr('系统 VPN 设置', 'System VPN settings'),
+          title: context.l10n.system_vpn_settings_c75427,
           onTap: () async {
             final opened = await AndroidVpnChannel.openVpnSettings();
             if (!opened && context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    tr('无法打开系统 VPN 设置', 'Unable to open system VPN settings'),
+                    context.l10n.unable_to_open_system_vpn_settings_a4fa6c,
                   ),
                 ),
               );
@@ -172,20 +172,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return [
       SettingNavRow(
         icon: Icons.palette_outlined,
-        title: tr('外观与语言', 'Appearance & language'),
+        title: context.l10n.appearance_language_298fc3,
         value: _appearanceSummary(settings),
         onTap: () => push(const AppearancePage()),
       ),
       if (Platform.isAndroid)
         SettingNavRow(
           icon: Icons.notifications_active_outlined,
-          title: tr('通知与快捷方式', 'Notifications & shortcuts'),
+          title: context.l10n.notifications_shortcuts_579b76,
           value: _notificationsSummary(settings),
           onTap: () => push(const NotificationsPage()),
         ),
       SettingNavRow(
         icon: Icons.bolt_rounded,
-        title: tr('自动化', 'Automation'),
+        title: context.l10n.automation_8d960c,
         value: _automationSummary(settings),
         onTap: () => push(const AutomationPage()),
       ),
@@ -204,15 +204,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return [
       SettingNavRow(
         icon: Icons.cloud_sync_outlined,
-        title: tr('备份与同步', 'Backup & sync'),
+        title: context.l10n.backup_sync_7d97f4,
         value: _backupSummary(settings),
         onTap: () => push(const BackupSyncPage()),
       ),
       SettingNavRow(
         icon: Icons.system_update_alt_rounded,
-        title: tr('更新与关于', 'Updates & about'),
+        title: context.l10n.updates_about_f96fc3,
         value: hasUpdate
-            ? trArgs('有新版本 v{0}', 'New v{0}', [availableVersion])
+            ? context.l10n.new_v_arg0_21c342(l10nArg(availableVersion))
             : 'v${appVersion ?? '1.0.0'}',
         valueColor: hasUpdate ? p.accent : null,
         onTap: () => push(const UpdatesAboutPage()),
@@ -231,14 +231,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return [
       SettingNavRow(
         icon: Icons.alt_route_rounded,
-        title: tr('分流与规则', 'Routing & rules'),
-        value: trArgs('{0} 场景', '{0} scenes', [sceneCount]),
+        title: context.l10n.routing_rules_1176b4,
+        value: context.l10n.arg0_scenes_a7f759(l10nArg(sceneCount)),
         onTap: () => push(const RoutingPage()),
       ),
       SettingNavRow(
         icon: Icons.memory_rounded,
-        title: tr('诊断与内核', 'Diagnostics & core'),
-        value: coreVersion ?? tr('缺失', 'Missing'),
+        title: context.l10n.diagnostics_core_6fcc6a,
+        value: coreVersion ?? context.l10n.missing_a22b4f,
         monoValue: coreVersion != null,
         valueColor: !hasCorePath ? p.danger : null,
         onTap: () => push(const DiagnosticsPage()),
@@ -260,7 +260,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              RoutaPageBar(title: tr('设置', 'Settings')),
+              RoutaPageBar(title: context.l10n.settings_175f87),
               const SizedBox(height: 8),
               for (var i = 0; i < categories.length; i++) ...[
                 if (i > 0) const SizedBox(height: 22),
@@ -275,10 +275,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      tr(
-                        '无遥测 · 配置仅保存在本机',
-                        'No telemetry · Stored on your device',
-                      ),
+                      context.l10n.no_telemetry_stored_on_your_device_730dd8,
                       style: TextStyle(fontSize: 12.5, color: p.muted),
                       textAlign: TextAlign.center,
                     ),
@@ -308,7 +305,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              RoutaPageBar(title: tr('设置', 'Settings')),
+              RoutaPageBar(title: context.l10n.settings_175f87),
               const SizedBox(height: 8),
               Expanded(
                 child: Row(
@@ -350,10 +347,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
-                                      tr(
-                                        '无遥测 · 配置仅保存在本机',
-                                        'No telemetry · Stored on your device',
-                                      ),
+                                      context.l10n.no_telemetry_stored_on_your_device_730dd8,
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: p.muted,
@@ -434,22 +428,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final categories = [
       _SettingsCategoryData(
         icon: Icons.palette_outlined,
-        title: tr('界面与自动化', 'Interface & automation'),
+        title: context.l10n.interface_automation_62d515,
         rows: _interfaceRows(ref, settings, push),
       ),
       _SettingsCategoryData(
         icon: Icons.wifi_tethering_rounded,
-        title: tr('连接与网络', 'Connection & network'),
+        title: context.l10n.connection_network_a55131,
         rows: _connectionRows(context, settings, push),
       ),
       _SettingsCategoryData(
         icon: Icons.cloud_sync_outlined,
-        title: tr('数据与更新', 'Data & updates'),
+        title: context.l10n.data_updates_33d8ba,
         rows: _dataRows(context, settings, appVersion, availableVersion, push),
       ),
       _SettingsCategoryData(
         icon: Icons.tune_rounded,
-        title: tr('高级', 'Advanced'),
+        title: context.l10n.advanced_5fce65,
         rows: _advancedRows(
           context,
           sceneCount: sceneCount,

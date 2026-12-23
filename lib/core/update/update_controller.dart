@@ -430,46 +430,46 @@ String localizeUpdateError(String raw, bool isZh) {
   final code = raw.split(':').first.trim();
   switch (code) {
     case 'feed_not_configured':
-      return trForBool(isZh, '尚未配置更新源地址', 'No update feed URL configured');
+      return L10n.resolve(isZh).no_update_feed_url_configured_4150c2;
     case 'invalid_url':
-      return trForBool(isZh, '更新源地址无效', 'Invalid update feed URL');
+      return L10n.resolve(isZh).invalid_update_feed_url_2ee9f2;
     case 'timeout':
-      return trForBool(isZh, '检查更新超时', 'Update check timed out');
+      return L10n.resolve(isZh).update_check_timed_out_695fde;
     case 'network_error':
     case 'download_failed':
-      return trForBoolArgs(isZh, '网络错误：{0}', 'Network error: {0}', [raw]);
+      return L10n.resolve(isZh).network_error_arg0_2fa645(l10nArg(raw));
     case 'invalid_manifest':
-      return trForBool(isZh, '更新源返回的内容无法解析', 'Update feed response is invalid');
+      return L10n.resolve(isZh).update_feed_response_is_invalid_4aaedf;
     case 'missing_version':
-      return trForBool(isZh, '更新源缺少版本信息', 'Update feed has no version');
+      return L10n.resolve(isZh).update_feed_has_no_version_5844a4;
     case 'manifest_too_large':
-      return trForBool(isZh, '更新源响应过大', 'Update feed response too large');
+      return L10n.resolve(isZh).update_feed_response_too_large_d75862;
     case 'sha256_mismatch':
-      return trForBool(isZh, '安装包校验失败（SHA-256 不一致）', 'APK checksum mismatch');
+      return L10n.resolve(isZh).apk_checksum_mismatch_e6fbb4;
     case 'package_mismatch':
-      return trForBool(isZh, '安装包包名不一致，无法安装', 'APK package name does not match');
+      return L10n.resolve(isZh).apk_package_name_does_not_match_c20ba6;
     case 'signature_mismatch':
-      return trForBool(isZh, '安装包签名不一致，无法覆盖安装', 'APK signature does not match this app');
+      return L10n.resolve(isZh).apk_signature_does_not_match_this_ap_fc7ea8;
     case 'invalid_apk':
-      return trForBool(isZh, '安装包无效或已损坏', 'Invalid or corrupted APK');
+      return L10n.resolve(isZh).invalid_or_corrupted_apk_2decd1;
     case 'file_missing':
-      return trForBool(isZh, '安装包文件不存在', 'APK file is missing');
+      return L10n.resolve(isZh).apk_file_is_missing_4d1c8c;
     case 'storage_unavailable':
-      return trForBool(isZh, '无法访问应用存储目录', 'App storage is unavailable');
+      return L10n.resolve(isZh).app_storage_is_unavailable_3f4f15;
     case 'file_too_large':
-      return trForBool(isZh, '安装包体积超过上限', 'APK exceeds size limit');
+      return L10n.resolve(isZh).apk_exceeds_size_limit_962d2c;
     case 'verify_error':
-      return trForBool(isZh, '校验安装包时出错', 'Failed to verify APK');
+      return L10n.resolve(isZh).failed_to_verify_apk_463c26;
     case 'install_failed':
-      return trForBool(isZh, '无法调起系统安装器', 'Could not launch the system installer');
+      return L10n.resolve(isZh).could_not_launch_the_system_installe_68cd72;
     case 'unsupported':
-      return trForBool(isZh, '当前平台不支持应用内安装', 'In-app install is not supported on this platform');
+      return L10n.resolve(isZh).in_app_install_is_not_supported_on_t_f03d3a;
     case 'cancelled':
-      return trForBool(isZh, '已取消下载', 'Download cancelled');
+      return L10n.resolve(isZh).download_cancelled_54dcd4;
     default:
       if (code.startsWith('http_')) {
         final status = code.substring(5);
-        return trForBoolArgs(isZh, '更新源返回 HTTP {0}', 'Update feed returned HTTP {0}', [status]);
+        return L10n.resolve(isZh).update_feed_returned_http_arg0_33f555(l10nArg(status));
       }
       return raw;
   }

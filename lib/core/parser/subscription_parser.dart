@@ -19,11 +19,11 @@ extension SubscriptionFormatLabel on SubscriptionFormat {
   String label(bool isZh) => switch (this) {
         SubscriptionFormat.base64 => 'Base64',
         SubscriptionFormat.singbox => 'sing-box',
-        SubscriptionFormat.singboxOutbounds => trForBool(isZh, 'sing-box 出站列表', 'sing-box outbounds'),
+        SubscriptionFormat.singboxOutbounds => L10n.resolve(isZh).sing_box_outbounds_3c531d,
         SubscriptionFormat.clash => 'Clash',
         SubscriptionFormat.clashProvider => 'Clash Provider',
-        SubscriptionFormat.shareLinks => trForBool(isZh, '分享链接', 'Share links'),
-        SubscriptionFormat.unknown => trForBool(isZh, '未知格式', 'Unknown'),
+        SubscriptionFormat.shareLinks => L10n.resolve(isZh).share_links_b3da2c,
+        SubscriptionFormat.unknown => L10n.resolve(isZh).unknown_be6df2,
       };
 }
 

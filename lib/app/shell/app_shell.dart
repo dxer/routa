@@ -20,23 +20,29 @@ import '../widgets/routa_widgets.dart';
 import '../widgets/update_dialog.dart';
 
 class _NavItem {
-  const _NavItem(this.icon, this.activeIcon, this.zh, this.en);
+  const _NavItem(this.icon, this.activeIcon, this.id);
   final IconData icon;
   final IconData activeIcon;
-  final String zh;
-  final String en;
-  String label(bool isZh) => trForBool(isZh, zh, en);
+  final String id;
+
+  String label(bool isZh) {
+    final l = L10n.resolve(isZh);
+    return switch (id) {
+      'connect' => l.nav_connect,
+      'proxies' => l.nav_proxies,
+      _ => l.nav_settings,
+    };
+  }
 }
 
 const _navItems = <_NavItem>[
   _NavItem(
     Icons.power_settings_new_outlined,
     Icons.power_settings_new_rounded,
-    '连接',
-    'Connect',
+    'connect',
   ),
-  _NavItem(Icons.hub_outlined, Icons.hub_rounded, '线路', 'Proxies'),
-  _NavItem(Icons.settings_outlined, Icons.settings_rounded, '设置', 'Settings'),
+  _NavItem(Icons.hub_outlined, Icons.hub_rounded, 'proxies'),
+  _NavItem(Icons.settings_outlined, Icons.settings_rounded, 'settings'),
 ];
 
 class AppShell extends ConsumerStatefulWidget {

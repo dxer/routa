@@ -1,3 +1,4 @@
+import '../l10n.dart';
 import 'routing.dart';
 
 class DnsPreset {
@@ -6,6 +7,20 @@ class DnsPreset {
   final String labelZh;
   final String labelEn;
   final String host;
+
+  String label(bool isZh) {
+    final l = L10n.resolve(isZh);
+    return switch (id) {
+      'cloudflare' => l.dns_cloudflare_label,
+      'google' => l.dns_google_label,
+      'quad9' => l.dns_quad9_label,
+      'custom' => l.dns_custom_label,
+      'ali' => l.dns_ali_label,
+      'dnspod' => l.dns_dnspod_label,
+      'system' => l.dns_system_label,
+      _ => isZh ? labelZh : labelEn,
+    };
+  }
 }
 
 class DnsPresets {

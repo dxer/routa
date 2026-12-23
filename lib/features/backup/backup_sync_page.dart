@@ -64,9 +64,9 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
         retention: retention,
       );
       _reloadSnapshots();
-      _toast(tr('已创建本地快照', 'Local snapshot created'));
+      _toast(L10n.current.local_snapshot_created_48c1ce);
     } catch (e) {
-      _toast(trArgs('创建快照失败：{0}', 'Snapshot failed: {0}', [e]));
+      _toast(L10n.current.snapshot_failed_arg0_b1d90a(l10nArg(e)));
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -74,16 +74,12 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
 
   Future<void> _restoreSnapshot(BackupSnapshot snap) async {
     if (_busy != null) return;
-    final isZh = context.isZh;
+    final isZh = (L10n.language == AppLanguage.zhHans);
     final ok = await showConfirmDialog(
       context,
-      title: tr('恢复此本地快照？', 'Restore this snapshot?'),
-      message: trArgs(
-        '{0} 的快照将覆盖当前配置（恢复前会再次保存当前状态）。',
-        'The snapshot from {0} will replace the current configuration (current state is snapshotted first).',
-        [_fmtTime(snap.modifiedAt)],
-      ),
-      confirmLabel: tr('恢复', 'Restore'),
+      title: L10n.current.restore_this_snapshot_ccd303,
+      message: L10n.current.the_snapshot_from_arg0_will_replace_9088b7(l10nArg(_fmtTime(snap.modifiedAt))),
+      confirmLabel: L10n.current.restore_649524,
       danger: true,
     );
     if (ok != true || !mounted) return;
@@ -103,9 +99,9 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     if (_busy != null) return;
     final ok = await showConfirmDialog(
       context,
-      title: tr('删除该快照？', 'Delete this snapshot?'),
+      title: L10n.current.delete_this_snapshot_ec1251,
       message: _fmtTime(snap.modifiedAt),
-      confirmLabel: tr('删除', 'Delete'),
+      confirmLabel: L10n.current.delete_7a8c3e,
       danger: true,
     );
     if (ok != true) return;
@@ -122,14 +118,14 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       final saved = await LocalDialog.saveTextFile(
         suggestedName: 'routa-backup.json',
         content: content,
-        title: tr('导出备份', 'Export backup'),
+        title: L10n.current.export_backup_1b0b8d,
       );
       if (saved != null && mounted) {
-        _toast(tr('已导出备份', 'Backup exported'));
+        _toast(L10n.current.backup_exported_07a4df);
       }
     } catch (e) {
       if (!mounted) return;
-      _toast(trArgs('导出失败：{0}', 'Export failed: {0}', [e]));
+      _toast(L10n.current.export_failed_arg0_1d063b(l10nArg(e)));
     }
   }
 
@@ -139,18 +135,18 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       return;
     }
     final text = await LocalDialog.pickTextFileContent(
-      title: tr('选择备份文件', 'Select backup'),
+      title: L10n.current.select_backup_7c4f23,
     );
     if (!mounted || text == null) return;
     if (text.trim().isEmpty) {
-      _toast(tr('文件内容为空', 'The selected file is empty'));
+      _toast(L10n.current.the_selected_file_is_empty_23576a);
       return;
     }
     final ok = await showConfirmDialog(
       context,
-      title: tr('恢复备份？', 'Restore backup?'),
-      message: tr('当前配置将被覆盖。', 'Current configuration will be replaced.'),
-      confirmLabel: tr('恢复', 'Restore'),
+      title: L10n.current.restore_backup_0b7086,
+      message: L10n.current.current_configuration_will_be_replac_70e61c,
+      confirmLabel: L10n.current.restore_649524,
       danger: true,
     );
     if (ok) {
@@ -173,8 +169,8 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
   Future<void> _editWebDavUrl(AppSettings settings) async {
     final value = await showSettingsTextPage(
       context: context,
-      title: tr('WebDAV 地址', 'WebDAV URL'),
-      label: tr('远端备份文件的完整地址', 'Full URL of the remote backup file'),
+      title: L10n.current.webdav_url_b89dce,
+      label: L10n.current.full_url_of_the_remote_backup_file_fe82d1,
       initial: settings.webDavUrl,
       hint: 'https://dav.example.com/remote.php/dav/files/me/routa/routa-backup.json',
       keyboardType: TextInputType.url,
@@ -187,8 +183,8 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
   Future<void> _editWebDavUsername(AppSettings settings) async {
     final value = await showSettingsTextPage(
       context: context,
-      title: tr('WebDAV 用户名', 'WebDAV username'),
-      label: tr('用户名（可留空）', 'Username (optional)'),
+      title: L10n.current.webdav_username_bbd6b8,
+      label: L10n.current.username_optional_7f6a02,
       initial: settings.webDavUsername,
     );
     if (value == null || !mounted) return;
@@ -198,8 +194,8 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
   Future<void> _editWebDavPassword(AppSettings settings) async {
     final result = await showSettingsTextPage(
       context: context,
-      title: tr('WebDAV 密码', 'WebDAV password'),
-      label: tr('密码（仅保存在本机）', 'Password (stored locally only)'),
+      title: L10n.current.webdav_password_314dcb,
+      label: L10n.current.password_stored_locally_only_2a4b62,
       initial: settings.webDavPassword,
       obscureText: true,
     );
@@ -218,7 +214,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     Future<void> Function(WebDavClient client, AppSettings settings) body,
   ) async {
     if (_busy != null) return;
-    final isZh = context.isZh;
+    final isZh = (L10n.language == AppLanguage.zhHans);
     final settings = ref.read(appControllerProvider).settings;
     if (settings.webDavUrl.trim().isEmpty) {
       _toast(localizeBackupError(BackupException('not_configured'), isZh));
@@ -238,7 +234,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
   Future<void> _testWebDav() {
     return _runWebDav('test', (client, settings) async {
       await client.testConnection();
-      _toast(tr('WebDAV 连接正常', 'WebDAV connection OK'));
+      _toast(L10n.current.webdav_connection_ok_71126c);
     });
   }
 
@@ -253,7 +249,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
             .copyWith(lastSyncEpochMs: DateTime.now().millisecondsSinceEpoch),
       );
       _reloadSnapshots();
-      _toast(tr('已上传到 WebDAV', 'Uploaded to WebDAV'));
+      _toast(L10n.current.uploaded_to_webdav_3c200c);
     });
   }
 
@@ -261,7 +257,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     return _runWebDav('restore', (client, settings) async {
       final remote = await client.download();
       if (remote == null) {
-        _toast(tr('云端还没有备份文件', 'No backup file exists on the server yet'));
+        _toast(L10n.current.no_backup_file_exists_on_the_server_a12e72);
         return;
       }
       final summary = BackupService.summarize(remote);
@@ -286,20 +282,18 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
   Future<bool?> _confirmRemoteRestore(BackupSummary summary) {
     return showConfirmDialog(
       context,
-      title: tr('从 WebDAV 恢复备份？', 'Restore backup from WebDAV?'),
-      message: trArgs(
-        '{0}\n将覆盖当前配置（恢复前会自动创建本地快照，且不含敏感凭据）。',
-        '{1}\nCurrent configuration will be replaced (a local snapshot is created first; secrets are excluded).',
-        [_summaryLabel(summary, true), _summaryLabel(summary, false)],
+      title: L10n.current.restore_backup_from_webdav_81e74e,
+      message: L10n.current.restore_webdav_confirm_arg0(
+        _summaryLabel(summary, (L10n.language == AppLanguage.zhHans)),
       ),
-      confirmLabel: tr('恢复', 'Restore'),
+      confirmLabel: L10n.current.restore_649524,
       danger: true,
     );
   }
 
   Future<void> _smartSyncWebDav() {
     return _runWebDav('sync', (client, settings) async {
-      final isZh = context.isZh;
+      final isZh = (L10n.language == AppLanguage.zhHans);
       final ctrl = ref.read(appControllerProvider.notifier);
       final localPayload = ctrl.buildBackupJson();
       final remote = await client.download();
@@ -312,17 +306,14 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
               .copyWith(lastSyncEpochMs: DateTime.now().millisecondsSinceEpoch),
         );
         _toast(
-          tr(
-            '云端没有备份，已上传本地配置',
-            'No remote backup yet; uploaded local configuration',
-          ),
+          L10n.current.no_remote_backup_yet_uploaded_local_5429f1,
         );
         return;
       }
       final summary = BackupService.summarize(remote);
       if (summary == null) throw BackupException('invalid_backup');
       if (BackupService.backupContentEquals(remote, localPayload)) {
-        _toast(tr('已同步，无需操作', 'Already in sync'));
+        _toast(L10n.current.already_in_sync_96c86c);
         return;
       }
       final localTime = _localModifiedTime();
@@ -335,20 +326,14 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
             summary,
             localTime,
             isZh,
-            reason: tr(
-              '云端与本地时间接近，请手动选择要保留的版本',
-              'Remote and local timestamps are close; choose which version to keep',
-            ),
+            reason: L10n.current.remote_and_local_timestamps_are_clos_0fb6c7,
           );
         } else if (diff > Duration.zero) {
           choice = await _askConflict(
             summary,
             localTime,
             isZh,
-            reason: tr(
-              '云端备份更新（时间戳优先）',
-              'Remote backup is newer (timestamp policy)',
-            ),
+            reason: L10n.current.remote_backup_is_newer_timestamp_pol_e338f9,
           );
         } else {
           await client.upload(localPayload);
@@ -362,7 +347,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
           );
           _reloadSnapshots();
           _toast(
-            tr('本地更新，已上传覆盖云端', 'Local backup is newer; uploaded to the server'),
+            L10n.current.local_backup_is_newer_uploaded_to_th_318ce6,
           );
           return;
         }
@@ -371,7 +356,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
           summary,
           localTime,
           isZh,
-          reason: tr('冲突策略为手动选择', 'Conflict policy is set to manual'),
+          reason: L10n.current.conflict_policy_is_set_to_manual_69afdb,
         );
       }
       if (!mounted || choice == null || choice == _SyncChoice.cancel) return;
@@ -396,7 +381,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
               .settings
               .copyWith(lastSyncEpochMs: DateTime.now().millisecondsSinceEpoch),
         );
-        _toast(tr('已用本地配置覆盖云端', 'Uploaded local configuration to the server'));
+        _toast(L10n.current.uploaded_local_configuration_to_the_30836b);
       }
     });
   }
@@ -423,7 +408,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
         return AlertDialog(
           scrollable: true,
           title: Text(
-            tr('同步冲突', 'Sync conflict'),
+            L10n.current.sync_conflict_541ec2,
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
           content: SizedBox(
@@ -438,49 +423,29 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 ),
                 const SizedBox(height: 12),
                 _CompareCard(
-                  title: tr('本地当前配置', 'This device'),
+                  title: L10n.current.this_device_78bcaf,
                   lines: [
-                    trArgs('修改时间：{0}', 'Modified: {0}', [_fmtTime(localTime)]),
-                    trArgs(
-                      '{0} 个订阅 · {1} 个节点',
-                      '{0} subscriptions · {1} nodes',
-                      [
-                        state.subscriptions.length,
-                        state.subscriptions.fold<int>(
+                    L10n.current.modified_arg0_583aaa(l10nArg(_fmtTime(localTime))),
+                    L10n.current.arg0_subscriptions_arg1_nodes_c366d4(l10nArg(state.subscriptions.length), l10nArg(state.subscriptions.fold<int>(
                           0,
                           (a, s) => a + s.nodes.length,
-                        ),
-                      ],
-                    ),
-                    trArgs('{0} 条自定义规则', '{0} custom rules', [
-                      state.customRules.length,
-                    ]),
+                        ))),
+                    L10n.current.arg0_custom_rules_cafa9a(l10nArg(state.customRules.length)),
                   ],
                 ),
                 const SizedBox(height: 8),
                 _CompareCard(
-                  title: tr('云端备份', 'Remote backup'),
+                  title: L10n.current.remote_backup_93d3f2,
                   lines: [
                     if (remote.exportedAt != null)
-                      trArgs('导出时间：{0}', 'Exported: {0}', [
-                        _fmtTime(remote.exportedAt!),
-                      ]),
-                    trArgs(
-                      '{0} 个订阅 · {1} 个节点',
-                      '{0} subscriptions · {1} nodes',
-                      [remote.subscriptionCount, remote.nodeCount],
-                    ),
-                    trArgs('{0} 条自定义规则', '{0} custom rules', [
-                      remote.ruleCount,
-                    ]),
+                      L10n.current.exported_arg0_cd26e1(l10nArg(_fmtTime(remote.exportedAt!))),
+                    L10n.current.arg0_subscriptions_arg1_nodes_c366d4(l10nArg(remote.subscriptionCount), l10nArg(remote.nodeCount)),
+                    L10n.current.arg0_custom_rules_cafa9a(l10nArg(remote.ruleCount)),
                   ],
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  tr(
-                    '恢复云端前会自动保存一份本地快照。',
-                    'A local snapshot is saved before restoring the remote backup.',
-                  ),
+                  L10n.current.a_local_snapshot_is_saved_before_res_b96e40,
                   style: TextStyle(fontSize: 11.5, color: p.muted),
                 ),
               ],
@@ -489,15 +454,15 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(_SyncChoice.cancel),
-              child: Text(tr('取消', 'Cancel')),
+              child: Text(L10n.current.cancel_029402),
             ),
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(_SyncChoice.uploadLocal),
-              child: Text(tr('用本地覆盖云端', 'Keep local')),
+              child: Text(L10n.current.keep_local_78e4fd),
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(_SyncChoice.restoreRemote),
-              child: Text(tr('用云端恢复', 'Use remote')),
+              child: Text(L10n.current.use_remote_8bdcbd),
             ),
           ],
         );
@@ -507,7 +472,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
 
   Future<void> _shareViaLan() async {
     if (_busy != null) return;
-    final isZh = context.isZh;
+    final isZh = (L10n.language == AppLanguage.zhHans);
     setState(() => _busy = 'share');
     LanShareSession? session;
     try {
@@ -536,7 +501,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
 
   Future<void> _importViaLan() async {
     if (_busy != null) return;
-    final isZh = context.isZh;
+    final isZh = (L10n.language == AppLanguage.zhHans);
     final url = await showEditorPage<String>(
       context,
       (_) => const _LanImportSheet(),
@@ -551,13 +516,11 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       if (!mounted) return;
       final ok = await showConfirmDialog(
         context,
-        title: tr('恢复局域网的备份？', 'Restore LAN backup?'),
-        message: trArgs(
-          '{0}\n将覆盖当前配置（恢复前会自动创建本地快照）。',
-          '{1}\nCurrent configuration will be replaced (a local snapshot is created first).',
-          [_summaryLabel(summary, true), _summaryLabel(summary, false)],
+        title: L10n.current.restore_lan_backup_160421,
+        message: L10n.current.restore_lan_confirm_arg0(
+          _summaryLabel(summary, (L10n.language == AppLanguage.zhHans)),
         ),
-        confirmLabel: tr('恢复', 'Restore'),
+        confirmLabel: L10n.current.restore_649524,
         danger: true,
       );
       if (ok != true || !mounted) return;
@@ -571,18 +534,17 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
   }
 
   String _summaryLabel(BackupSummary summary, bool isZh) {
+    final l = L10n.resolve(isZh);
     final when = summary.exportedAt == null
         ? ''
         : _fmtTime(summary.exportedAt!);
-    if (isZh) {
-      return [
-        if (when.isNotEmpty) '导出时间：$when',
-        '${summary.subscriptionCount} 个订阅 · ${summary.nodeCount} 个节点 · ${summary.ruleCount} 条自定义规则',
-      ].join('\n');
-    }
     return [
-      if (when.isNotEmpty) 'Exported: $when',
-      '${summary.subscriptionCount} subscriptions · ${summary.nodeCount} nodes · ${summary.ruleCount} custom rules',
+      if (when.isNotEmpty) l.backup_exported_time_arg0(l10nArg(when)),
+      l.backup_summary_counts_arg0_arg1_arg2(
+        l10nArg(summary.subscriptionCount),
+        l10nArg(summary.nodeCount),
+        l10nArg(summary.ruleCount),
+      ),
     ].join('\n');
   }
 
@@ -599,14 +561,14 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     final webDav = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(title: tr('WebDAV 同步', 'WebDAV sync')),
+        SectionHeader(title: L10n.current.webdav_sync_752f9c),
         SettingsGroup(
           children: [
             SettingRow(
               icon: Icons.cloud_outlined,
-              title: tr('远端文件地址', 'Remote file URL'),
+              title: L10n.current.remote_file_url_876581,
               subtitle: settings.webDavUrl.trim().isEmpty
-                  ? tr('未配置', 'Not configured')
+                  ? L10n.current.not_configured_0ece3a
                   : settings.webDavUrl.trim(),
               monoSubtitle: true,
               onTap: () => _editWebDavUrl(settings),
@@ -618,9 +580,9 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
             ),
             SettingRow(
               icon: Icons.person_outline_rounded,
-              title: tr('用户名', 'Username'),
+              title: L10n.current.username_5cc1ad,
               subtitle: settings.webDavUsername.trim().isEmpty
-                  ? tr('未设置', 'Not set')
+                  ? L10n.current.not_set_e6d99b
                   : settings.webDavUsername.trim(),
               onTap: () => _editWebDavUsername(settings),
               trailing: Icon(
@@ -631,9 +593,9 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
             ),
             SettingRow(
               icon: Icons.lock_outline_rounded,
-              title: tr('密码', 'Password'),
+              title: L10n.current.password_35f7ff,
               subtitle: settings.webDavPassword.isEmpty
-                  ? tr('未设置', 'Not set')
+                  ? L10n.current.not_set_e6d99b
                   : '••••••••',
               onTap: () => _editWebDavPassword(settings),
               trailing: Icon(
@@ -644,19 +606,16 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
             ),
             SettingRow(
               icon: Icons.sync_alt_rounded,
-              title: tr('冲突策略', 'Conflict policy'),
-              subtitle: tr(
-                '本地与云端不一致时如何处理',
-                'What to do when local and remote differ',
-              ),
+              title: L10n.current.conflict_policy_6aa19e,
+              subtitle: L10n.current.what_to_do_when_local_and_remote_dif_37a212,
               bottom: SettingsSegmented<String>(
                 expand: true,
                 value: settings.syncConflictPolicy == 'manual'
                     ? 'manual'
                     : 'timestamp',
                 options: [
-                  ('timestamp', tr('时间戳优先', 'Newest wins')),
-                  ('manual', tr('每次询问', 'Ask me')),
+                  ('timestamp', L10n.current.newest_wins_87bb58),
+                  ('manual', L10n.current.ask_me_c43ee0),
                 ],
                 onChanged: (v) =>
                     _update(settings.copyWith(syncConflictPolicy: v)),
@@ -675,27 +634,27 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 runSpacing: 10,
                 children: [
                   RoutaButton(
-                    label: tr('测试连接', 'Test'),
+                    label: L10n.current.test_88e146,
                     variant: RoutaButtonVariant.tonal,
                     busy: _busy == 'test',
                     onPressed: busy ? null : _testWebDav,
                   ),
                   RoutaButton(
-                    label: tr('上传到云端', 'Upload'),
+                    label: L10n.current.upload_392181,
                     icon: Icons.cloud_upload_outlined,
                     variant: RoutaButtonVariant.tonal,
                     busy: _busy == 'upload',
                     onPressed: busy ? null : _uploadWebDav,
                   ),
                   RoutaButton(
-                    label: tr('从云端恢复', 'Restore'),
+                    label: L10n.current.restore_ec3f63,
                     icon: Icons.cloud_download_outlined,
                     variant: RoutaButtonVariant.tonal,
                     busy: _busy == 'restore',
                     onPressed: busy ? null : _restoreWebDav,
                   ),
                   RoutaButton(
-                    label: tr('智能同步', 'Smart sync'),
+                    label: L10n.current.smart_sync_3424a9,
                     icon: Icons.sync_rounded,
                     busy: _busy == 'sync',
                     onPressed: busy ? null : _smartSyncWebDav,
@@ -705,16 +664,13 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
               if (lastSync != null) ...[
                 const SizedBox(height: 14),
                 Text(
-                  trArgs('上次同步：{0}', 'Last synced: {0}', [_fmtTime(lastSync)]),
+                  L10n.current.last_synced_arg0_965546(l10nArg(_fmtTime(lastSync))),
                   style: TextStyle(fontSize: 12.5, color: p.textSecondary),
                 ),
               ],
               const SizedBox(height: 10),
               Text(
-                tr(
-                  '备份会自动剔除 Tailscale Auth Key 与 WebDAV 密码，只保留在本机。',
-                  'Backups strip the Tailscale auth key and WebDAV password; they stay on this device.',
-                ),
+                L10n.current.backups_strip_the_tailscale_auth_key_53e010,
                 style: TextStyle(
                   fontSize: 12.5,
                   color: p.textSecondary,
@@ -731,7 +687,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 20),
-        SectionHeader(title: tr('局域网 · 二维码互传', 'LAN · QR transfer')),
+        SectionHeader(title: L10n.current.lan_qr_transfer_52f9ad),
         RoutaCard(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -756,10 +712,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(
-                      tr(
-                        '两台设备连接同一 Wi-Fi，一台生成二维码/链接，另一台扫码或粘贴链接即可恢复。分享链接 5 分钟内有效且只能使用一次。',
-                        'Connect both devices to the same Wi-Fi: one device shows a QR/link, the other scans or pastes it to restore. Links expire in 5 minutes and work once.',
-                      ),
+                      L10n.current.connect_both_devices_to_the_same_wi_c6a25e,
                       style: TextStyle(
                         fontSize: 13,
                         height: 1.45,
@@ -775,13 +728,13 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 runSpacing: 10,
                 children: [
                   RoutaButton(
-                    label: tr('分享当前配置', 'Share this device'),
+                    label: L10n.current.share_this_device_7d8958,
                     icon: Icons.qr_code_2_rounded,
                     busy: _busy == 'share',
                     onPressed: busy ? null : _shareViaLan,
                   ),
                   RoutaButton(
-                    label: tr('从另一台设备导入', 'Import from device'),
+                    label: L10n.current.import_from_device_4e97c6,
                     icon: Icons.qr_code_scanner_rounded,
                     variant: RoutaButtonVariant.tonal,
                     busy: _busy == 'lan-import',
@@ -799,7 +752,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 20),
-        SectionHeader(title: tr('本地自动备份', 'Local snapshots')),
+        SectionHeader(title: L10n.current.local_snapshots_db9ca3),
         RoutaCard(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -809,7 +762,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 children: [
                   Expanded(
                     child: Text(
-                      tr('保留份数', 'Keep'),
+                      L10n.current.keep_b09c3b,
                       style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w500,
@@ -829,10 +782,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
               ),
               const SizedBox(height: 12),
               Text(
-                tr(
-                  '启动时自动创建快照（12 小时间隔），恢复配置前也会自动保存一份。',
-                  'Snapshots are created at launch (12 h throttle) and before any restore.',
-                ),
+                L10n.current.snapshots_are_created_at_launch_12_h_78889e,
                 style: TextStyle(
                   fontSize: 12.5,
                   height: 1.4,
@@ -841,7 +791,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
               ),
               const SizedBox(height: 14),
               RoutaButton(
-                label: tr('立即备份', 'Snapshot now'),
+                label: L10n.current.snapshot_now_a2fbd8,
                 icon: Icons.save_outlined,
                 variant: RoutaButtonVariant.tonal,
                 expand: true,
@@ -854,7 +804,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 18),
                   child: Text(
-                    tr('暂无本地快照', 'No local snapshots yet'),
+                    L10n.current.no_local_snapshots_yet_c90aaa,
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, color: p.textSecondary),
                   ),
@@ -904,7 +854,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                           ),
                         ),
                         IconButton(
-                          tooltip: tr('恢复此快照', 'Restore snapshot'),
+                          tooltip: L10n.current.restore_snapshot_c8eecd,
                           onPressed: busy ? null : () => _restoreSnapshot(snap),
                           icon: Icon(
                             Icons.restore_rounded,
@@ -913,7 +863,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                           ),
                         ),
                         IconButton(
-                          tooltip: tr('删除此快照', 'Delete snapshot'),
+                          tooltip: L10n.current.delete_snapshot_768c35,
                           onPressed: busy ? null : () => _deleteSnapshot(snap),
                           icon: Icon(
                             Icons.delete_outline_rounded,
@@ -934,16 +884,13 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 18),
-        SectionHeader(title: tr('文件备份', 'Backup files')),
+        SectionHeader(title: L10n.current.backup_files_52a0a3),
         SettingsGroup(
           children: [
             SettingRow(
               icon: Icons.file_download_outlined,
-              title: tr('导出配置', 'Export backup'),
-              subtitle: tr(
-                '保存 JSON 备份到本机或云盘',
-                'Save a JSON backup to local files or cloud storage',
-              ),
+              title: L10n.current.export_backup_5b5902,
+              subtitle: L10n.current.save_a_json_backup_to_local_files_or_7dd7a8,
               onTap: busy ? null : _exportBackup,
               trailing: Icon(
                 Icons.chevron_right_rounded,
@@ -953,11 +900,8 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
             ),
             SettingRow(
               icon: Icons.file_upload_outlined,
-              title: tr('导入备份', 'Import backup'),
-              subtitle: tr(
-                '从 JSON 文件恢复配置',
-                'Restore configuration from a JSON file',
-              ),
+              title: L10n.current.import_backup_c0012e,
+              subtitle: L10n.current.restore_configuration_from_a_json_fi_e5bf0a,
               onTap: busy ? null : _importBackup,
               trailing: Icon(
                 Icons.chevron_right_rounded,
@@ -967,11 +911,8 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
             ),
             SettingRow(
               icon: Icons.content_paste_go_rounded,
-              title: tr('粘贴备份文本', 'Paste backup JSON'),
-              subtitle: tr(
-                '手动粘贴 JSON 内容恢复',
-                'Restore by pasting JSON manually',
-              ),
+              title: L10n.current.paste_backup_json_f8a9b4,
+              subtitle: L10n.current.restore_by_pasting_json_manually_36a535,
               onTap: busy ? null : _openPasteBackup,
               trailing: Icon(
                 Icons.chevron_right_rounded,
@@ -985,7 +926,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     );
 
     return RoutaSubpageScaffold(
-      title: tr('备份与同步', 'Backup & sync'),
+      title: L10n.current.backup_sync_7d97f4,
       maxWidth: 820,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
@@ -1023,9 +964,9 @@ class _PasteBackupPageState extends ConsumerState<_PasteBackupPage> {
     if (_busy || _ctrl.text.trim().isEmpty) return;
     final ok = await showConfirmDialog(
       context,
-      title: tr('恢复备份？', 'Restore backup?'),
-      message: tr('当前配置将被覆盖。', 'Current configuration will be replaced.'),
-      confirmLabel: tr('恢复', 'Restore'),
+      title: L10n.current.restore_backup_0b7086,
+      message: L10n.current.current_configuration_will_be_replac_70e61c,
+      confirmLabel: L10n.current.restore_649524,
       danger: true,
     );
     if (ok != true || !mounted) return;
@@ -1042,9 +983,9 @@ class _PasteBackupPageState extends ConsumerState<_PasteBackupPage> {
   Widget build(BuildContext context) {
     final p = context.palette;
     return RoutaSubpageScaffold(
-      title: tr('导入备份文本', 'Paste backup JSON'),
+      title: L10n.current.paste_backup_json_37292c,
       bottom: RoutaButton(
-        label: tr('恢复', 'Restore'),
+        label: L10n.current.restore_649524,
         icon: Icons.restore_rounded,
         expand: true,
         busy: _busy,
@@ -1057,10 +998,7 @@ class _PasteBackupPageState extends ConsumerState<_PasteBackupPage> {
             children: [
               Expanded(
                 child: Text(
-                  tr(
-                    '粘贴之前导出的 JSON 备份内容；恢复前会自动保存当前快照。',
-                    'Paste a previously exported JSON backup. A snapshot of the current state is saved first.',
-                  ),
+                  L10n.current.paste_a_previously_exported_json_bac_07d022,
                   style: TextStyle(
                     fontSize: 13,
                     color: p.textSecondary,
@@ -1078,7 +1016,7 @@ class _PasteBackupPageState extends ConsumerState<_PasteBackupPage> {
                   }
                 },
                 icon: const Icon(Icons.content_paste_rounded, size: 18),
-                label: Text(tr('粘贴', 'Paste')),
+                label: Text(L10n.current.paste_3ac5c3),
               ),
             ],
           ),
@@ -1089,7 +1027,7 @@ class _PasteBackupPageState extends ConsumerState<_PasteBackupPage> {
             minLines: 8,
             style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
             decoration: InputDecoration(
-              hintText: tr('粘贴 JSON 备份…', 'Paste JSON backup…'),
+              hintText: L10n.current.paste_json_backup_8b8ff1,
             ),
           ),
         ],
@@ -1157,14 +1095,14 @@ class _LanShareSheet extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    tr('局域网分享配置', 'Share over LAN'),
+                    L10n.current.share_over_lan_8cd285,
                     style: context.texts.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
                 IconButton(
-                  tooltip: tr('关闭', 'Close'),
+                  tooltip: L10n.current.close_3d24bb,
                   onPressed: () => Navigator.of(context).pop(),
                   icon: Icon(Icons.close_rounded, color: p.muted),
                 ),
@@ -1172,10 +1110,7 @@ class _LanShareSheet extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              tr(
-                '用另一台设备在「备份与同步 → 从另一台设备导入」扫码或粘贴下面的链接：',
-                'On the other device use Backup & sync → Import from device to scan or paste this link:',
-              ),
+              L10n.current.on_the_other_device_use_backup_sync_2514ab,
               style: TextStyle(
                 fontSize: 12,
                 height: 1.4,
@@ -1218,13 +1153,13 @@ class _LanShareSheet extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: tr('复制链接', 'Copy link'),
+                    tooltip: L10n.current.copy_link_23ece7,
                     visualDensity: VisualDensity.compact,
                     onPressed: () async {
                       await Clipboard.setData(ClipboardData(text: session.url));
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(tr('已复制链接', 'Link copied'))),
+                          SnackBar(content: Text(L10n.current.link_copied_8953e8)),
                         );
                       }
                     },
@@ -1250,14 +1185,8 @@ class _LanShareSheet extends StatelessWidget {
                     Expanded(
                       child: Text(
                         fetched
-                            ? (tr(
-                                '对方已获取备份，等待其确认恢复。',
-                                'The other device fetched the backup and will ask to restore.',
-                              ))
-                            : (tr(
-                                '等待连接… 链接 5 分钟内有效且只能使用一次。',
-                                'Waiting… Link is valid for 5 minutes and single-use.',
-                              )),
+                            ? (L10n.current.the_other_device_fetched_the_backup_0d19c8)
+                            : (L10n.current.waiting_link_is_valid_for_5_minutes_9a8a47),
                         style: TextStyle(
                           fontSize: 12,
                           color: fetched ? p.success : p.muted,
@@ -1295,14 +1224,14 @@ class _LanImportSheetState extends State<_LanImportSheet> {
   void _submit() {
     final url = _ctrl.text.trim();
     if (url.isEmpty) {
-      setState(() => _error = tr('请输入分享链接', 'Enter the share link'));
+      setState(() => _error = L10n.current.enter_the_share_link_d78bf0);
       return;
     }
     final uri = Uri.tryParse(url);
     if (uri == null ||
         !(uri.scheme == 'http' || uri.scheme == 'https') ||
         uri.host.isEmpty) {
-      setState(() => _error = tr('链接格式无效', 'Invalid link'));
+      setState(() => _error = L10n.current.invalid_link_279ee2);
       return;
     }
     Navigator.of(context).pop(url);
@@ -1323,14 +1252,14 @@ class _LanImportSheetState extends State<_LanImportSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    tr('从另一台设备导入', 'Import from another device'),
+                    L10n.current.import_from_another_device_fbcba7,
                     style: context.texts.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
                 IconButton(
-                  tooltip: tr('关闭', 'Close'),
+                  tooltip: L10n.current.close_3d24bb,
                   onPressed: () => Navigator.of(context).pop(),
                   icon: Icon(Icons.close_rounded, color: p.muted),
                 ),
@@ -1339,7 +1268,7 @@ class _LanImportSheetState extends State<_LanImportSheet> {
             const SizedBox(height: 6),
             if (Platform.isAndroid) ...[
               RoutaButton(
-                label: tr('扫描二维码', 'Scan QR code'),
+                label: L10n.current.scan_qr_code_d1f5f2,
                 icon: Icons.qr_code_scanner_rounded,
                 expand: true,
                 onPressed: () async {
@@ -1353,7 +1282,7 @@ class _LanImportSheetState extends State<_LanImportSheet> {
               ),
               const SizedBox(height: 12),
               Text(
-                tr('或粘贴分享链接', 'Or paste the share link'),
+                L10n.current.or_paste_the_share_link_981cfc,
                 style: TextStyle(fontSize: 12, color: p.muted),
               ),
               const SizedBox(height: 8),
@@ -1363,7 +1292,7 @@ class _LanImportSheetState extends State<_LanImportSheet> {
               keyboardType: TextInputType.url,
               style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
               decoration: InputDecoration(
-                labelText: tr('分享链接', 'Share link'),
+                labelText: L10n.current.share_link_6829e9,
                 hintText: 'http://192.168.x.x:port/routa/...',
               ),
               onSubmitted: (_) => _submit(),
@@ -1377,14 +1306,14 @@ class _LanImportSheetState extends State<_LanImportSheet> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 RoutaButton(
-                  label: tr('取消', 'Cancel'),
+                  label: L10n.current.cancel_029402,
                   variant: RoutaButtonVariant.ghost,
                   compact: true,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
                 const SizedBox(width: 8),
                 RoutaButton(
-                  label: tr('导入', 'Import'),
+                  label: L10n.current.import_2b96bb,
                   compact: true,
                   onPressed: _submit,
                 ),

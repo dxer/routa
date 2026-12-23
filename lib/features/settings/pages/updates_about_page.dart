@@ -30,7 +30,7 @@ class _UpdatesAboutPageState extends ConsumerState<UpdatesAboutPage> {
     }
     final message = state.checkError != null
         ? localizeUpdateError(state.checkError!, isZh)
-        : tr('已是最新版本', 'You are up to date');
+        : context.l10n.you_are_up_to_date_e063c4;
     showSettingsSnack(context, message);
   }
 
@@ -38,11 +38,8 @@ class _UpdatesAboutPageState extends ConsumerState<UpdatesAboutPage> {
     final settings = ref.read(appControllerProvider).settings;
     final value = await showSettingsTextPage(
       context: context,
-      title: tr('更新源地址', 'Update feed URL'),
-      label: tr(
-        'GitHub Releases API 或 JSON 清单（留空禁用）',
-        'GitHub Releases API or manifest JSON (empty to disable)',
-      ),
+      title: context.l10n.update_feed_url_16d122,
+      label: context.l10n.github_releases_api_or_manifest_json_679778,
       initial: settings.updateFeedUrl,
       hint: 'https://api.github.com/repos/<owner>/<repo>/releases/latest',
       keyboardType: TextInputType.url,
@@ -67,25 +64,21 @@ class _UpdatesAboutPageState extends ConsumerState<UpdatesAboutPage> {
       updateControllerProvider.select((s) => s.available?.version),
     );
     return RoutaSubpageScaffold(
-      title: tr('更新与关于', 'Updates & about'),
+      title: context.l10n.updates_about_f96fc3,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          SectionHeader(title: tr('应用更新', 'App updates')),
+          SectionHeader(title: context.l10n.app_updates_e08dff),
           SettingsGroup(
             children: [
               SettingRow(
                 icon: Icons.system_update_alt_rounded,
-                title: tr('检查更新', 'Check for updates'),
+                title: context.l10n.check_for_updates_e34a4a,
                 subtitle: updateChecking
-                    ? tr('正在检查…', 'Checking…')
+                    ? context.l10n.checking_0ce063
                     : offeredVersion != null
-                    ? trArgs('发现新版本 v{0}', 'New version v{0} available', [
-                        offeredVersion,
-                      ])
-                    : trArgs('当前 v{0} · 点按检查', 'Current v{0} · tap to check', [
-                        appVersionName ?? '1.0.0',
-                      ]),
+                    ? context.l10n.new_version_v_arg0_available_919b02(l10nArg(offeredVersion))
+                    : context.l10n.current_v_arg0_tap_to_check_245808(l10nArg(appVersionName ?? '1.0.0')),
                 onTap: updateChecking ? null : _checkUpdate,
                 trailing: updateChecking
                     ? const SizedBox(
@@ -101,11 +94,8 @@ class _UpdatesAboutPageState extends ConsumerState<UpdatesAboutPage> {
               ),
               SettingRow(
                 icon: Icons.sync_rounded,
-                title: tr('自动检查更新', 'Auto check for updates'),
-                subtitle: tr(
-                  '每 24 小时最多一次，需先配置更新源',
-                  'At most once per 24 h, requires a feed URL',
-                ),
+                title: context.l10n.auto_check_for_updates_9f2fd1,
+                subtitle: context.l10n.at_most_once_per_24_h_requires_a_fee_8f4349,
                 trailing: Switch(
                   value: settings.autoCheckUpdate,
                   onChanged: (v) => updateSettings(
@@ -116,9 +106,9 @@ class _UpdatesAboutPageState extends ConsumerState<UpdatesAboutPage> {
               ),
               SettingRow(
                 icon: Icons.link_rounded,
-                title: tr('更新源地址', 'Update feed URL'),
+                title: context.l10n.update_feed_url_16d122,
                 subtitle: settings.updateFeedUrl.trim().isEmpty
-                    ? tr('未配置', 'Not configured')
+                    ? context.l10n.not_configured_0ece3a
                     : settings.updateFeedUrl.trim(),
                 monoSubtitle: true,
                 onTap: _editFeedUrl,
@@ -131,7 +121,7 @@ class _UpdatesAboutPageState extends ConsumerState<UpdatesAboutPage> {
             ],
           ),
           const SizedBox(height: 20),
-          SectionHeader(title: tr('关于', 'About')),
+          SectionHeader(title: context.l10n.about_11b2a4),
           RoutaCard(
             padding: const EdgeInsets.all(20),
             child: Row(
@@ -162,10 +152,7 @@ class _UpdatesAboutPageState extends ConsumerState<UpdatesAboutPage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        tr(
-                          'GPLv3 · 基于 hiddify-sing-box · 零遥测',
-                          'GPLv3 · hiddify-sing-box · No telemetry',
-                        ),
+                        context.l10n.gplv3_hiddify_sing_box_no_telemetry_a48c53,
                         style: TextStyle(
                           fontSize: 12.5,
                           color: p.textSecondary,
@@ -184,11 +171,8 @@ class _UpdatesAboutPageState extends ConsumerState<UpdatesAboutPage> {
             children: [
               SettingNavRow(
                 icon: Icons.privacy_tip_outlined,
-                title: tr('隐私说明', 'Privacy policy'),
-                subtitle: tr(
-                  '无遥测 · 数据仅保存在本机 · 权限用途',
-                  'No telemetry · local-only data · permissions',
-                ),
+                title: context.l10n.privacy_policy_09b498,
+                subtitle: context.l10n.no_telemetry_local_only_data_permiss_769d76,
                 onTap: () => Navigator.of(context).push<void>(
                   MaterialPageRoute(builder: (_) => const PrivacyPage()),
                 ),

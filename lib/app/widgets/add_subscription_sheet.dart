@@ -60,7 +60,7 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
       if (parsed.badLine != null) {
         setState(() {
           _busy = false;
-          _headersError = trArgs('请求头第 {0} 行格式应为 Key: Value', 'Header line {0} must be Key: Value', [parsed.badLine]);
+          _headersError = context.l10n.header_line_arg0_must_be_key_value_573757(l10nArg(parsed.badLine));
         });
         return;
       }
@@ -80,7 +80,7 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
   }
 
   Future<void> _pickFile() async {
-    final content = await LocalDialog.pickTextFileContent(title: context.tr('选择文件', 'Select file'));
+    final content = await LocalDialog.pickTextFileContent(title: context.l10n.select_file_6c9680);
     if (!mounted || content == null) return;
     _payloadCtrl.text = content;
     if (_mode != 1) setState(() => _mode = 1);
@@ -110,10 +110,10 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
             Row(
               children: [
                 Expanded(
-                  child: Text(tr('添加订阅', 'Add subscription'), style: context.texts.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  child: Text(context.l10n.add_subscription_6c35d6, style: context.texts.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
                 ),
                 IconButton(
-                  tooltip: tr('关闭', 'Close'),
+                  tooltip: context.l10n.close_3d24bb,
                   onPressed: () => Navigator.of(context).pop(),
                   icon: Icon(Icons.close_rounded, color: p.muted),
                 ),
@@ -123,13 +123,13 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
             _ModeTabs(
               mode: _mode,
               onChanged: (i) => setState(() => _mode = i),
-              labels: [tr('订阅链接', 'URL'), tr('粘贴 / 文件', 'Paste / File')],
+              labels: [context.l10n.url_a78d26, context.l10n.paste_file_9f4016],
             ),
             const SizedBox(height: 14),
             TextField(
               controller: _nameCtrl,
               decoration: InputDecoration(
-                labelText: tr('名称（可选）', 'Name (optional)'),
+                labelText: context.l10n.name_optional_34306c,
               ),
             ),
             const SizedBox(height: 10),
@@ -150,7 +150,7 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
                 child: TextButton.icon(
                   onPressed: () => setState(() => _advanced = !_advanced),
                   icon: Icon(_advanced ? Icons.expand_less_rounded : Icons.tune_rounded, size: 17),
-                  label: Text(tr('抓取设置（可选）', 'Fetch settings (optional)')),
+                  label: Text(context.l10n.fetch_settings_optional_a3c5f7),
                 ),
               ),
               if (_advanced) ...[
@@ -158,7 +158,7 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
                   controller: _uaCtrl,
                   decoration: InputDecoration(
                     labelText: 'User-Agent',
-                    hintText: tr('留空则自动尝试常见客户端', 'Auto-detect when empty'),
+                    hintText: context.l10n.auto_detect_when_empty_58fbb7,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -168,7 +168,7 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
                   minLines: 2,
                   style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12.5, height: 1.35),
                   decoration: InputDecoration(
-                    labelText: tr('请求头（每行 Key: Value）', 'Headers (Key: Value per line)'),
+                    labelText: context.l10n.headers_key_value_per_line_c1ee20,
                     hintText: 'X-Token: ...\nReferer: https://...',
                   ),
                 ),
@@ -192,7 +192,7 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
               Row(
                 children: [
                   RoutaButton(
-                    label: tr('粘贴', 'Paste'),
+                    label: context.l10n.paste_3ac5c3,
                     icon: Icons.content_paste_rounded,
                     variant: RoutaButtonVariant.tonal,
                     compact: true,
@@ -200,7 +200,7 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
                   ),
                   const SizedBox(width: 8),
                   RoutaButton(
-                    label: tr('文件', 'File'),
+                    label: context.l10n.file_858dbb,
                     icon: Icons.folder_open_rounded,
                     variant: RoutaButtonVariant.tonal,
                     compact: true,
@@ -211,7 +211,7 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
             ],
             const SizedBox(height: 10),
             Text(
-              tr('支持 Base64 · sing-box · Clash · Provider · VLESS · TUIC 等', 'Base64 · sing-box · Clash · Provider · VLESS · TUIC'),
+              context.l10n.base64_sing_box_clash_provider_vless_0e3edf,
               style: TextStyle(fontSize: 11.5, color: p.muted),
             ),
             const SizedBox(height: 16),
@@ -219,13 +219,13 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 RoutaButton(
-                  label: tr('取消', 'Cancel'),
+                  label: context.l10n.cancel_029402,
                   variant: RoutaButtonVariant.ghost,
                   onPressed: _busy ? null : () => Navigator.of(context).pop(),
                 ),
                 const SizedBox(width: 8),
                 RoutaButton(
-                  label: tr('导入', 'Import'),
+                  label: context.l10n.import_2b96bb,
                   busy: _busy || importing,
                   onPressed: _busy ? null : _submit,
                 ),

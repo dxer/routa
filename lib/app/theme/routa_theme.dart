@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n.dart';
+
 /// Semantic color tokens for Routa's Material 3 interface.
 @immutable
 class RoutaPalette extends ThemeExtension<RoutaPalette> {
@@ -210,6 +212,17 @@ class AccentChoice {
   final String labelZh;
   final String labelEn;
   final Color color;
+
+  String label(bool isZh) {
+    final l = L10n.resolve(isZh);
+    return switch (key) {
+      'obsidian' => l.accent_obsidian,
+      'emerald' => l.accent_emerald,
+      'cobalt' => l.accent_cobalt,
+      'amber' => l.accent_amber,
+      _ => isZh ? labelZh : labelEn,
+    };
+  }
 }
 
 class RoutaTheme {

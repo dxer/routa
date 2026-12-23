@@ -366,7 +366,9 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
       if (result.nodes.isEmpty) {
         final detail = result.warnings.take(2).join('; ');
         _notify(
-          _ta('订阅解析失败{0}', 'Failed to parse subscription{1}', [detail.isEmpty ? '' : '：$detail', detail.isEmpty ? '' : ': $detail']),
+          _l10n.subscription_parse_failed_arg0(
+            detail.isEmpty ? '' : (_isZh ? '：$detail' : ': $detail'),
+          ),
           error: true,
         );
         return false;
@@ -396,20 +398,20 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
       if (clash.groups > 0 || clash.rules > 0) _scheduleRuntimeApply();
       final fmt = result.format.label(_isZh);
       final clashText = clash.groups > 0 || clash.rules > 0
-          ? _ta(' · 导入 {0} 个节点组 / {1} 条规则', ' · imported {0} groups / {1} rules', [clash.groups, clash.rules])
+          ? _l10n.imported_arg0_groups_arg1_rules_22fdf7(l10nArg(clash.groups), l10nArg(clash.rules))
           : '';
       _notify(
-        _ta('已添加「{0}」· {1} · {2} 个节点{3}', 'Added "{0}" · {1} · {2} nodes{3}', [name, fmt, sub.nodes.length, clashText]),
+        _l10n.added_arg0_arg1_arg2_nodes_arg3_b4d7c1(l10nArg(name), l10nArg(fmt), l10nArg(sub.nodes.length), l10nArg(clashText)),
       );
       return true;
     } on SubscriptionFetchException catch (e) {
       _notify(
-        _ta('订阅下载失败：{0}', 'Download failed: {0}', [e.message]),
+        _l10n.download_failed_arg0_e74afd(l10nArg(e.message)),
         error: true,
       );
       return false;
     } catch (e) {
-      _notify(_ta('订阅导入失败：{0}', 'Import failed: {0}', [e]), error: true);
+      _notify(_l10n.import_failed_arg0_7ac73f(l10nArg(e)), error: true);
       return false;
     } finally {
       state = state.copyWith(importing: false);
@@ -418,7 +420,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
 
   Future<bool> importPayload(String payload, {String? customName}) async {
     if (payload.trim().isEmpty) {
-      _notify(_t('内容为空', 'Payload is empty'), error: true);
+      _notify(_l10n.payload_is_empty_a347a8, error: true);
       return false;
     }
     if (state.importing) return false;
@@ -428,7 +430,9 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
       if (result.nodes.isEmpty) {
         final detail = result.warnings.take(2).join('; ');
         _notify(
-          _ta('未识别到可用节点{0}', 'No supported nodes found{1}', [detail.isEmpty ? '' : '：$detail', detail.isEmpty ? '' : ': $detail']),
+          _l10n.no_supported_nodes_arg0(
+            detail.isEmpty ? '' : (_isZh ? '：$detail' : ': $detail'),
+          ),
           error: true,
         );
         return false;
@@ -438,7 +442,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
           '${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
       final rawName = (customName != null && customName.trim().isNotEmpty)
           ? customName.trim()
-          : _ta('导入 {0}', 'Imported {0}', [stamp]);
+          : _l10n.imported_arg0_0b8e4d(l10nArg(stamp));
       final name = _uniqueSubscriptionName(rawName);
       final storedNodes = _dedupeNodeNames(result.nodes);
       final sub = Subscription(
@@ -455,12 +459,12 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
       final skipped = result.warnings.length + clash.skipped;
       final warnText = skipped == 0
           ? ''
-          : _ta('（跳过 {0} 项）', ' ({0} skipped)', [skipped]);
+          : _l10n.arg0_skipped_3e89df(l10nArg(skipped));
       final clashText = clash.groups > 0 || clash.rules > 0
-          ? _ta(' · 导入 {0} 个节点组 / {1} 条规则', ' · imported {0} groups / {1} rules', [clash.groups, clash.rules])
+          ? _l10n.imported_arg0_groups_arg1_rules_22fdf7(l10nArg(clash.groups), l10nArg(clash.rules))
           : '';
       _notify(
-        _ta('已导入「{0}」· {1} · {2} 个节点{3}{4}', 'Imported "{0}" · {1} · {2} nodes{3}{4}', [name, fmt, sub.nodes.length, clashText, warnText]),
+        _l10n.imported_arg0_arg1_arg2_nodes_arg3_a_8ca514(l10nArg(name), l10nArg(fmt), l10nArg(sub.nodes.length), l10nArg(clashText), l10nArg(warnText)),
       );
       return true;
     } finally {
@@ -476,7 +480,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
       (s) => s.kind == SubscriptionKind.demo,
     );
     if (existing) {
-      _notify(_t('示例订阅已存在', 'Demo subscription already exists'));
+      _notify(_l10n.demo_subscription_already_exists_b3bf4c);
       return;
     }
     final links = <String>[
@@ -491,17 +495,14 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
         .toList();
     final sub = Subscription(
       id: newId('sub'),
-      name: _uniqueSubscriptionName(_t('示例节点（离线）', 'Demo nodes (offline)')),
+      name: _uniqueSubscriptionName(_l10n.demo_nodes_offline_e3ba1c),
       kind: SubscriptionKind.demo,
       nodes: nodes,
       updatedAt: DateTime.now(),
     );
     _appendSubscription(sub);
     _notify(
-      _t(
-        '已载入示例数据：仅用于预览界面与分流，节点不可连接',
-        'Demo data loaded: UI and routing preview only, nodes are not connectable',
-      ),
+      _l10n.demo_data_loaded_ui_and_routing_prev_c36f6e,
     );
   }
 
@@ -529,7 +530,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
     );
     _persist();
     _scheduleRuntimeApply();
-    _notify(_t('已删除订阅', 'Subscription removed'));
+    _notify(_l10n.subscription_removed_337f96);
   }
 
   /// Effective node pool for an arbitrary persisted configuration snapshot.
@@ -663,10 +664,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
     if (sub.url == null) {
       if (!silent) {
         _notify(
-          _t(
-            '本地导入的订阅无法在线更新',
-            'Locally imported subscriptions cannot be refreshed',
-          ),
+          _l10n.locally_imported_subscriptions_canno_a2de45,
           error: true,
         );
       }
@@ -683,7 +681,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
         _markSubscriptionUpdateFailure(id, detail);
         if (!silent) {
           _notify(
-            _t('更新失败：订阅中没有可用节点', 'Update failed: no supported nodes'),
+            _l10n.update_failed_no_supported_nodes_18e4a8,
             error: true,
           );
         }
@@ -747,7 +745,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
       _persist();
       if (!silent) {
         _notify(
-          _ta('已更新「{0}」· {1} 个节点', 'Updated "{0}" · {1} nodes', [sub.name, nodes.length]),
+          _l10n.updated_arg0_arg1_nodes_951851(l10nArg(sub.name), l10nArg(nodes.length)),
         );
       }
       if (apply) _scheduleRuntimeApply();
@@ -756,7 +754,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
       final message = e.toString();
       _markSubscriptionUpdateFailure(id, message);
       if (!silent) {
-        _notify(_ta('更新失败：{0}', 'Update failed: {0}', [e]), error: true);
+        _notify(_l10n.update_failed_arg0_c53be5(l10nArg(e)), error: true);
       } else {
         _engine.appendLog(
           'warning',
@@ -850,7 +848,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
       subs.add(
         Subscription(
           id: newId('sub'),
-          name: _uniqueSubscriptionName(_t('手动节点', 'Manual nodes')),
+          name: _uniqueSubscriptionName(_l10n.manual_nodes_6fa609),
           kind: SubscriptionKind.manual,
           nodes: [prepared],
           updatedAt: DateTime.now(),
@@ -865,7 +863,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
     state = state.copyWith(subscriptions: subs);
     _persist();
     _scheduleRuntimeApply();
-    _notify(_ta('已添加节点 {0}', 'Node {0} added', [name]));
+    _notify(_l10n.node_arg0_added_5c8f2f(l10nArg(name)));
   }
 
   /// Replaces an existing node (by tag) while keeping its subscription slot and
@@ -924,7 +922,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
     );
     _persist();
     _scheduleRuntimeApply();
-    _notify(_ta('已更新节点 {0}', 'Node {0} updated', [renamedTo]));
+    _notify(_l10n.node_arg0_updated_8676cb(l10nArg(renamedTo)));
   }
 
   /// Removes a single node from its subscription. Empty manual subscriptions
@@ -969,7 +967,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
     );
     _persist();
     _scheduleRuntimeApply();
-    _notify(_ta('已删除节点 {0}', 'Node {0} removed', [tag]));
+    _notify(_l10n.node_arg0_removed_43274a(l10nArg(tag)));
   }
 
   Future<void> updateAllSubscriptions() async {
@@ -977,7 +975,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
     final remote = state.subscriptions.where((s) => s.url != null).toList();
     if (remote.isEmpty) {
       _notify(
-        _t('没有可更新的远程订阅', 'No remote subscriptions to update'),
+        _l10n.no_remote_subscriptions_to_update_7d8fbf,
         error: true,
       );
       return;
@@ -1004,8 +1002,8 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
     _scheduleRuntimeApply();
     _notify(
       failed == 0
-          ? _ta('已更新 {0} 个订阅', 'Updated {0} subscriptions', [ok])
-          : _ta('更新完成：成功 {0}，失败 {1}', 'Updated {0}, failed {1}', [ok, failed]),
+          ? _l10n.updated_arg0_subscriptions_6d5a50(l10nArg(ok))
+          : _l10n.updated_arg0_failed_arg1_b7d60b(l10nArg(ok), l10nArg(failed)),
       error: ok == 0,
     );
   }

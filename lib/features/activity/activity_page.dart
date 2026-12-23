@@ -88,7 +88,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            trArgs('已复制 {0} 条日志', 'Copied {0} lines', [logs.length]),
+            context.l10n.copied_arg0_lines_2945ef(l10nArg(logs.length)),
           ),
         ),
       );
@@ -103,11 +103,11 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     final saved = await LocalDialog.saveTextFile(
       suggestedName: name,
       content: text,
-      title: tr('导出日志', 'Export logs'),
+      title: context.l10n.export_logs_2b7388,
     );
     if (mounted && saved != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(trArgs('已导出：{0}', 'Exported: {0}', [saved]))),
+        SnackBar(content: Text(context.l10n.exported_arg0_4e2a01(l10nArg(saved)))),
       );
     }
   }
@@ -152,7 +152,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     final actions = switch (_tab) {
       0 => [
         IconButton(
-          tooltip: _paused ? (tr('继续刷新', 'Resume')) : (tr('暂停刷新', 'Pause')),
+          tooltip: _paused ? (context.l10n.resume_26df87) : (context.l10n.pause_298b17),
           onPressed: () {
             hapticSelect();
             setState(() {
@@ -174,7 +174,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         ),
         if (connected && telemetry.connections.isNotEmpty)
           IconButton(
-            tooltip: tr('断开全部', 'Close all'),
+            tooltip: context.l10n.close_all_32d073,
             onPressed: controller.closeAllConnections,
             icon: Icon(Icons.link_off_rounded, size: 21, color: p.danger),
           ),
@@ -182,7 +182,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       1 => [
         if (telemetry.connectionHistory.isNotEmpty)
           IconButton(
-            tooltip: tr('清空历史', 'Clear history'),
+            tooltip: context.l10n.clear_history_04877b,
             onPressed: controller.clearConnectionHistory,
             icon: Icon(
               Icons.delete_sweep_outlined,
@@ -193,12 +193,12 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       ],
       _ => [
         IconButton(
-          tooltip: tr('复制', 'Copy'),
+          tooltip: context.l10n.copy_77a3d4,
           onPressed: visibleLogs.isEmpty ? null : () => _copyLogs(visibleLogs),
           icon: Icon(Icons.copy_rounded, size: 19, color: p.textSecondary),
         ),
         IconButton(
-          tooltip: tr('导出', 'Export'),
+          tooltip: context.l10n.export_5391de,
           onPressed: visibleLogs.isEmpty
               ? null
               : () => _exportLogs(state, visibleLogs),
@@ -209,7 +209,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           ),
         ),
         IconButton(
-          tooltip: tr('清空', 'Clear'),
+          tooltip: context.l10n.clear_ded32a,
           onPressed: telemetry.logs.isEmpty ? null : controller.clearLogs,
           icon: Icon(
             Icons.delete_sweep_outlined,
@@ -248,7 +248,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                               ),
                             )
                           : null,
-                      title: tr('活动与日志', 'Activity & logs'),
+                      title: context.l10n.activity_logs_324fb4,
                       actions: actions,
                     )
                   else
@@ -264,13 +264,9 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                     index: _tab,
                     onChanged: (i) => setState(() => _tab = i),
                     labels: [
-                      trArgs('活跃 ({0})', 'Active ({0})', [
-                        telemetry.connections.length,
-                      ]),
-                      trArgs('历史 ({0})', 'History ({0})', [
-                        telemetry.connectionHistory.length,
-                      ]),
-                      trArgs('日志 ({0})', 'Logs ({0})', [telemetry.logs.length]),
+                      context.l10n.active_arg0_d1eafd(l10nArg(telemetry.connections.length)),
+                      context.l10n.history_arg0_b7551e(l10nArg(telemetry.connectionHistory.length)),
+                      context.l10n.logs_arg0_d726dd(l10nArg(telemetry.logs.length)),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -338,7 +334,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           controller: _connSearchCtrl,
           onChanged: (v) => setState(() => _connQuery = v),
           decoration: InputDecoration(
-            hintText: tr('筛选域名 / 规则 / 节点', 'Filter host / rule / node'),
+            hintText: context.l10n.filter_host_rule_node_3548b4,
             prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.muted),
             suffixIcon: _connQuery.isEmpty
                 ? null
@@ -363,7 +359,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
-                  tr('已暂停刷新，列表不会自动变化', 'Refresh paused — the list is frozen'),
+                  context.l10n.refresh_paused_the_list_is_frozen_15f48b,
                   style: TextStyle(
                     fontSize: 11.5,
                     color: p.accent,
@@ -388,15 +384,12 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                               ? Icons.hourglass_empty_rounded
                               : Icons.power_off_rounded),
                     title: showHistory
-                        ? (tr('暂无历史连接', 'No connection history'))
+                        ? (context.l10n.no_connection_history_1ca47c)
                         : (connected
-                              ? (tr('暂无活跃连接', 'No connections'))
-                              : (tr('未连接', 'Disconnected'))),
+                              ? (context.l10n.no_connections_405d1f)
+                              : (context.l10n.disconnected_2bdc29)),
                     description: showHistory
-                        ? (tr(
-                            '已关闭的连接会保留最近 200 条，可随时补建分流规则',
-                            'The last 200 closed connections stay here for quick rules',
-                          ))
+                        ? (context.l10n.the_last_200_closed_connections_stay_9698e6)
                         : '',
                   ),
                 )
@@ -406,7 +399,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                         child: EmptyState(
                           compact: true,
                           icon: Icons.search_off_rounded,
-                          title: tr('无匹配历史', 'No matching history'),
+                          title: context.l10n.no_matching_history_f2110f,
                         ),
                       )
                     : ListView.separated(
@@ -431,7 +424,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                         child: EmptyState(
                           compact: true,
                           icon: Icons.search_off_rounded,
-                          title: tr('无匹配连接', 'No matches'),
+                          title: context.l10n.no_matches_2fdc89,
                         ),
                       )
                     : ListView.separated(
@@ -488,7 +481,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         Row(
           children: [
             Text(
-              tr('内核日志级别', 'Core log level'),
+              context.l10n.core_log_level_733a5b,
               style: TextStyle(
                 fontSize: 11.5,
                 color: p.muted,
@@ -515,7 +508,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           controller: _logSearchCtrl,
           onChanged: (v) => setState(() => _logQuery = v),
           decoration: InputDecoration(
-            hintText: tr('搜索日志', 'Search logs'),
+            hintText: context.l10n.search_logs_318d0b,
             prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.muted),
             suffixIcon: _logQuery.isEmpty
                 ? null
@@ -547,7 +540,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                     child: EmptyState(
                       compact: true,
                       icon: Icons.terminal_rounded,
-                      title: tr('暂无日志', 'No logs'),
+                      title: context.l10n.no_logs_a7a14b,
                     ),
                   )
                 : ListView.builder(
@@ -686,7 +679,7 @@ class _LevelFilter extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final levels = [
-      ('all', tr('全部', 'All')),
+      ('all', context.l10n.all_c719bd),
       ('info', 'Info'),
       ('warning', 'Warn'),
       ('error', 'Error'),
@@ -771,7 +764,7 @@ class _ConnectionTile extends StatelessWidget {
                     Text(
                       closedAt == null
                           ? formatDuration(elapsed)
-                          : '${context.tr('关闭于', 'closed')} ${_fmtTime(closedAt!)}',
+                          : '${context.l10n.closed_cb6b28} ${_fmtTime(closedAt!)}',
                       style: TextStyle(
                         fontSize: 11,
                         color: p.muted,
@@ -833,7 +826,7 @@ class _ConnectionTile extends StatelessWidget {
           ),
           if (onClose != null)
             IconButton(
-              tooltip: context.tr('断开', 'Close'),
+              tooltip: context.l10n.close_d3c4e4,
               visualDensity: VisualDensity.compact,
               onPressed: onClose,
               icon: Icon(Icons.close_rounded, size: 17, color: p.muted),
@@ -927,7 +920,7 @@ class _ConnectionActionsSheet extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        tr('快捷分流', 'Quick rule'),
+                        context.l10n.quick_rule_b3a2a1,
                         style: context.texts.titleLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -957,7 +950,7 @@ class _ConnectionActionsSheet extends ConsumerWidget {
             action(
               Icons.link_off_rounded,
               p.success,
-              tr('始终直连', 'Always direct'),
+              context.l10n.always_direct_efa015,
               () => controller.addRuleForConnection(
                 c,
                 const RouteTarget(TargetKind.direct),
@@ -966,7 +959,7 @@ class _ConnectionActionsSheet extends ConsumerWidget {
             action(
               Icons.shield_outlined,
               p.accent,
-              tr('始终代理', 'Always proxy'),
+              context.l10n.always_proxy_b3f2ca,
               () => controller.addRuleForConnection(
                 c,
                 const RouteTarget(TargetKind.proxy),
@@ -975,7 +968,7 @@ class _ConnectionActionsSheet extends ConsumerWidget {
             action(
               Icons.auto_awesome_rounded,
               p.accent,
-              tr('自动优选', 'Auto select'),
+              context.l10n.auto_select_ee3d97,
               () => controller.addRuleForConnection(
                 c,
                 const RouteTarget(TargetKind.auto),
@@ -984,7 +977,7 @@ class _ConnectionActionsSheet extends ConsumerWidget {
             action(
               Icons.block_rounded,
               p.danger,
-              tr('始终拦截', 'Always reject'),
+              context.l10n.always_reject_9c6bca,
               () => controller.addRuleForConnection(
                 c,
                 const RouteTarget(TargetKind.reject),
@@ -992,7 +985,7 @@ class _ConnectionActionsSheet extends ConsumerWidget {
             ),
             _TargetPickerAction(
               icon: Icons.alt_route_rounded,
-              title: tr('选择指定节点 / 节点组…', 'Choose node / group…'),
+              title: context.l10n.choose_node_group_043119,
               onPicked: (target) {
                 controller.addRuleForConnection(c, target);
                 Navigator.of(context).pop();
@@ -1003,9 +996,7 @@ class _ConnectionActionsSheet extends ConsumerWidget {
                 (androidSdk == null || androidSdk! >= 29))
               _TargetPickerAction(
                 icon: Icons.apps_rounded,
-                title: trArgs('按应用分流：{0}…', 'Per-app rule: {0}…', [
-                  c.processLabel,
-                ]),
+                title: context.l10n.per_app_rule_arg0_be2b52(l10nArg(c.processLabel)),
                 onPicked: (target) {
                   controller.upsertAppRule(
                     identifier: c.process,
@@ -1019,7 +1010,7 @@ class _ConnectionActionsSheet extends ConsumerWidget {
             if (state.scenes.isNotEmpty) ...[
               const SizedBox(height: 10),
               Text(
-                tr('归入场景', 'Add to scene'),
+                context.l10n.add_to_scene_82a7a9,
                 style: TextStyle(
                   fontSize: 12,
                   color: p.muted,

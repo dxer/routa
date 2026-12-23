@@ -109,10 +109,10 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                             icon: Icon(Icons.arrow_back_rounded, color: p.text),
                           )
                         : null,
-                    title: tr('分流', 'Routing'),
+                    title: context.l10n.routing_94d905,
                     actions: [
                       IconButton(
-                        tooltip: tr('规则集 (.srs)', 'Rule-sets (.srs)'),
+                        tooltip: context.l10n.rule_sets_srs_4698e1,
                         onPressed: () => _showRuleSetsDialog(context, ref),
                         icon: Icon(
                           Icons.dataset_outlined,
@@ -121,7 +121,7 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                         ),
                       ),
                       IconButton(
-                        tooltip: tr('应用分流', 'Per-app rule'),
+                        tooltip: context.l10n.per_app_rule_791e44,
                         onPressed: () => showAppRuleEditorSheet(context, ref),
                         icon: Icon(
                           Icons.apps_rounded,
@@ -130,7 +130,7 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                         ),
                       ),
                       PopupMenuButton<String>(
-                        tooltip: tr('新建', 'New'),
+                        tooltip: context.l10n.new_1b7a56,
                         onSelected: (v) {
                           if (v == 'rule') {
                             showRuleEditorSheet(context, ref);
@@ -148,15 +148,15 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                         itemBuilder: (_) => [
                           PopupMenuItem(
                             value: 'rule',
-                            child: Text(tr('新建自定义规则', 'New rule')),
+                            child: Text(context.l10n.new_rule_1b0ced),
                           ),
                           PopupMenuItem(
                             value: 'app',
-                            child: Text(tr('新建应用分流', 'New app rule')),
+                            child: Text(context.l10n.new_app_rule_d74fa5),
                           ),
                           PopupMenuItem(
                             value: 'scene',
-                            child: Text(tr('新建场景卡片', 'New scene')),
+                            child: Text(context.l10n.new_scene_f0d5e0),
                           ),
                         ],
                       ),
@@ -175,10 +175,7 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                   ),
                   const SizedBox(height: 18),
                   SectionHeader(
-                    title: trArgs('场景 ({0}/{1})', 'Scenes ({0}/{1})', [
-                      enabledScenes,
-                      state.scenes.length,
-                    ]),
+                    title: context.l10n.scenes_arg0_arg1_f1ce1b(l10nArg(enabledScenes), l10nArg(state.scenes.length)),
                     trailing: TextButton.icon(
                       onPressed: () => showSceneEditorSheet(context, ref),
                       style: TextButton.styleFrom(
@@ -191,7 +188,7 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                       ),
                       icon: const Icon(Icons.add_rounded, size: 16),
                       label: Text(
-                        tr('新建', 'New'),
+                        context.l10n.new_1b7a56,
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
@@ -244,10 +241,7 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                   ),
                   const SizedBox(height: 20),
                   SectionHeader(
-                    title: trArgs('自定义规则 ({0}/{1})', 'Custom rules ({0}/{1})', [
-                      enabledRules,
-                      state.customRules.length,
-                    ]),
+                    title: context.l10n.custom_rules_arg0_arg1_0e3ac8(l10nArg(enabledRules), l10nArg(state.customRules.length)),
                     trailing: TextButton.icon(
                       onPressed: () => showRuleEditorSheet(context, ref),
                       style: TextButton.styleFrom(
@@ -262,7 +256,7 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                       ),
                       icon: const Icon(Icons.add_rounded, size: 16),
                       label: Text(
-                        tr('添加', 'Add'),
+                        context.l10n.add_22e278,
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
@@ -277,19 +271,19 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                       child: Row(
                         children: [
                           _RuleFilterChip(
-                            label: tr('全部', 'All'),
+                            label: context.l10n.all_c719bd,
                             active: _ruleFilter == 'all',
                             onTap: () => setState(() => _ruleFilter = 'all'),
                           ),
                           const SizedBox(width: 6),
                           _RuleFilterChip(
-                            label: tr('域名与 IP', 'Domain / IP'),
+                            label: context.l10n.domain_ip_6a33c4,
                             active: _ruleFilter == 'domain',
                             onTap: () => setState(() => _ruleFilter = 'domain'),
                           ),
                           const SizedBox(width: 6),
                           _RuleFilterChip(
-                            label: tr('应用分流', 'Per-app'),
+                            label: context.l10n.per_app_177110,
                             active: _ruleFilter == 'app',
                             onTap: () => setState(() => _ruleFilter = 'app'),
                           ),
@@ -311,7 +305,7 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              tr('暂无自定义规则', 'No custom rules'),
+                              context.l10n.no_custom_rules_4f8bee,
                               style: TextStyle(
                                 fontSize: 13.5,
                                 color: p.textSecondary,
@@ -319,7 +313,7 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                             ),
                           ),
                           RoutaButton(
-                            label: tr('应用分流', 'App rule'),
+                            label: context.l10n.app_rule_9387fa,
                             variant: RoutaButtonVariant.outline,
                             compact: true,
                             onPressed: () =>
@@ -332,7 +326,7 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                     RoutaCard(
                       padding: const EdgeInsets.all(14),
                       child: Text(
-                        tr('该筛选下暂无规则', 'No rules match this filter'),
+                        context.l10n.no_rules_match_this_filter_f3d6a9,
                         style: TextStyle(fontSize: 13, color: p.muted),
                       ),
                     )
@@ -457,7 +451,7 @@ class _InspectorCard extends StatelessWidget {
                     fontSize: 13,
                   ),
                   decoration: InputDecoration(
-                    hintText: tr('输入域名或 IP 检测分流', 'Inspect domain or IP'),
+                    hintText: context.l10n.inspect_domain_or_ip_0c18c2,
                     prefixIcon: Icon(
                       Icons.travel_explore_rounded,
                       size: 18,
@@ -478,7 +472,7 @@ class _InspectorCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               RoutaButton(
-                label: tr('检测', 'Test'),
+                label: context.l10n.test_5da0ed,
                 compact: true,
                 onPressed: () => onInspect(controller.text),
               ),
@@ -533,7 +527,7 @@ class _InspectorCard extends StatelessWidget {
           if (invalid) ...[
             const SizedBox(height: 8),
             Text(
-              tr('请输入有效域名或 IP', 'Enter a valid domain or IP'),
+              context.l10n.enter_a_valid_domain_or_ip_2ad9db,
               style: TextStyle(fontSize: 12, color: p.danger),
             ),
           ] else if (verdict != null) ...[
@@ -558,13 +552,13 @@ class _RouteChain extends StatelessWidget {
     final visual = targetVisual(context, verdict.target, state);
 
     final String matchText = switch (verdict.stage) {
-      'custom' => tr('自定义规则', 'Custom rule'),
-      'scene-inline' => verdict.scene?.title(isZh) ?? (tr('场景', 'Scene')),
+      'custom' => context.l10n.custom_rule_0ae27e,
+      'scene-inline' => verdict.scene?.title(isZh) ?? (context.l10n.scene_30372c),
       'scene-ruleset' => '${verdict.scene?.title(isZh) ?? ''} (.srs)',
-      'runtime' => tr('应用/进程规则（运行时判定）', 'App/process rule (runtime)'),
-      'final' => tr('兜底策略', 'Final'),
-      'global' => tr('全局模式', 'Global'),
-      _ => tr('直连模式', 'Direct'),
+      'runtime' => context.l10n.app_process_rule_runtime_d7799e,
+      'final' => context.l10n.final_ce9607,
+      'global' => context.l10n.global_fa0fe5,
+      _ => context.l10n.direct_d8d734,
     };
 
     return Container(
@@ -900,11 +894,11 @@ class _RuleTile extends StatelessWidget {
                 }
               },
               itemBuilder: (_) => [
-                PopupMenuItem(value: 'edit', child: Text(tr('编辑', 'Edit'))),
+                PopupMenuItem(value: 'edit', child: Text(context.l10n.edit_bfb34d)),
                 PopupMenuItem(
                   value: 'delete',
                   child: Text(
-                    tr('删除', 'Delete'),
+                    context.l10n.delete_7a8c3e,
                     style: TextStyle(color: p.danger),
                   ),
                 ),
@@ -976,7 +970,7 @@ class _FinalPolicyCard extends StatelessWidget {
           const SizedBox(width: 14),
           Expanded(
             child: Text(
-              tr('兜底策略', 'Final policy'),
+              context.l10n.final_policy_a9685b,
               style: TextStyle(
                 fontWeight: FontWeight.w500,
                 fontSize: 15,
@@ -1038,10 +1032,7 @@ class _RuleSetsSheet extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    trArgs('规则集 ({0}/{1})', 'Rule-sets ({0}/{1})', [
-                      available,
-                      total,
-                    ]),
+                    context.l10n.rule_sets_arg0_arg1_d10bae(l10nArg(available), l10nArg(total)),
                     style: context.texts.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -1050,7 +1041,7 @@ class _RuleSetsSheet extends ConsumerWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: tr('添加自定义 .srs', 'Add custom .srs'),
+                  tooltip: context.l10n.add_custom_srs_f02afd,
                   onPressed: () =>
                       _showAddCustomRuleSetDialog(context, controller),
                   icon: Icon(
@@ -1060,7 +1051,7 @@ class _RuleSetsSheet extends ConsumerWidget {
                   ),
                 ),
                 RoutaButton(
-                  label: tr('更新', 'Update'),
+                  label: context.l10n.update_7b0944,
                   icon: Icons.cloud_download_outlined,
                   variant: RoutaButtonVariant.tonal,
                   compact: true,
@@ -1097,22 +1088,22 @@ class _RuleSetsSheet extends ConsumerWidget {
                   'ok' => (
                     Icons.check_circle_rounded,
                     p.accent,
-                    tr('已缓存', 'Cached'),
+                    context.l10n.cached_bf4c60,
                   ),
                   'downloading' => (
                     Icons.downloading_rounded,
                     p.warning,
-                    tr('下载中', 'Loading'),
+                    context.l10n.loading_0afa9b,
                   ),
                   'failed' => (
                     Icons.error_outline_rounded,
                     p.danger,
-                    tr('失败', 'Failed'),
+                    context.l10n.failed_ac788a,
                   ),
                   _ => (
                     Icons.cloud_download_outlined,
                     p.muted,
-                    tr('未缓存', 'Remote'),
+                    context.l10n.remote_a0867d,
                   ),
                 };
                 return Container(
@@ -1148,7 +1139,7 @@ class _RuleSetsSheet extends ConsumerWidget {
                                 if (isCustom) ...[
                                   const SizedBox(width: 6),
                                   RoutaPill(
-                                    label: tr('自定义', 'Custom'),
+                                    label: context.l10n.custom_2fc91a,
                                     color: p.accent,
                                     fontSize: 9.5,
                                   ),
@@ -1179,17 +1170,14 @@ class _RuleSetsSheet extends ConsumerWidget {
                       ),
                       if (isCustom)
                         IconButton(
-                          tooltip: tr('删除', 'Delete'),
+                          tooltip: context.l10n.delete_7a8c3e,
                           visualDensity: VisualDensity.compact,
                           onPressed: () async {
                             final ok = await showConfirmDialog(
                               context,
-                              title: tr('删除自定义规则集？', 'Delete custom rule-set?'),
-                              message: tr(
-                                '引用该规则集的场景将自动解除绑定。',
-                                'Scenes referencing it will be unbound.',
-                              ),
-                              confirmLabel: tr('删除', 'Delete'),
+                              title: context.l10n.delete_custom_rule_set_209c63,
+                              message: context.l10n.scenes_referencing_it_will_be_unboun_4bfa17,
+                              confirmLabel: context.l10n.delete_7a8c3e,
                               danger: true,
                             );
                             if (ok) controller.removeCustomRuleSet(id);
@@ -1251,10 +1239,7 @@ class _CustomRuleSetDialogState extends State<_CustomRuleSetDialog> {
         (uri.scheme != 'http' && uri.scheme != 'https') ||
         uri.host.isEmpty) {
       setState(
-        () => _error = tr(
-          '请输入有效的 http(s) .srs 链接',
-          'Enter a valid http(s) .srs URL',
-        ),
+        () => _error = context.l10n.enter_a_valid_http_s_srs_url_b1a57e,
       );
       return;
     }
@@ -1265,9 +1250,9 @@ class _CustomRuleSetDialogState extends State<_CustomRuleSetDialog> {
   Widget build(BuildContext context) {
     final p = context.palette;
     return RoutaSubpageScaffold(
-      title: tr('添加自定义规则集', 'Add custom rule-set'),
+      title: context.l10n.add_custom_rule_set_8608f1,
       bottom: RoutaButton(
-        label: tr('添加并下载', 'Add & download'),
+        label: context.l10n.add_download_c34429,
         icon: Icons.download_rounded,
         expand: true,
         onPressed: _submit,
@@ -1279,8 +1264,8 @@ class _CustomRuleSetDialogState extends State<_CustomRuleSetDialog> {
             controller: _nameCtrl,
             autofocus: true,
             decoration: InputDecoration(
-              labelText: tr('名称（可选）', 'Name (optional)'),
-              hintText: tr('例如 我的流媒体规则', 'e.g. My streaming rules'),
+              labelText: context.l10n.name_optional_34306c,
+              hintText: context.l10n.e_g_my_streaming_rules_2ba480,
             ),
           ),
           const SizedBox(height: 14),
@@ -1301,10 +1286,7 @@ class _CustomRuleSetDialogState extends State<_CustomRuleSetDialog> {
           ],
           const SizedBox(height: 12),
           Text(
-            tr(
-              '支持任意远程二进制 .srs 规则集，添加后自动下载并可绑定到场景。',
-              'Any remote binary .srs rule-set; it will be downloaded and can be bound to scenes.',
-            ),
+            context.l10n.any_remote_binary_srs_rule_set_it_wi_fba32f,
             style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.45),
           ),
         ],

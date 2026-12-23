@@ -146,8 +146,29 @@ class SceneCard {
   final List<RuleMatcher> matchers;
   final List<String> ruleSetIds;
 
-  String title(bool isZh) => trForBool(isZh, titleZh, titleEn);
-  String description(bool isZh) => trForBool(isZh, descriptionZh, descriptionEn);
+  String title(bool isZh) {
+    final l = L10n.resolve(isZh);
+    return switch (id) {
+      'ai' => l.scene_ai_title,
+      'dev' => l.scene_dev_title,
+      'streaming' => l.scene_streaming_title,
+      'cn-lan' => l.scene_cn_lan_title,
+      'ads' => l.scene_ads_title,
+      _ => isZh ? titleZh : titleEn,
+    };
+  }
+
+  String description(bool isZh) {
+    final l = L10n.resolve(isZh);
+    return switch (id) {
+      'ai' => l.scene_ai_desc,
+      'dev' => l.scene_dev_desc,
+      'streaming' => l.scene_streaming_desc,
+      'cn-lan' => l.scene_cn_lan_desc,
+      'ads' => l.scene_ads_desc,
+      _ => isZh ? descriptionZh : descriptionEn,
+    };
+  }
 
   SceneCard copyWith({
     String? titleZh,

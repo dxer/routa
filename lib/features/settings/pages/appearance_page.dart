@@ -28,23 +28,23 @@ class _AppearancePageState extends ConsumerState<AppearancePage> {
     final settings = ref.watch(appControllerProvider.select((s) => s.settings));
     final controller = ref.read(appControllerProvider.notifier);
     return RoutaSubpageScaffold(
-      title: tr('外观与语言', 'Appearance & language'),
+      title: context.l10n.appearance_language_298fc3,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          SectionHeader(title: tr('外观', 'Appearance')),
+          SectionHeader(title: context.l10n.appearance_ba689f),
           SettingsGroup(
             children: [
               SettingRow(
                 icon: Icons.brightness_6_outlined,
-                title: tr('主题', 'Theme'),
+                title: context.l10n.theme_99fb78,
                 bottom: SettingsSegmented<String>(
                   expand: true,
                   value: settings.themeMode,
                   options: [
-                    ('system', tr('跟随系统', 'System')),
-                    ('light', tr('浅色', 'Light')),
-                    ('dark', tr('深色', 'Dark')),
+                    ('system', context.l10n.system_aa847a),
+                    ('light', context.l10n.light_4bc350),
+                    ('dark', context.l10n.dark_be475f),
                   ],
                   onChanged: (v) =>
                       updateSettings(ref, settings.copyWith(themeMode: v)),
@@ -62,11 +62,8 @@ class _AppearancePageState extends ConsumerState<AppearancePage> {
                       if (supportsDynamic)
                         SettingRow(
                           icon: Icons.auto_awesome_outlined,
-                          title: tr('动态取色', 'Dynamic color'),
-                          subtitle: tr(
-                            '跟随系统壁纸与主题色',
-                            'Match your wallpaper and system colors',
-                          ),
+                          title: context.l10n.dynamic_color_234e5b,
+                          subtitle: context.l10n.match_your_wallpaper_and_system_colo_d31c18,
                           trailing: Switch(
                             value: settings.dynamicColor,
                             onChanged: (v) => updateSettings(
@@ -78,7 +75,7 @@ class _AppearancePageState extends ConsumerState<AppearancePage> {
                       if (!useDynamic)
                         SettingRow(
                           icon: Icons.palette_outlined,
-                          title: tr('品牌强调色', 'Brand accent'),
+                          title: context.l10n.brand_accent_bb0311,
                           bottom: Padding(
                             padding: const EdgeInsets.only(top: 4, left: 2),
                             child: Wrap(
@@ -87,7 +84,7 @@ class _AppearancePageState extends ConsumerState<AppearancePage> {
                               children: [
                                 for (final option in RoutaPalette.accentOptions)
                                   Tooltip(
-                                    message: tr(option.labelZh, option.labelEn),
+                                    message: option.label(context.isZh),
                                     child: InkWell(
                                       customBorder: const CircleBorder(),
                                       onTap: () => updateSettings(
@@ -137,12 +134,12 @@ class _AppearancePageState extends ConsumerState<AppearancePage> {
             ],
           ),
           const SizedBox(height: 20),
-          SectionHeader(title: tr('语言', 'Language')),
+          SectionHeader(title: context.l10n.language_b91d33),
           SettingsGroup(
             children: [
               SettingRow(
                 icon: Icons.translate_rounded,
-                title: tr('界面语言', 'Language'),
+                title: context.l10n.language_a5760f,
                 bottom: SettingsSegmented<String>(
                   expand: true,
                   value: settings.language,
