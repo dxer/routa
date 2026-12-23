@@ -134,7 +134,9 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 )
                 try {
                     val v = libboxVersion()
-                    if (v.isNotEmpty()) RoutaVpnState.coreVersion = v
+                    if (v.isNotBlank()) {
+                        RoutaVpnState.updateCoreVersion(context.applicationContext, v)
+                    }
                 } catch (_: Throwable) {
                 }
                 libboxInitialized = true

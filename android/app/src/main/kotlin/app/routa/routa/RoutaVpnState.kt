@@ -33,6 +33,7 @@ data class VpnOptions(
 /// on cold start (and in the broadcast receiver while alive).
 object RoutaVpnState {
     const val ACTION_STATE_CHANGED = "app.routa.routa.VPN_STATE_CHANGED"
+    const val BUNDLED_CORE_VERSION = "1.15.0-beta.1.h5"
     private const val STATE_FILE = "vpn_state.json"
     private const val OPTIONS_FILE = "vpn_options.json"
 
@@ -50,7 +51,7 @@ object RoutaVpnState {
         private set
 
     @Volatile
-    var coreVersion: String = "hiddify-v5"
+    var coreVersion: String = BUNDLED_CORE_VERSION
 
     @Volatile
     var activeNodeName: String = ""
@@ -89,7 +90,12 @@ object RoutaVpnState {
                 } else {
                     null
                 }
-                coreVersion = json.optString("coreVersion", coreVersion)
+                // Only trust a version that matches this APK's bundled core;
+                // ignore stale values such as "unknown" left by old builds.
+                val storedVersion = json.optString("coreVersion", "").trim()
+                if (storedVersion == BUNDLED_CORE_VERSION) {
+                    coreVersion = storedVersion
+                }
                 activeNodeName = json.optString("activeNodeName", activeNodeName)
                 connectedAtEpochMs = if (json.has("connectedAt") && !json.isNull("connectedAt")) {
                     json.optLong("connectedAt")
@@ -147,6 +153,24 @@ object RoutaVpnState {
             } catch (_: Throwable) {
             }
         }
+    }
+
+    /// Persists the real version reported by the running libbox and notifies
+    /// the UI process, without waiting for the next VPN status transition.
+    fun updateCoreVersion(context: Context, version: String) {
+        val normalized = version.trim()
+        if (normalized.isEmpty() || normalized.equals("unknown", ignoreCase = true) ||
+            normalized == "hiddify-v5"
+        ) {
+            return
+        }
+        if (normalized == coreVersion) return
+        coreVersion = normalized
+        val ctx = context.applicationContext
+        persist(ctx)
+        val intent = Intent(ACTION_STATE_CHANGED).setPackage(ctx.packageName)
+        ctx.sendBroadcast(intent)
+        notifyLocalListeners()
     }
 
     /// Called by [RoutaVpnService] (in the `:vpn` process) on every status change.

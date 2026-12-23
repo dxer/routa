@@ -9,6 +9,7 @@ import 'package:routa/core/routing/rule_set_manager.dart';
 import 'package:routa/core/storage/app_repository.dart';
 import 'package:routa/app/theme/routa_theme.dart';
 import 'package:routa/core/utils/net_probe.dart';
+import 'package:material_ui/material_ui.dart';
 
 Future<({ProviderContainer container, AppController ctrl, EngineService engine, Directory dir})> _setup() async {
   final dir = Directory.systemTemp.createTempSync('routa_misc_test_');
@@ -38,6 +39,9 @@ void main() {
       final darkB = RoutaPalette.dark(RoutaPalette.emerald);
       expect(darkA.bg, isNot(darkB.bg));
       expect(darkA.surface, isNot(darkB.surface));
+      expect(darkA.text, const Color(0xFFFFFFFF));
+      expect(darkB.text, const Color(0xFFFFFFFF));
+      expect(darkA.textSecondary, isNot(darkA.text));
     });
 
     test('dynamicColor defaults on and persists through JSON', () {

@@ -111,6 +111,15 @@ cp build/ffi-slim/routa-core.exe ../../windows/core/routa-core.exe
 - SHA-256：`02c2992a0fffc545fcf7e07e8abd59ece9de3c39d77329e2c88cdde261b4ad8c`
 - 已实测：`routa-core.exe version`、`check -c`、`run -c`、Clash API `/version` 正常
 
+## 版本号同步
+
+更新内核版本时需同步更新两处 bundled 版本常量，避免首次启动或旧状态残留时显示错误版本：
+
+- `android/app/src/main/kotlin/app/routa/routa/RoutaVpnState.kt` 的 `BUNDLED_CORE_VERSION`
+- `lib/core/engine/engine_service.dart` 的 `bundledCoreVersion`
+
+`RoutaVpnService` 启动 libbox 后会调用 `libboxVersion()` 并通过 `RoutaVpnState.updateCoreVersion()` 持久化、广播真实版本；`vpn_state.json` 中旧的 `unknown` 占位值会被忽略。
+
 ## App 侧配套
 
 - `lib/core/compiler/singbox_config_compiler.dart` 的 `experimental.debug.procs.enabled = true`，启用自适应 GOMAXPROCS（空闲 1 核，负载升高自动增加）

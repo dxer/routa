@@ -106,22 +106,24 @@ class RoutaPalette extends ThemeExtension<RoutaPalette> {
 
   static RoutaPalette dark(Color accent) {
     final brightAccent = Color.lerp(accent, Colors.white, 0.38)!;
-    final surface = _tint(const Color(0xFF191C21), accent, 0.06);
+    final surface = _tint(const Color(0xFF18191C), accent, 0.04);
     final accentSoft = Color.alphaBlend(
       brightAccent.withValues(alpha: 0.18),
       surface,
     );
     return RoutaPalette(
       brightness: Brightness.dark,
-      bg: _tint(const Color(0xFF0E1014), accent, 0.05),
+      // Keep dark chrome near-neutral like Google's dark theme; accent only
+      // contributes a subtle surface tint, never to primary text.
+      bg: _tint(const Color(0xFF090A0C), accent, 0.03),
       surface: surface,
-      surfaceAlt: _tint(const Color(0xFF23272E), accent, 0.09),
-      surfaceRaised: _tint(const Color(0xFF2B3038), accent, 0.11),
-      border: _tint(const Color(0xFF262A32), accent, 0.12),
-      borderStrong: _tint(const Color(0xFF3A404B), accent, 0.16),
-      text: _tint(const Color(0xFFE4E7EE), accent, 0.03),
-      textSecondary: _tint(const Color(0xFFB4BAC6), accent, 0.04),
-      muted: _tint(const Color(0xFF8D94A1), accent, 0.04),
+      surfaceAlt: _tint(const Color(0xFF222428), accent, 0.05),
+      surfaceRaised: _tint(const Color(0xFF2A2C31), accent, 0.06),
+      border: _tint(const Color(0xFF27292E), accent, 0.08),
+      borderStrong: _tint(const Color(0xFF3C3F45), accent, 0.10),
+      text: Colors.white,
+      textSecondary: const Color(0xFFB0B3BA),
+      muted: const Color(0xFF888C94),
       accent: brightAccent,
       accentSoft: accentSoft,
       accentContrast: _onAccent(brightAccent),
@@ -129,7 +131,7 @@ class RoutaPalette extends ThemeExtension<RoutaPalette> {
       warning: const Color(0xFFF7B955),
       danger: const Color(0xFFFF8A80),
       shadow: const Color(0x66000000),
-      track: _tint(const Color(0xFF2E333C), accent, 0.10),
+      track: _tint(const Color(0xFF2B2E33), accent, 0.08),
     );
   }
 

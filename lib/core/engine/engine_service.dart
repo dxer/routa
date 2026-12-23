@@ -10,6 +10,10 @@ import 'clash_api.dart';
 import 'system_proxy.dart';
 
 import '../l10n.dart';
+
+/// Version compiled into the bundled Android libbox AAR. Keep in sync with
+/// RoutaVpnState.BUNDLED_CORE_VERSION and tools/core/README.md.
+const String bundledCoreVersion = '1.15.0-beta.1.h5';
 enum EngineStatus { disconnected, connecting, connected, disconnecting, error }
 
 class EngineStatusInfo {
@@ -172,7 +176,7 @@ class EngineService {
       _coreVersion =
           (status.coreVersion != null && status.coreVersion!.isNotEmpty)
           ? status.coreVersion
-          : 'hiddify-v5';
+          : bundledCoreVersion;
       final mapped = switch (status.status) {
         'connecting' => EngineStatus.connecting,
         'connected' => EngineStatus.connected,
