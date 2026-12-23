@@ -33,7 +33,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
   String _logQuery = '';
   String _level = 'all';
   bool _paused = false;
-  bool _showHistory = false;
   List<ConnectionInfo> _frozenConnections = const [];
   bool _wasVisible = true;
   int? _androidSdk;
@@ -131,7 +130,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     final wide = MediaQuery.sizeOf(context).width >= 960;
     final hPad = wide ? 32.0 : 16.0;
     final connected = state.engineStatus == EngineStatus.connected;
-    final visibleLogs = _tab == 1
+    final visibleLogs = _tab == 2
         ? _filteredLogs(telemetry.logs)
         : const <LogEntry>[];
     ref.listen<EngineStatus>(
@@ -146,65 +145,76 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       },
     );
 
-    final actions = _tab == 0
-        ? [
-            IconButton(
-              tooltip: _paused ? (tr('继续刷新', 'Resume')) : (tr('暂停刷新', 'Pause')),
-              onPressed: () {
-                hapticSelect();
-                setState(() {
-                  _paused = !_paused;
-                  if (_paused) {
-                    _frozenConnections = List<ConnectionInfo>.of(
-                      telemetry.connections,
-                    );
-                  }
-                });
-              },
-              icon: Icon(
-                _paused
-                    ? Icons.play_circle_outline_rounded
-                    : Icons.pause_circle_outline_rounded,
-                size: 21,
-                color: _paused ? p.accent : p.textSecondary,
-              ),
+    final actions = switch (_tab) {
+      0 => [
+        IconButton(
+          tooltip: _paused ? (tr('继续刷新', 'Resume')) : (tr('暂停刷新', 'Pause')),
+          onPressed: () {
+            hapticSelect();
+            setState(() {
+              _paused = !_paused;
+              if (_paused) {
+                _frozenConnections = List<ConnectionInfo>.of(
+                  telemetry.connections,
+                );
+              }
+            });
+          },
+          icon: Icon(
+            _paused
+                ? Icons.play_circle_outline_rounded
+                : Icons.pause_circle_outline_rounded,
+            size: 21,
+            color: _paused ? p.accent : p.textSecondary,
+          ),
+        ),
+        if (connected && telemetry.connections.isNotEmpty)
+          IconButton(
+            tooltip: tr('断开全部', 'Close all'),
+            onPressed: controller.closeAllConnections,
+            icon: Icon(Icons.link_off_rounded, size: 21, color: p.danger),
+          ),
+      ],
+      1 => [
+        if (telemetry.connectionHistory.isNotEmpty)
+          IconButton(
+            tooltip: tr('清空历史', 'Clear history'),
+            onPressed: controller.clearConnectionHistory,
+            icon: Icon(
+              Icons.delete_sweep_outlined,
+              size: 20,
+              color: p.textSecondary,
             ),
-            if (connected && telemetry.connections.isNotEmpty)
-              IconButton(
-                tooltip: tr('断开全部', 'Close all'),
-                onPressed: controller.closeAllConnections,
-                icon: Icon(Icons.link_off_rounded, size: 21, color: p.danger),
-              ),
-          ]
-        : [
-            IconButton(
-              tooltip: tr('复制', 'Copy'),
-              onPressed: visibleLogs.isEmpty
-                  ? null
-                  : () => _copyLogs(visibleLogs),
-              icon: Icon(Icons.copy_rounded, size: 19, color: p.textSecondary),
-            ),
-            IconButton(
-              tooltip: tr('导出', 'Export'),
-              onPressed: visibleLogs.isEmpty
-                  ? null
-                  : () => _exportLogs(state, visibleLogs),
-              icon: Icon(
-                Icons.file_download_outlined,
-                size: 20,
-                color: p.textSecondary,
-              ),
-            ),
-            IconButton(
-              tooltip: tr('清空', 'Clear'),
-              onPressed: telemetry.logs.isEmpty ? null : controller.clearLogs,
-              icon: Icon(
-                Icons.delete_sweep_outlined,
-                size: 20,
-                color: p.textSecondary,
-              ),
-            ),
-          ];
+          ),
+      ],
+      _ => [
+        IconButton(
+          tooltip: tr('复制', 'Copy'),
+          onPressed: visibleLogs.isEmpty ? null : () => _copyLogs(visibleLogs),
+          icon: Icon(Icons.copy_rounded, size: 19, color: p.textSecondary),
+        ),
+        IconButton(
+          tooltip: tr('导出', 'Export'),
+          onPressed: visibleLogs.isEmpty
+              ? null
+              : () => _exportLogs(state, visibleLogs),
+          icon: Icon(
+            Icons.file_download_outlined,
+            size: 20,
+            color: p.textSecondary,
+          ),
+        ),
+        IconButton(
+          tooltip: tr('清空', 'Clear'),
+          onPressed: telemetry.logs.isEmpty ? null : controller.clearLogs,
+          icon: Icon(
+            Icons.delete_sweep_outlined,
+            size: 20,
+            color: p.textSecondary,
+          ),
+        ),
+      ],
+    };
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -250,28 +260,32 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                     index: _tab,
                     onChanged: (i) => setState(() => _tab = i),
                     labels: [
-                      trArgs('连接 ({0})', 'Connections ({0})', [
+                      trArgs('活跃 ({0})', 'Active ({0})', [
                         telemetry.connections.length,
+                      ]),
+                      trArgs('历史 ({0})', 'History ({0})', [
+                        telemetry.connectionHistory.length,
                       ]),
                       trArgs('日志 ({0})', 'Logs ({0})', [telemetry.logs.length]),
                     ],
                   ),
                   const SizedBox(height: 10),
                   Expanded(
-                    child: _tab == 0
-                        ? _buildConnections(
-                            context,
-                            telemetry,
-                            controller,
-                            connected,
-                            isZh,
-                            p,
-                          )
-                        : _buildLogs(
+                    child: _tab == 2
+                        ? _buildLogs(
                             context,
                             state,
                             controller,
                             visibleLogs,
+                            isZh,
+                            p,
+                          )
+                        : _buildConnections(
+                            context,
+                            telemetry,
+                            controller,
+                            connected,
+                            _tab == 1,
                             isZh,
                             p,
                           ),
@@ -290,6 +304,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     TelemetryState telemetry,
     AppController controller,
     bool connected,
+    bool showHistory,
     bool isZh,
     RoutaPalette p,
   ) {
@@ -308,46 +323,13 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     final historyList = telemetry.connectionHistory
         .where((h) => matches(h.info))
         .toList();
-    final total = _showHistory
+    final total = showHistory
         ? telemetry.connectionHistory.length
         : activeSource.length;
-    final latestConnections = telemetry.connections;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _SubTabBar(
-                labels: [
-                  trArgs('活跃 ({0})', 'Active ({0})', [
-                    latestConnections.length,
-                  ]),
-                  trArgs('最近历史 ({0})', 'History ({0})', [
-                    telemetry.connectionHistory.length,
-                  ]),
-                ],
-                index: _showHistory ? 1 : 0,
-                onChanged: (i) => setState(() => _showHistory = i == 1),
-              ),
-            ),
-            if (_showHistory && telemetry.connectionHistory.isNotEmpty) ...[
-              const SizedBox(width: 6),
-              IconButton(
-                tooltip: tr('清空历史', 'Clear history'),
-                visualDensity: VisualDensity.compact,
-                onPressed: controller.clearConnectionHistory,
-                icon: Icon(
-                  Icons.delete_sweep_outlined,
-                  size: 19,
-                  color: p.textSecondary,
-                ),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 8),
         TextField(
           controller: _connSearchCtrl,
           onChanged: (v) => setState(() => _connQuery = v),
@@ -365,7 +347,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                   ),
           ),
         ),
-        if (_paused && !_showHistory) ...[
+        if (_paused && !showHistory) ...[
           const SizedBox(height: 6),
           Row(
             children: [
@@ -396,17 +378,17 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
               ? Center(
                   child: EmptyState(
                     compact: true,
-                    icon: _showHistory
+                    icon: showHistory
                         ? Icons.history_rounded
                         : (connected
                               ? Icons.hourglass_empty_rounded
                               : Icons.power_off_rounded),
-                    title: _showHistory
+                    title: showHistory
                         ? (tr('暂无历史连接', 'No connection history'))
                         : (connected
                               ? (tr('暂无活跃连接', 'No connections'))
                               : (tr('未连接', 'Disconnected'))),
-                    description: _showHistory
+                    description: showHistory
                         ? (tr(
                             '已关闭的连接会保留最近 200 条，可随时补建分流规则',
                             'The last 200 closed connections stay here for quick rules',
@@ -414,7 +396,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                         : '',
                   ),
                 )
-              : _showHistory
+              : showHistory
               ? (historyList.isEmpty
                     ? Center(
                         child: EmptyState(
@@ -621,35 +603,66 @@ class _FullTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SegmentedButton<int>(
-      segments: [
-        for (var i = 0; i < labels.length; i++)
-          ButtonSegment<int>(
-            value: i,
-            label: Text(
-              labels[i],
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+    final p = context.palette;
+    return Container(
+      height: 42,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: p.surfaceAlt,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            Expanded(
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () {
+                    if (i == index) return;
+                    hapticSelect();
+                    onChanged(i);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: i == index
+                          ? (p.isDark ? p.surfaceRaised : p.surface)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: i == index && !p.isDark
+                          ? [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.06),
+                                blurRadius: 6,
+                                offset: const Offset(0, 1),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Text(
+                      labels[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: i == index
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        fontFeatures: RoutaTheme.tabular,
+                        color: i == index ? p.text : p.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-      ],
-      selected: {index},
-      showSelectedIcon: false,
-      expandedInsets: EdgeInsets.zero,
-      onSelectionChanged: (selection) {
-        if (selection.isEmpty) return;
-        final next = selection.first;
-        if (next == index) return;
-        hapticSelect();
-        onChanged(next);
-      },
-      style: const ButtonStyle(
-        padding: WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-        ),
-        textStyle: WidgetStatePropertyAll(
-          TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-        ),
+        ],
       ),
     );
   }
@@ -1120,52 +1133,6 @@ class _LogRow extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SubTabBar extends StatelessWidget {
-  const _SubTabBar({
-    required this.labels,
-    required this.index,
-    required this.onChanged,
-  });
-  final List<String> labels;
-  final int index;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return SegmentedButton<int>(
-      segments: [
-        for (var i = 0; i < labels.length; i++)
-          ButtonSegment<int>(
-            value: i,
-            label: Text(
-              labels[i],
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-      ],
-      selected: {index},
-      showSelectedIcon: false,
-      expandedInsets: EdgeInsets.zero,
-      onSelectionChanged: (selection) {
-        if (selection.isEmpty) return;
-        final next = selection.first;
-        if (next == index) return;
-        hapticSelect();
-        onChanged(next);
-      },
-      style: const ButtonStyle(
-        padding: WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        ),
-        textStyle: WidgetStatePropertyAll(
-          TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
       ),
     );
   }
