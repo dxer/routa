@@ -30,7 +30,7 @@
 | 多语言抽象：`AppLanguage` + `L10n` 注册表 + `tr(zh, en)` / `context.tr`；原生 `RoutaStrings`；设置语言选项由枚举驱动 | `[x]` |
 | TUN 高级设置：MTU（1280–9000，默认 1500）与 strict_route（禁止应用绕过 VPN）；修改后自动重启 VPN 使参数生效 | `[~]` 待真机验证 |
 | 实用增强：`fallback` 自动故障转移组、域名正则匹配、通知栏模式切换快捷 Action、DNS 预设 TCP 测速并自动选择、轻量网络自检、诊断日志导出（脱敏）、Clash 配置常用组/规则映射导入、动态文案 `trArgs` 参数化 | `[~]` 待真机验证 |
-| 内核更新与再裁剪：基于 `hiddify-sing-box` v5 `5a7894c` 重建 Android `libbox.aar`（arm64、with_low_memory、with_kcp、gVisor/AWG 等无关模块排除、更多 Tailscale omit）与 Windows `routa-core.exe`（去掉 gvisor/dhcp/acme/v2ray_api/naive/purego，无需 libcronet.dll）；App 侧启用 `experimental.debug.procs` 自适应处理器 | `[x]` 已完成构建（待真机验证） |
+| 内核更新与再裁剪：基于 `hiddify-sing-box` v5 `5a7894c`（Git submodule `third_party/hiddify-sing-box`）重建 Android `libbox.aar`（arm64、with_low_memory、with_kcp、gVisor/AWG 等无关模块排除、更多 Tailscale omit）与 Windows `routa-core.exe`（去掉 gvisor/dhcp/acme/v2ray_api/naive/purego，无需 libcronet.dll）；App 侧启用 `experimental.debug.procs` 自适应处理器 | `[x]` 已完成构建（待真机验证） |
 | Google 版 Material 3 Expressive 重设计：三底栏（连接 / 线路 / 设置），分流并入设置「高级」；首页实时活动卡片 → 活动与日志二级页；设置改纯入口 + 二级页面（分应用代理真实图标/搜索/筛选、DNS 单选与测速、动态取色、高级连接、Tailscale、通知、外观语言、自动化、更新关于、备份文件、诊断内核），宽屏双栏设置；弹窗改整页（订阅/节点/场景/规则/应用规则/规则集/文本输入/网络自检/配置预览/校验/局域网互传/连接操作）；场景 emoji 改 Material Symbols，模式文案改「自动」；动态取色融合中性色阶、Android 12+ 预测返回、备份/线路页视觉刷新；补充 LICENSE/PRIVACY/RELEASE 与应用内隐私说明，CI 支持签名 secrets 与 `routa-<version>-arm64.apk` 命名 | `[x]` 已完成（待真机视觉验收） |
 | 现有基础：`:vpn` 独立进程、分应用代理（黑/白名单）、快捷磁贴、场景分流 + 自定义规则 + `.srs` + 路由透视、一键换稳线、连接历史、日志、Tailscale、中/英双语 | 已具备 |
 

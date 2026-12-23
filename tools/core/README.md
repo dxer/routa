@@ -4,11 +4,27 @@
 
 ## 当前基线
 
-- 源码：`hiddify/hiddify-sing-box` `origin/v5`，提交 `5a7894ca3148a27fc2eab43709dab7c6f13c63e8`
+- 源码：`hiddify/hiddify-sing-box` `origin/v5`，作为 Git submodule 固定在 `third_party/hiddify-sing-box`，提交 `5a7894ca3148a27fc2eab43709dab7c6f13c63e8`
 - Go：`1.27.5`（要求 Go 1.27+）
 - Android NDK：`28.2.13676358`，`minSdk 24`，仅构建 `arm64-v8a`
 - JDK 17 + kotlinc 2.5.0（构建 Android AAR 的 Kotlin 绑定需要）
 - 版本号覆盖：`1.15.0-beta.1.h5`
+
+## 初始化子模块
+
+Routa 通过 `.gitmodules` 固定内核源码版本，首次检出后执行：
+
+```bash
+git submodule update --init --recursive --depth 1
+```
+
+Linux/macOS/Windows Git Bash 也可直接运行一键重建脚本（自动应用补丁、构建并复制产物）：
+
+```bash
+tools/core/build_core.sh
+```
+
+脚本默认使用本机 `D:\dev\go`、`D:\dev\jdk-17`、`D:\dev\kotlinc` 和 `D:\dev\android-sdk`，可通过环境变量 `GO_BIN`、`JDK_BIN`、`KOTLINC_BIN`、`ANDROID_HOME`、`ANDROID_NDK_HOME` 覆盖。
 
 ## 裁剪补丁
 
@@ -26,24 +42,38 @@
 
 ### 更新内核源码流程
 
+在 Routa 根目录执行：
+
 ```bash
-cd /d/dev/hiddify-sing-box
+cd third_party/hiddify-sing-box
 git fetch --depth=1 origin v5
 git reset --hard FETCH_HEAD
-git submodule update --init --recursive
-git apply /d/workspace/karing/tools/core/hiddify-core-slim.patch
+git submodule update --init --recursive --depth 1
+cd ../..
+git -C third_party/hiddify-sing-box apply "$(pwd)/tools/core/hiddify-core-slim.patch"
 ```
 
-如果补丁冲突，先根据最新 `ffi.json` / `setup.go` 手工合并，再重新导出补丁：
+如果补丁冲突，先根据最新 `ffi.json` / `setup.go` 手工合并，再重新导出补丁并提交 Routa 与 submodule 指针：
 
 ```bash
-git diff > /d/workspace/karing/tools/core/hiddify-core-slim.patch
+cd third_party/hiddify-sing-box
+git diff > ../../tools/core/hiddify-core-slim.patch
+git checkout -- experimental/libbox/ffi.json experimental/libbox/setup.go
+cd ../..
+git add third_party/hiddify-sing-box tools/core/hiddify-core-slim.patch
 ```
+
+构建完成后可用以下命令还原子模块工作区（构建脚本会自动还原自己应用的补丁）：
+
+```bash
+git -C third_party/hiddify-sing-box checkout -- experimental/libbox/ffi.json experimental/libbox/setup.go
+```
+
 
 ## Android AAR
 
 ```bash
-cd /d/dev/hiddify-sing-box
+cd third_party/hiddify-sing-box
 export PATH="/d/dev/go/bin:/d/dev/kotlinc/bin:/d/dev/jdk-17/bin:$PATH"
 export JAVA_HOME='D:\dev\jdk-17'
 export ANDROID_HOME='D:\dev\android-sdk'
@@ -52,19 +82,19 @@ export ANDROID_NDK_HOME='D:\dev\android-sdk\ndk\28.2.13676358'
 go tool sing-ffi build experimental/libbox/ffi.json \
   --platform android-main --target android/arm64 \
   --set VERSION=1.15.0-beta.1.h5 \
-  --set OUT='D:\dev\hiddify-sing-box\build\ffi-slim' -j 0
+  --set OUT='D:\workspace\karing\third_party\hiddify-sing-box\build\ffi-slim' -j 0
 
-cp build/ffi-slim/libbox.aar /d/workspace/karing/android/app/libs/libbox.aar
+cp build/ffi-slim/libbox.aar ../../android/app/libs/libbox.aar
 ```
 
 - 产物：`build/ffi-slim/libbox.aar`（仅 `arm64-v8a`）
-- SHA-256：`0d35f98aa83679159122e5b246e1d984f16efd7169aef0a251a02f37e33dedeb`
+- SHA-256：`5947332ac56907422ec7aac9287e6a366c56912daa9a0c2108c0122632c3b3c8`
 - `libbox.so` 约 81.3 MB（APK 内压缩后约 28.7 MB）
 
 ## Windows 内核
 
 ```bash
-cd /d/dev/hiddify-sing-box
+cd third_party/hiddify-sing-box
 export PATH="/d/dev/go/bin:$PATH"
 TAGS="with_quic,with_wireguard,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0,with_tailscale,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird,ts_omit_cliconndiag,ts_omit_completion,ts_omit_completion_scripts,ts_omit_qrcodes,ts_omit_systray,ts_omit_clientmetrics,ts_omit_clientupdate,ts_omit_linkspeed,ts_omit_favorites,ts_omit_netlog,ts_omit_syslog,with_kcp"
 
@@ -73,7 +103,7 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build \
   -ldflags "-X github.com/sagernet/sing-box/constant.Version=1.15.0-beta.1.h5 -X runtime.godebugDefault=multipathtcp=0,tlssha1=1 -checklinkname=0 -s -w -buildid=" \
   -o build/ffi-slim/routa-core.exe ./cmd/sing-box
 
-cp build/ffi-slim/routa-core.exe /d/workspace/karing/windows/core/routa-core.exe
+cp build/ffi-slim/routa-core.exe ../../windows/core/routa-core.exe
 ```
 
 - Windows 不启用 `with_low_memory`（桌面端缓冲使用 32KB/16KB，优先吞吐）

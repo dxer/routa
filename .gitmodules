@@ -1,0 +1,4 @@
+[submodule "third_party/hiddify-sing-box"]
+	path = third_party/hiddify-sing-box
+	url = https://github.com/hiddify/hiddify-sing-box.git
+	branch = v5

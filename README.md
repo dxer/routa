@@ -53,7 +53,7 @@ flutter pub get
 业务层只生成标准 `sing-box` JSON，内核以 `hiddify-sing-box` 为运行时：
 
 - **Android**：`android/app/libs/libbox.aar` 已随仓库提供，无需额外操作。
-- **Windows**：内核可执行文件**不入库**（`windows/core/*.exe` 已被忽略）。请将匹配版本的 `routa-core.exe` 放到 `windows/core/`（保留 `CORE-LICENSE.txt`）。当前内核基于 `hiddify-sing-box` v5（1.15.0-beta.1.h5）重新裁剪构建，已无需 `libcronet.dll`；裁剪补丁与构建命令见 [`tools/core/README.md`](tools/core/README.md)。
+- **Windows**：内核可执行文件**不入库**（`windows/core/*.exe` 已被忽略）。请将匹配版本的 `routa-core.exe` 放到 `windows/core/`（保留 `CORE-LICENSE.txt`）。当前内核基于 `hiddify-sing-box` v5（1.15.0-beta.1.h5）重新裁剪构建，已无需 `libcronet.dll`；内核源码以 Git submodule 固定在 `third_party/hiddify-sing-box`（`git submodule update --init --recursive --depth 1`），裁剪补丁与一键构建见 [`tools/core/README.md`](tools/core/README.md)。
   - 开发态（从项目根目录运行）会自动在 `windows/core/` 查找内核；安装包旁则查找 `routa-core.exe` 或 `core/routa-core.exe`。
   - 也可以用环境变量 `ROUTA_CORE_PATH` 指定内核可执行文件的绝对路径。
 
