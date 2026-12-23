@@ -42,15 +42,20 @@ flutter pub get
 flutter analyze
 flutter test
 flutter build apk --release
+
+# Windows 发布包（ZIP + SHA-256）
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/package_windows.ps1
 ```
 
-CI 会产出并上传：
+本地/CI 产物：
 
 ```
-routa-<version>-arm64.apk
+build/app/outputs/flutter-apk/app-release.apk      # 本地 Android APK（release 签名）
+dist/routa-<version>-arm64.apk                     # CI 上传的 Android artifact
+dist/routa-<version>-windows-x64.zip               # Windows 发布 ZIP（含 core/routa-core.exe）
 ```
 
-（版本号取自 `pubspec.yaml` 的 `versionName`，仅含 `arm64-v8a`。）
+（Android 版本号取自 `pubspec.yaml` 的 `versionName`，仅含 `arm64-v8a`；CI 未配置签名 secrets 时会回退 debug 签名，仅用于编译验证，不能用于覆盖安装。）
 
 ## 4. 应用内更新源
 
@@ -64,6 +69,7 @@ routa-<version>-arm64.apk
 - [ ] `flutter analyze` 0 问题
 - [ ] `flutter test` 全部通过
 - [ ] `flutter build apk --release` 成功，记录版本号与 SHA-256
+- [ ] Windows：`tools/package_windows.ps1` 成功，记录 ZIP 大小与 SHA-256
 - [ ] Android 真机验证 `ANDROID_STABILITY_CHECKLIST.md` 与新增功能
 - [ ] 正式签名 secrets 已在仓库配置，CI 产物可覆盖安装旧版本
 - [ ] 根目录 `LICENSE`、`PRIVACY.md`、`README.md` 与版本信息一致

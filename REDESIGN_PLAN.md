@@ -23,6 +23,8 @@
 
 ## 二、UI/UE 整体重设计方案
 
+> **状态说明**：本文件为立项期重设计记录。默认强调色「曜石单色」已在后续迭代中调整为 Google Material 3 统一配色（Google Blue 主色 + Google 中性表面，旧 `obsidian` 设置自动迁移）；布局、圆角、交互等其余方案仍可参考，当前实现以代码、[README.md](README.md) 与 [ROADMAP.md](ROADMAP.md) 为准。
+
 ### 1. 设计语言升级：「曜石精密仪器（Obsidian Precision）」
 
 让整体视觉与纯黑底 + 银白斜切 `R` 图标完全同源，克制、锐利、无 demo 感：

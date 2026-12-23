@@ -3,6 +3,8 @@
 > **Routa**（*Route + Aura*）：一款基于 **Flutter** 与 **`hiddify/hiddify-sing-box`** 内核打造的现代通用代理客户端。
 >
 > **产品定位**：像精密网络小仪器一样好看、安静、低耗，把专业自定义分流做得像点开关一样简单。
+>
+> **状态说明**：本文件为 v1.0 立项期的功能设计基线（保留原始勾选框用于对照，未逐项回填当前状态）；当前已交付能力、平台状态与迭代进度以 [README.md](README.md) 与 [ROADMAP.md](ROADMAP.md) 为准。
 
 ---
 
@@ -12,10 +14,10 @@
 | :--- | :--- |
 | **应用名称** | Routa（严格遵循 GPLv3 命名规范，不出现 `sing-box` / `karing` 等受限标识） |
 | **前端框架** | Flutter（纯原生绘制，**禁止内嵌 WebView / Web 面板**） |
-| **代理内核** | `hiddify/hiddify-sing-box`（**v1.0 暂不做内核裁剪**，优先完成全协议与完整功能；待版本稳定后再按 build tags 瘦身） |
+| **代理内核** | `hiddify/hiddify-sing-box`（已按需裁剪重建：Android `libbox.aar`（arm64、low_memory）+ Windows `routa-core.exe`，排除 gVisor/AWG/无关模块，无需 `libcronet.dll`） |
 | **配置驱动** | 业务层统一生成标准 `sing-box` JSON，与特定内核 fork 解耦，便于后续升级或替换 |
-| **首发平台** | Windows + Android（后续版本扩展 macOS / Linux / iOS） |
-| **核心特色** | ① 线路与分流彻底解耦的场景化分流　② 实时流量一键建规则　③ 精密仪器风美学 + 简约/专业双视图　④ 轻量、低内存、低耗电 |
+| **首发平台** | Windows + Android（均已交付；macOS / Linux / iOS 暂缓） |
+| **核心特色** | ① 线路与分流彻底解耦的场景化分流　② 实时流量一键建规则　③ Google Material 3 统一配色（Google Blue + 中性表面 + 动态取色）　④ 轻量、低内存、低耗电 |
 
 ---
 
