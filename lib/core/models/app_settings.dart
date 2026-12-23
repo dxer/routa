@@ -52,6 +52,8 @@ class AppSettings {
     this.fakeIp = true,
     this.ipv6 = false,
     this.tunEnabled = false,
+    this.tunMtu = 1500,
+    this.tunStrictRoute = false,
     this.systemProxy = true,
     this.autoConnect = false,
     this.minimizeToTray = true,
@@ -97,6 +99,8 @@ class AppSettings {
   final bool fakeIp;
   final bool ipv6;
   final bool tunEnabled;
+  final int tunMtu;
+  final bool tunStrictRoute;
   final bool systemProxy;
   final bool autoConnect;
   final bool minimizeToTray;
@@ -142,6 +146,8 @@ class AppSettings {
     bool? fakeIp,
     bool? ipv6,
     bool? tunEnabled,
+    int? tunMtu,
+    bool? tunStrictRoute,
     bool? systemProxy,
     bool? autoConnect,
     bool? minimizeToTray,
@@ -188,6 +194,8 @@ class AppSettings {
       fakeIp: fakeIp ?? this.fakeIp,
       ipv6: ipv6 ?? this.ipv6,
       tunEnabled: tunEnabled ?? this.tunEnabled,
+      tunMtu: tunMtu ?? this.tunMtu,
+      tunStrictRoute: tunStrictRoute ?? this.tunStrictRoute,
       systemProxy: systemProxy ?? this.systemProxy,
       autoConnect: autoConnect ?? this.autoConnect,
       minimizeToTray: minimizeToTray ?? this.minimizeToTray,
@@ -235,6 +243,8 @@ class AppSettings {
         'fakeIp': fakeIp,
         'ipv6': ipv6,
         'tunEnabled': tunEnabled,
+        'tunMtu': tunMtu,
+        'tunStrictRoute': tunStrictRoute,
         'systemProxy': systemProxy,
         'autoConnect': autoConnect,
         'minimizeToTray': minimizeToTray,
@@ -283,6 +293,8 @@ class AppSettings {
       fakeIp: json['fakeIp'] as bool? ?? true,
       ipv6: json['ipv6'] as bool? ?? false,
       tunEnabled: json['tunEnabled'] as bool? ?? false,
+      tunMtu: ((json['tunMtu'] as num?)?.toInt() ?? 1500).clamp(1280, 9000),
+      tunStrictRoute: json['tunStrictRoute'] as bool? ?? false,
       systemProxy: json['systemProxy'] as bool? ?? true,
       autoConnect: json['autoConnect'] as bool? ?? false,
       minimizeToTray: json['minimizeToTray'] as bool? ?? true,

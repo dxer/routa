@@ -527,6 +527,11 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             .setSession("Routa")
             .setMtu(if (options.mtu > 0) options.mtu else 1500)
 
+        // strict_route=false mirrors sing-box: allow apps to bypass the VPN.
+        if (!options.strictRoute) {
+            builder.allowBypass()
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
         }

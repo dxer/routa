@@ -197,14 +197,15 @@ class SingboxConfigCompiler {
     if (tunActive) {
       final addresses = <String>['172.19.0.1/30'];
       if (settings.ipv6) addresses.add('fdfe:dcba:9876::1/126');
+      final mtu = settings.tunMtu.clamp(1280, 9000);
       inbounds.add({
         'type': 'tun',
         'tag': 'tun-in',
         'interface_name': 'Routa',
         'address': addresses,
         'auto_route': true,
-        'strict_route': false,
-        'mtu': forceTun ? 1500 : 9000,
+        'strict_route': settings.tunStrictRoute,
+        'mtu': mtu,
       });
     }
 

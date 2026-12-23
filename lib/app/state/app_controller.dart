@@ -1215,6 +1215,8 @@ class AppController extends Notifier<AppState> {
         a.fakeIp != b.fakeIp ||
         a.ipv6 != b.ipv6 ||
         a.tunEnabled != b.tunEnabled ||
+        a.tunMtu != b.tunMtu ||
+        a.tunStrictRoute != b.tunStrictRoute ||
         a.systemProxy != b.systemProxy ||
         a.remoteDnsId != b.remoteDnsId ||
         a.directDnsId != b.directDnsId ||
@@ -1263,6 +1265,8 @@ class AppController extends Notifier<AppState> {
           prev.allowLan != next.allowLan ||
           prev.clashApiPort != next.clashApiPort ||
           prev.tunEnabled != next.tunEnabled ||
+          prev.tunMtu != next.tunMtu ||
+          prev.tunStrictRoute != next.tunStrictRoute ||
           prev.systemProxy != next.systemProxy ||
           prev.perAppMode != next.perAppMode ||
           !listEquals(prev.perAppList, next.perAppList);

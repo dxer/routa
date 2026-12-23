@@ -134,6 +134,27 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _editTunMtu(AppSettings settings) async {
+    final value = await showTextPromptDialog(
+      context,
+      title: 'TUN MTU',
+      label: tr('MTU（1280–9000）', 'MTU (1280–9000)'),
+      initial: '${settings.tunMtu}',
+      hint: '1500',
+      confirmLabel: tr('保存', 'Save'),
+    );
+    if (value == null) return;
+    final parsed = int.tryParse(value.trim());
+    if (parsed == null || parsed < 1280 || parsed > 9000) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('MTU 范围 1280–9000', 'MTU range: 1280–9000'))),
+      );
+      return;
+    }
+    _update(settings.copyWith(tunMtu: parsed));
+  }
+
   Future<void> _editCustomDns({
     required bool remote,
     required AppSettings settings,
@@ -518,6 +539,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   Icons.open_in_new_rounded,
                   size: 16,
                   color: p.muted,
+                ),
+              ),
+              SettingRow(
+                icon: Icons.straighten_rounded,
+                title: 'TUN MTU',
+                subtitle: tr('修改后会重启 VPN 连接', 'Restarts the VPN connection when changed'),
+                onTap: () => _editTunMtu(settings),
+                trailing: _MonoValue('${settings.tunMtu}'),
+              ),
+              SettingRow(
+                icon: Icons.gpp_maybe_outlined,
+                title: tr('严格路由', 'Strict route'),
+                subtitle: tr('禁止应用绕过 VPN（strict_route）', 'Prevent apps from bypassing the VPN (strict_route)'),
+                trailing: Switch(
+                  value: settings.tunStrictRoute,
+                  onChanged: (v) => _update(settings.copyWith(tunStrictRoute: v)),
                 ),
               ),
             ],
