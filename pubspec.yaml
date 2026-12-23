@@ -71,6 +71,7 @@ flutter:
   assets:
     - assets/images/routa_logo.png
     - assets/images/app_icon.ico
+    - assets/rulesets/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

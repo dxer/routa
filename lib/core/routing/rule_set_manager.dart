@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 
 import '../models/routing.dart';
@@ -43,6 +44,35 @@ class RuleSetManager {
   }
 
   int get availableCount => localPaths.length;
+
+  /// Copies bundled default `.srs` rule sets into the runtime cache when
+  /// missing. This makes first launch work without any proxy/network and
+  /// avoids direct CDN downloads before a tunnel exists.
+  Future<int> seedBundledDefaults() async {
+    var seeded = 0;
+    for (final entry in RuleSetCatalog.entries) {
+      if (isAvailable(entry.id)) continue;
+      try {
+        final data = await rootBundle.load(
+          'assets/rulesets/${entry.id}.srs',
+        );
+        if (data.lengthInBytes <= 32) continue;
+        final bytes = data.buffer.asUint8List(
+          data.offsetInBytes,
+          data.lengthInBytes,
+        );
+        final target = fileFor(entry.id);
+        final tmp = File('${target.path}.tmp');
+        await tmp.writeAsBytes(bytes, flush: true);
+        if (await target.exists()) await target.delete();
+        await tmp.rename(target.path);
+        seeded++;
+      } catch (_) {
+        // Asset omitted or unreadable; the online updater can fill it later.
+      }
+    }
+    return seeded;
+  }
 
   /// Removes a cached rule-set file (used when a custom rule-set is deleted).
   void remove(String id) {

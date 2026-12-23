@@ -27,6 +27,11 @@ Future<void> main(List<String> args) async {
   }
   final repo = await AppRepository.load(overrideDataDir: overrideDataDir);
   final ruleSets = RuleSetManager(Directory(repo.rulesetDir));
+  // Seed bundled default rule sets so the first launch has working routing
+  // rules even before any proxy/network is available.
+  try {
+    await ruleSets.seedBundledDefaults();
+  } catch (_) {}
   final engine = EngineService(repo: repo, ruleSets: ruleSets);
   await engine.init();
   Color? systemAccent;
