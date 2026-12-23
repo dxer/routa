@@ -140,6 +140,11 @@ class TelemetryNotifier extends Notifier<TelemetryState> {
     state = state.copyWith(traffic: const [], sessionUp: 0, sessionDown: 0);
   }
 
+  void setSessionTotals({required int up, required int down}) {
+    if (state.sessionUp == up && state.sessionDown == down) return;
+    state = state.copyWith(sessionUp: up, sessionDown: down);
+  }
+
   void addTraffic(TrafficSample sample) {
     final next = List<TrafficPoint>.of(state.traffic)
       ..add(
@@ -681,6 +686,7 @@ class AppController extends Notifier<AppState> {
     if (info.status == EngineStatus.connected) {
       _refreshProxies();
       _refreshMemory();
+      unawaited(_syncSessionTraffic());
       if (state.exitIp == null) _scheduleExitIpRefresh();
     } else if (info.status == EngineStatus.disconnected ||
         info.status == EngineStatus.error) {
@@ -693,6 +699,18 @@ class AppController extends Notifier<AppState> {
 
   void _onTraffic(TrafficSample sample) {
     _telemetry.addTraffic(sample);
+  }
+
+  Future<void> _syncSessionTraffic() async {
+    if (state.engineStatus != EngineStatus.connected) return;
+    try {
+      final snapshot = await _engine.clashApi.connectionsSnapshot();
+      if (state.engineStatus != EngineStatus.connected) return;
+      _telemetry.setSessionTotals(
+        up: snapshot.uploadTotal,
+        down: snapshot.downloadTotal,
+      );
+    } catch (_) {}
   }
 
   void _onConnections(List<ConnectionInfo> connections) {
@@ -731,6 +749,7 @@ class AppController extends Notifier<AppState> {
       if (state.engineStatus == EngineStatus.connected) {
         _refreshProxies();
         _refreshMemory();
+        unawaited(_syncSessionTraffic());
       }
       _memoryTimer ??= Timer.periodic(
         const Duration(seconds: 8),
@@ -1004,6 +1023,9 @@ class AppController extends Notifier<AppState> {
     return latency;
   }
 
+  static const int _bulkDelayTimeoutMs = 3500;
+  static const int _bulkDelayConcurrency = 12;
+
   Future<void> testGroupDelay(String groupTag) async {
     if (state.engineStatus != EngineStatus.connected) {
       _notify(_t('连接后才能测速', 'Connect first to test latency'), error: true);
@@ -1047,14 +1069,20 @@ class AppController extends Notifier<AppState> {
         Future<void> worker() async {
           while (cursor < targets.length) {
             final node = targets[cursor++];
-            final latency = await api.delay(node.tag, url, 5000);
+            final latency = await api.delay(
+              node.tag,
+              url,
+              _bulkDelayTimeoutMs,
+            );
             _recordLatency(node.tag, latency);
           }
         }
 
         await Future.wait(
           List.generate(
-            targets.length < 6 ? targets.length : 6,
+            targets.length < _bulkDelayConcurrency
+                ? targets.length
+                : _bulkDelayConcurrency,
             (_) => worker(),
           ),
         );
@@ -1077,13 +1105,22 @@ class AppController extends Notifier<AppState> {
     Future<void> worker() async {
       while (cursor < runnable.length) {
         final node = runnable[cursor++];
-        final latency = await api.delay(node.tag, url, 5000);
+        final latency = await api.delay(
+          node.tag,
+          url,
+          _bulkDelayTimeoutMs,
+        );
         _recordLatency(node.tag, latency);
       }
     }
 
     await Future.wait(
-      List.generate(runnable.length < 6 ? runnable.length : 6, (_) => worker()),
+      List.generate(
+        runnable.length < _bulkDelayConcurrency
+            ? runnable.length
+            : _bulkDelayConcurrency,
+        (_) => worker(),
+      ),
     );
   }
 

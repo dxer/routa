@@ -418,14 +418,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
     final categories = [
       _SettingsCategoryData(
-        icon: Icons.wifi_tethering_rounded,
-        title: tr('连接与网络', 'Connection & network'),
-        rows: _connectionRows(context, ref, state, settings, isZh, push),
-      ),
-      _SettingsCategoryData(
         icon: Icons.palette_outlined,
         title: tr('界面与自动化', 'Interface & automation'),
         rows: _interfaceRows(ref, settings, push),
+      ),
+      _SettingsCategoryData(
+        icon: Icons.wifi_tethering_rounded,
+        title: tr('连接与网络', 'Connection & network'),
+        rows: _connectionRows(context, ref, state, settings, isZh, push),
       ),
       _SettingsCategoryData(
         icon: Icons.cloud_sync_outlined,

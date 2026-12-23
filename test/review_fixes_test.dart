@@ -355,6 +355,14 @@ void main() {
     telemetry.addLog(LogEntry(time: DateTime.now(), level: 'info', message: 'hello'));
     expect(container.read(telemetryProvider).traffic, hasLength(1));
     expect(container.read(telemetryProvider).logs, hasLength(1));
+    expect(container.read(telemetryProvider).sessionUp, 120);
+    expect(container.read(telemetryProvider).sessionDown, 340);
+    telemetry.setSessionTotals(up: 2048, down: 4096);
+    expect(container.read(telemetryProvider).sessionUp, 2048);
+    expect(container.read(telemetryProvider).sessionDown, 4096);
+    telemetry.resetSession();
+    expect(container.read(telemetryProvider).sessionUp, 0);
+    expect(container.read(telemetryProvider).sessionDown, 0);
     expect(appStateNotifications, base);
   });
 }

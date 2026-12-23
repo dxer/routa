@@ -72,6 +72,7 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final state = ref.watch(appControllerProvider);
+    final telemetry = ref.watch(telemetryProvider);
     final controller = ref.read(appControllerProvider.notifier);
     return RoutaSubpageScaffold(
       title: tr('诊断与内核', 'Diagnostics & core'),
@@ -106,6 +107,26 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                     color: p.textSecondary,
                   ),
                 ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          SectionHeader(title: tr('内存占用', 'Memory usage')),
+          SettingsGroup(
+            children: [
+              SettingRow(
+                icon: Icons.memory_rounded,
+                title: tr('内核堆内存', 'Core heap'),
+                subtitle: 'Go runtime · Clash API /memory',
+                trailing: _MemoryValue(bytes: telemetry.coreMemoryBytes),
+              ),
+              SettingRow(
+                icon: Icons.phone_android_rounded,
+                title: tr('应用总内存', 'App total'),
+                subtitle: Platform.isAndroid
+                    ? tr('UI 进程 + :vpn 进程 PSS', 'UI process + :vpn process PSS')
+                    : tr('应用进程内存', 'App process memory'),
+                trailing: _MemoryValue(bytes: telemetry.processRssBytes),
+              ),
             ],
           ),
           const SizedBox(height: 20),
@@ -339,6 +360,28 @@ class _ValidationResultPage extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+
+class _MemoryValue extends StatelessWidget {
+  const _MemoryValue({this.bytes});
+
+  final int? bytes;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Text(
+      bytes == null ? '—' : formatBytes(bytes!),
+      style: TextStyle(
+        fontFamily: RoutaTheme.monoFont,
+        fontFeatures: RoutaTheme.tabular,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: p.textSecondary,
       ),
     );
   }

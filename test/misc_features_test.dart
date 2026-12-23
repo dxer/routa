@@ -54,6 +54,14 @@ void main() {
       expect(AppSettings.fromJson(off.toJson()).dynamicColor, isFalse);
       expect(AppSettings.fromJson(const {'dynamicColor': true}).dynamicColor, isTrue);
     });
+
+    test('activity logs entry defaults on and persists through JSON', () {
+      expect(const AppSettings().showActivityLogEntry, isTrue);
+      const off = AppSettings(showActivityLogEntry: false);
+      expect(off.toJson()['showActivityLogEntry'], false);
+      expect(AppSettings.fromJson(off.toJson()).showActivityLogEntry, isFalse);
+      expect(AppSettings.fromJson(const {}).showActivityLogEntry, isTrue);
+    });
   });
 
   group('Diagnostics and network probes', () {

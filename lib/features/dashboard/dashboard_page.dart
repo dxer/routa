@@ -139,6 +139,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     final trafficPanel = _TrafficPanel(
       state: state,
       telemetry: telemetry,
+      showActivityEntry: state.settings.showActivityLogEntry,
       onOpenActivity: _openActivity,
     );
 
@@ -881,10 +882,12 @@ class _TrafficPanel extends StatelessWidget {
   const _TrafficPanel({
     required this.state,
     required this.telemetry,
+    required this.showActivityEntry,
     required this.onOpenActivity,
   });
   final AppState state;
   final TelemetryState telemetry;
+  final bool showActivityEntry;
   final VoidCallback onOpenActivity;
 
   @override
@@ -898,7 +901,7 @@ class _TrafficPanel extends StatelessWidget {
 
     return RoutaCard(
       padding: const EdgeInsets.all(20),
-      onTap: onOpenActivity,
+      onTap: showActivityEntry ? onOpenActivity : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -914,16 +917,18 @@ class _TrafficPanel extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                tr('活动与日志', 'Activity & logs'),
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: p.accent,
+              if (showActivityEntry) ...[
+                Text(
+                  tr('活动与日志', 'Activity & logs'),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: p.accent,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 2),
-              Icon(Icons.chevron_right_rounded, size: 18, color: p.accent),
+                const SizedBox(width: 2),
+                Icon(Icons.chevron_right_rounded, size: 18, color: p.accent),
+              ],
             ],
           ),
           const SizedBox(height: 14),
@@ -968,18 +973,14 @@ class _TrafficPanel extends StatelessWidget {
               ),
               Expanded(
                 child: _InlineMetric(
-                  label: tr('内核', 'Core'),
-                  value: telemetry.coreMemoryBytes != null
-                      ? formatBytes(telemetry.coreMemoryBytes!)
-                      : '—',
+                  label: tr('本次下行', 'Down total'),
+                  value: formatBytes(telemetry.sessionDown),
                 ),
               ),
               Expanded(
                 child: _InlineMetric(
-                  label: tr('应用', 'App'),
-                  value: telemetry.processRssBytes != null
-                      ? formatBytes(telemetry.processRssBytes!)
-                      : '—',
+                  label: tr('本次上行', 'Up total'),
+                  value: formatBytes(telemetry.sessionUp),
                 ),
               ),
             ],

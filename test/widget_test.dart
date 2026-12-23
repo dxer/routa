@@ -55,6 +55,21 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pumpAndSettle();
 
+    // Hiding the Activity shortcut removes it from the Live activity card.
+    ctx.container.read(appControllerProvider.notifier).updateSettings(
+          ctx.container.read(appControllerProvider).settings.copyWith(
+                showActivityLogEntry: false,
+              ),
+        );
+    await tester.pump();
+    expect(find.text('活动与日志'), findsNothing);
+    ctx.container.read(appControllerProvider.notifier).updateSettings(
+          ctx.container.read(appControllerProvider).settings.copyWith(
+                showActivityLogEntry: true,
+              ),
+        );
+    await tester.pump();
+
     await tester.tap(find.text('线路').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
@@ -175,7 +190,11 @@ void main() {
     final ctx = await _bootstrap(tester, 'routa_settings_wide_test_');
     await tester.tap(find.text('设置').last);
     await tester.pumpAndSettle();
-    expect(find.text('连接与网络'), findsAtLeastNWidgets(1));
+    expect(find.text('外观与语言'), findsAtLeastNWidgets(1));
+    expect(find.text('DNS'), findsNothing);
+
+    await tester.tap(find.text('连接与网络').first);
+    await tester.pumpAndSettle();
     expect(find.text('DNS'), findsAtLeastNWidgets(1));
 
     await tester.tap(find.text('高级').first);

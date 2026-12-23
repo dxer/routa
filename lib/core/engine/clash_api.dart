@@ -109,6 +109,18 @@ class ConnectionInfo {
   }
 }
 
+class ConnectionsSnapshot {
+  const ConnectionsSnapshot({
+    required this.connections,
+    this.uploadTotal = 0,
+    this.downloadTotal = 0,
+  });
+
+  final List<ConnectionInfo> connections;
+  final int uploadTotal;
+  final int downloadTotal;
+}
+
 /// Thin client for the core's Clash-compatible control API.
 class ClashApi {
   ClashApi({required this.port, this.host = '127.0.0.1', this.secret});
@@ -194,15 +206,31 @@ class ClashApi {
     }
   }
 
-  Future<List<ConnectionInfo>> connections() async {
+  Future<ConnectionsSnapshot> connectionsSnapshot() async {
     final resp = await _get('/connections');
-    if (resp.statusCode != 200) throw ClashApiException('connections HTTP ${resp.statusCode}');
+    if (resp.statusCode != 200) {
+      throw ClashApiException('connections HTTP ${resp.statusCode}');
+    }
     final data = jsonDecode(utf8.decode(resp.bodyBytes));
-    if (data is! Map) return [];
+    if (data is! Map) return const ConnectionsSnapshot(connections: []);
     final list = data['connections'];
-    if (list is! List) return [];
-    return list.whereType<Map>().map((e) => ConnectionInfo.fromJson(Map<String, dynamic>.from(e))).toList();
+    final connections = list is List
+        ? list
+            .whereType<Map>()
+            .map(
+              (e) => ConnectionInfo.fromJson(Map<String, dynamic>.from(e)),
+            )
+            .toList()
+        : <ConnectionInfo>[];
+    return ConnectionsSnapshot(
+      connections: connections,
+      uploadTotal: (data['uploadTotal'] as num?)?.toInt() ?? 0,
+      downloadTotal: (data['downloadTotal'] as num?)?.toInt() ?? 0,
+    );
   }
+
+  Future<List<ConnectionInfo>> connections() async =>
+      (await connectionsSnapshot()).connections;
 
   Future<void> closeConnection(String id) async {
     await http.delete(_uri('/connections/${Uri.encodeComponent(id)}'), headers: _headers).timeout(const Duration(seconds: 4));

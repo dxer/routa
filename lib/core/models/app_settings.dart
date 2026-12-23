@@ -46,6 +46,7 @@ class AppSettings {
     this.accent = 'obsidian',
     this.dynamicColor = true,
     this.language = 'zh',
+    this.showActivityLogEntry = true,
     this.proxyMode = ProxyMode.rule,
     this.mixedPort = 7890,
     this.allowLan = false,
@@ -94,6 +95,7 @@ class AppSettings {
   final String accent;
   final bool dynamicColor;
   final String language; // zh | en
+  final bool showActivityLogEntry;
   final ProxyMode proxyMode;
   final int mixedPort;
   final bool allowLan;
@@ -142,6 +144,7 @@ class AppSettings {
     String? accent,
     bool? dynamicColor,
     String? language,
+    bool? showActivityLogEntry,
     ProxyMode? proxyMode,
     int? mixedPort,
     bool? allowLan,
@@ -191,6 +194,8 @@ class AppSettings {
       accent: accent ?? this.accent,
       dynamicColor: dynamicColor ?? this.dynamicColor,
       language: language ?? this.language,
+      showActivityLogEntry:
+          showActivityLogEntry ?? this.showActivityLogEntry,
       proxyMode: proxyMode ?? this.proxyMode,
       mixedPort: mixedPort ?? this.mixedPort,
       allowLan: allowLan ?? this.allowLan,
@@ -241,6 +246,7 @@ class AppSettings {
         'accent': accent,
         'dynamicColor': dynamicColor,
         'language': language,
+        'showActivityLogEntry': showActivityLogEntry,
         'proxyMode': proxyMode.name,
         'mixedPort': mixedPort,
         'allowLan': allowLan,
@@ -292,6 +298,7 @@ class AppSettings {
       accent: json['accent'] as String? ?? 'obsidian',
       dynamicColor: json['dynamicColor'] as bool? ?? true,
       language: json['language'] as String? ?? 'zh',
+      showActivityLogEntry: json['showActivityLogEntry'] as bool? ?? true,
       proxyMode: ProxyMode.values.firstWhere((e) => e.name == modeName, orElse: () => ProxyMode.rule),
       mixedPort: (json['mixedPort'] as num?)?.toInt() ?? 7890,
       allowLan: json['allowLan'] as bool? ?? false,
