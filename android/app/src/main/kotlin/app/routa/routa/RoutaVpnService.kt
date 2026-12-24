@@ -198,6 +198,9 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     private var trafficRetryRunnable: Runnable? = null
     private var trafficNotifyRunnable: Runnable? = null
     private var lastTrafficNotifyMs: Long = 0L
+
+    @Volatile
+    private var lastTrafficParseMs: Long = 0L
     private var lastNotificationKey: String? = null
 
     private val openPendingIntent: PendingIntent by lazy {
@@ -1359,6 +1362,11 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 }
 
                 override fun onMessage(webSocket: WebSocket, text: String) {
+                    val now = SystemClock.elapsedRealtime()
+                    // Skip intermediate frames inside the 3s notification window
+                    // before allocating JSONObject or posting to the main thread.
+                    if (lastTrafficParseMs > 0L && now - lastTrafficParseMs < 2500L) return
+                    lastTrafficParseMs = now
                     try {
                         val json = JSONObject(text)
                         val up = json.optLong("up", 0L).coerceAtLeast(0L)
@@ -1379,6 +1387,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                         if (gen != trafficGeneration) return@post
                         trafficConnecting = false
                         if (trafficSocket === webSocket) trafficSocket = null
+                        lastTrafficParseMs = 0L
                         val hadSample = hasTrafficSample
                         hasTrafficSample = false
                         if (hadSample) refreshNotification()
@@ -1391,6 +1400,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                         if (gen != trafficGeneration) return@post
                         trafficConnecting = false
                         if (trafficSocket === webSocket) trafficSocket = null
+                        lastTrafficParseMs = 0L
                         val hadSample = hasTrafficSample
                         hasTrafficSample = false
                         if (hadSample) refreshNotification()
@@ -1420,6 +1430,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         }
         val hadSample = hasTrafficSample
         hasTrafficSample = false
+        lastTrafficParseMs = 0L
         latestUp = 0L
         latestDown = 0L
         if (refresh && hadSample) refreshNotification()

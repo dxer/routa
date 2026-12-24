@@ -87,8 +87,11 @@ class ConnectionInfo {
   int get totalBytes => upload + download;
 
   factory ConnectionInfo.fromJson(Map<String, dynamic> json) {
-    final meta = Map<String, dynamic>.from(json['metadata'] as Map? ?? const {});
-    final chains = (json['chains'] as List? ?? const []).map((e) => e.toString()).toList();
+    final meta = json['metadata'] as Map? ?? const {};
+    final rawChains = json['chains'];
+    final chains = rawChains is List
+        ? [for (final e in rawChains) e.toString()]
+        : const <String>[];
     return ConnectionInfo(
       id: json['id']?.toString() ?? '',
       host: meta['host']?.toString() ?? '',
@@ -309,12 +312,16 @@ class ClashApi {
     StreamSubscription<dynamic>? sub;
 
     void cleanup() {
-      sub?.cancel();
+      final oldSub = sub;
       sub = null;
-      try {
-        channel?.sink.close();
-      } catch (_) {}
+      if (oldSub != null) unawaited(oldSub.cancel());
+      final oldChannel = channel;
       channel = null;
+      if (oldChannel != null) {
+        try {
+          unawaited(oldChannel.sink.close().catchError((_) {}));
+        } catch (_) {}
+      }
     }
 
     controller = StreamController<TrafficSample>(
@@ -335,15 +342,17 @@ class ClashApi {
             },
             onError: (_) {},
             onDone: () {
+              cleanup();
               if (!controller.isClosed) controller.close();
             },
             cancelOnError: false,
           );
         } catch (_) {
+          cleanup();
           if (!controller.isClosed) controller.close();
         }
       },
-      onCancel: () async {
+      onCancel: () {
         cleanup();
       },
     );
@@ -354,6 +363,19 @@ class ClashApi {
     late StreamController<LogEntry> controller;
     WebSocketChannel? channel;
     StreamSubscription<dynamic>? sub;
+
+    void cleanup() {
+      final oldSub = sub;
+      sub = null;
+      if (oldSub != null) unawaited(oldSub.cancel());
+      final oldChannel = channel;
+      channel = null;
+      if (oldChannel != null) {
+        try {
+          unawaited(oldChannel.sink.close().catchError((_) {}));
+        } catch (_) {}
+      }
+    }
 
     controller = StreamController<LogEntry>(
       onListen: () {
@@ -375,20 +397,17 @@ class ClashApi {
             },
             onError: (_) {},
             onDone: () {
+              cleanup();
               if (!controller.isClosed) controller.close();
             },
           );
         } catch (_) {
+          cleanup();
           if (!controller.isClosed) controller.close();
         }
       },
-      onCancel: () async {
-        await sub?.cancel();
-        sub = null;
-        try {
-          await channel?.sink.close();
-        } catch (_) {}
-        channel = null;
+      onCancel: () {
+        cleanup();
       },
     );
     return controller.stream;

@@ -744,34 +744,55 @@ class EngineService {
   // Monitoring (traffic / logs / connections) — active only while foreground
   // ---------------------------------------------------------------------------
 
-  /// Re-subscribes the core log stream at [level] while connected. Leaving
-  /// the log view resets this back to `warn` to conserve battery and memory.
+  /// Re-subscribes the core log stream at [level] while connected and viewing
+  /// the activity/log page. Leaving the view cancels the stream and resets
+  /// back to `warn` to conserve battery and memory.
   void setLogLevel(String level) {
     final normalized = level == 'debug' || level == 'info' ? level : 'warn';
     if (_logLevel == normalized) return;
     _logLevel = normalized;
-    if (_monitoringDesired && _info.status == EngineStatus.connected) {
-      final old = _logSub;
-      _logSub = null;
-      unawaited(old?.cancel());
-      _logSub = clashApi
-          .logsStream(level: _logLevel)
-          .listen(
-            (entry) => appendLog(entry.level, entry.message, entry.source),
-            onError: (_) {},
-          );
+    if (_fastConnectionsPoll &&
+        _monitoringDesired &&
+        _info.status == EngineStatus.connected) {
+      _restartLogStream();
     }
+  }
+
+  void _restartLogStream() {
+    final old = _logSub;
+    _logSub = null;
+    unawaited(old?.cancel());
+    _logSub = clashApi
+        .logsStream(level: _logLevel)
+        .listen(
+          (entry) => appendLog(entry.level, entry.message, entry.source),
+          onError: (_) {},
+        );
+  }
+
+  void _stopLogStream() {
+    final old = _logSub;
+    _logSub = null;
+    unawaited(old?.cancel());
   }
 
   Duration get _connectionsPollInterval => _fastConnectionsPoll
       ? const Duration(milliseconds: 2500)
-      : const Duration(seconds: 5);
+      : const Duration(seconds: 8);
 
-  /// The activity page needs near-real-time connections; the home card only
-  /// shows a count, so it polls at half the rate.
+  /// The activity page needs near-real-time connections and live core logs;
+  /// the home card only shows a count, so it polls slower and keeps `/logs`
+  /// closed to cut wakeups and memory churn.
   void setActivityPolling(bool fast) {
     if (_fastConnectionsPoll == fast) return;
     _fastConnectionsPoll = fast;
+    if (_monitoringDesired && _info.status == EngineStatus.connected) {
+      if (fast) {
+        if (_logSub == null) _restartLogStream();
+      } else {
+        _stopLogStream();
+      }
+    }
     if (_monitoringDesired &&
         _info.status == EngineStatus.connected &&
         _connectionsTimer != null) {
@@ -806,12 +827,11 @@ class EngineService {
       onError: (_) {},
       onDone: _onTrafficDone,
     );
-    _logSub = api
-        .logsStream(level: _logLevel)
-        .listen(
-          (entry) => appendLog(entry.level, entry.message, entry.source),
-          onError: (_) {},
-        );
+    if (_fastConnectionsPoll) {
+      _restartLogStream();
+    } else {
+      _stopLogStream();
+    }
     _connectionsTimer?.cancel();
     _pollConnections();
     _connectionsTimer = Timer.periodic(

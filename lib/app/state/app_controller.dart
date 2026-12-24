@@ -21,6 +21,7 @@ import '../../core/routing/catalogs.dart';
 import '../../core/routing/node_optimizer.dart';
 import '../../core/routing/route_inspector.dart';
 import '../../core/routing/rule_set_manager.dart';
+import '../../core/utils/crash_log.dart';
 import '../../core/utils/net_probe.dart';
 import '../../core/utils/proxy_http.dart';
 import '../../core/storage/app_repository.dart';
@@ -187,7 +188,8 @@ class TelemetryNotifier extends Notifier<TelemetryState> {
       ..add(
         TrafficPoint(time: DateTime.now(), up: sample.up, down: sample.down),
       );
-    if (next.length > 60) next.removeRange(0, next.length - 60);
+    // Home sparkline renders at most 30 samples; cap the buffer to match.
+    if (next.length > 30) next.removeRange(0, next.length - 30);
     state = state.copyWith(
       traffic: next,
       sessionUp: state.sessionUp + sample.up,
@@ -762,6 +764,13 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       unawaited(_syncSessionTraffic());
       unawaited(_ensureRuleSetsOnConnect());
       if (state.exitIp == null) _scheduleExitIpRefresh();
+      if (state.appInForeground &&
+          state.settings.proxyMode != ProxyMode.direct) {
+        final activeTag = state.activeNodeTag;
+        if (activeTag != null && !state.latencies.containsKey(activeTag)) {
+          unawaited(testNodeDelay(activeTag));
+        }
+      }
     } else if (info.status == EngineStatus.disconnected ||
         info.status == EngineStatus.error) {
       _coreRuleSetsCheckedOnConnect = false;

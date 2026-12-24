@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import 'core/engine/android_vpn_channel.dart';
 import 'core/engine/engine_service.dart';
 import 'core/routing/rule_set_manager.dart';
 import 'core/storage/app_repository.dart';
+import 'core/utils/crash_log.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +28,24 @@ Future<void> main(List<String> args) async {
     }
   }
   final repo = await AppRepository.load(overrideDataDir: overrideDataDir);
+  CrashLog.install(repo.logsDir);
+  final prevFlutterError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    CrashLog.instance?.record(
+      'flutter',
+      details.exception,
+      details.stack,
+    );
+    if (prevFlutterError != null) {
+      prevFlutterError(details);
+    } else {
+      FlutterError.presentError(details);
+    }
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    CrashLog.instance?.record('platform', error, stack);
+    return false;
+  };
   final ruleSets = RuleSetManager(Directory(repo.rulesetDir));
   // Seed bundled default rule sets so the first launch has working routing
   // rules even before any proxy/network is available.

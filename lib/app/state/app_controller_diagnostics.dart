@@ -188,6 +188,13 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
       'logs (${logs.length}):',
       ...logs.map((log) => '[${log.time.toIso8601String()}] [${log.level}] [${log.source}] ${log.message}'),
     ];
+    final crashTail = CrashLog.instance?.readTail() ?? '';
+    if (crashTail.isNotEmpty) {
+      lines
+        ..add('')
+        ..add('recent crashes:')
+        ..add(crashTail);
+    }
     return lines.join('\n');
   }
 

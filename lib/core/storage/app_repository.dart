@@ -167,7 +167,8 @@ class AppRepository {
     _saveQueue = _saveQueue.then((_) async {
       final tmp = File('${storeFile.path}.tmp');
       final backup = File('${storeFile.path}.bak');
-      await tmp.writeAsString(prettyJson(data.toJson()), flush: true);
+      // Store compact JSON to shrink disk writes and temporary allocations.
+      await tmp.writeAsString(jsonEncode(data.toJson()), flush: true);
       if (await backup.exists()) {
         try {
           await backup.delete();
