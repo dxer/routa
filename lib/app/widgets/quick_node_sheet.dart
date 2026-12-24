@@ -129,13 +129,14 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
                 child: TextField(
                   controller: _searchCtrl,
                   onChanged: (v) => setState(() => _query = v),
-                  decoration: InputDecoration(
+                  decoration: routaSearchDecoration(
+                    context,
                     hintText: context.l10n.search_node_server_protocol_559633,
-                    prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.muted),
+                    onSurface: true,
                     suffixIcon: _query.isEmpty
                         ? null
                         : IconButton(
-                            icon: Icon(Icons.close_rounded, size: 16, color: p.muted),
+                            icon: Icon(Icons.close_rounded, size: 17, color: p.muted),
                             onPressed: () {
                               _searchCtrl.clear();
                               setState(() => _query = '');

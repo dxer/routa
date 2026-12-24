@@ -333,13 +333,13 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         TextField(
           controller: _connSearchCtrl,
           onChanged: (v) => setState(() => _connQuery = v),
-          decoration: InputDecoration(
+          decoration: routaSearchDecoration(
+            context,
             hintText: context.l10n.filter_host_rule_node_3548b4,
-            prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.muted),
             suffixIcon: _connQuery.isEmpty
                 ? null
                 : IconButton(
-                    icon: Icon(Icons.close_rounded, size: 16, color: p.muted),
+                    icon: Icon(Icons.close_rounded, size: 17, color: p.muted),
                     onPressed: () {
                       _connSearchCtrl.clear();
                       setState(() => _connQuery = '');
@@ -507,13 +507,13 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         TextField(
           controller: _logSearchCtrl,
           onChanged: (v) => setState(() => _logQuery = v),
-          decoration: InputDecoration(
+          decoration: routaSearchDecoration(
+            context,
             hintText: context.l10n.search_logs_318d0b,
-            prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.muted),
             suffixIcon: _logQuery.isEmpty
                 ? null
                 : IconButton(
-                    icon: Icon(Icons.close_rounded, size: 16, color: p.muted),
+                    icon: Icon(Icons.close_rounded, size: 17, color: p.muted),
                     onPressed: () {
                       _logSearchCtrl.clear();
                       setState(() => _logQuery = '');
@@ -600,67 +600,11 @@ class _FullTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    return Container(
-      height: 42,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: p.surfaceAlt,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < labels.length; i++)
-            Expanded(
-              child: Material(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(999),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () {
-                    if (i == index) return;
-                    hapticSelect();
-                    onChanged(i);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: i == index
-                          ? (p.isDark ? p.surfaceRaised : p.surface)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(999),
-                      boxShadow: i == index && !p.isDark
-                          ? [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.06),
-                                blurRadius: 6,
-                                offset: const Offset(0, 1),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Text(
-                      labels[i],
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: i == index
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        fontFeatures: RoutaTheme.tabular,
-                        color: i == index ? p.text : p.textSecondary,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+    return RoutaSegmented<int>(
+      value: index,
+      onChanged: onChanged,
+      tabular: true,
+      options: [for (var i = 0; i < labels.length; i++) (i, labels[i])],
     );
   }
 }
@@ -695,19 +639,13 @@ class _LevelFilter extends StatelessWidget {
             label: Text(item.$2),
             labelStyle: TextStyle(
               fontSize: 12,
-              fontWeight: level == item.$1 ? FontWeight.w700 : FontWeight.w500,
+              fontWeight: level == item.$1 ? FontWeight.w600 : FontWeight.w500,
               color: level == item.$1 ? p.accent : p.textSecondary,
             ),
-            backgroundColor: p.surface,
-            selectedColor: p.accentSoft,
-            side: BorderSide(
-              color: level == item.$1
-                  ? p.accent.withValues(alpha: 0.45)
-                  : p.border,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
-            ),
+            backgroundColor: p.surfaceAlt,
+            selectedColor: p.segmentedSelected,
+            side: const BorderSide(color: Colors.transparent),
+            shape: const StadiumBorder(),
             visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
@@ -922,7 +860,7 @@ class _ConnectionActionsSheet extends ConsumerWidget {
                       Text(
                         context.l10n.quick_rule_b3a2a1,
                         style: context.texts.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       Text(
@@ -1107,8 +1045,8 @@ class _LogRow extends StatelessWidget {
             child: Text(
               entry.level == 'warning' ? 'WARN' : entry.level.toUpperCase(),
               style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w800,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
                 color: color,
               ),
             ),
@@ -1157,15 +1095,13 @@ class _LogLevelChips extends StatelessWidget {
             label: Text(item.$2),
             labelStyle: TextStyle(
               fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: level == item.$1 ? p.accentContrast : p.textSecondary,
+              fontWeight: FontWeight.w600,
+              color: level == item.$1 ? p.accent : p.textSecondary,
             ),
             backgroundColor: p.surfaceAlt,
-            selectedColor: level == item.$1 ? p.accent : p.surfaceAlt,
-            side: BorderSide(color: level == item.$1 ? p.accent : p.border),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
-            ),
+            selectedColor: p.segmentedSelected,
+            side: const BorderSide(color: Colors.transparent),
+            shape: const StadiumBorder(),
             visualDensity: const VisualDensity(horizontal: -3, vertical: -3),
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),

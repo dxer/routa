@@ -33,102 +33,13 @@ class SettingsSegmented<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    final track = Container(
+    return RoutaSegmented<T>(
+      value: value,
+      options: options,
+      onChanged: onChanged,
+      expand: expand,
       height: 40,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: p.surfaceAlt,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-        children: [
-          for (final option in options)
-            if (expand)
-              Expanded(
-                child: _SegmentedOption<T>(
-                  label: option.$2,
-                  selected: option.$1 == value,
-                  onTap: () {
-                    if (option.$1 == value) return;
-                    hapticSelect();
-                    onChanged(option.$1);
-                  },
-                ),
-              )
-            else
-              _SegmentedOption<T>(
-                label: option.$2,
-                selected: option.$1 == value,
-                compact: true,
-                onTap: () {
-                  if (option.$1 == value) return;
-                  hapticSelect();
-                  onChanged(option.$1);
-                },
-              ),
-        ],
-      ),
-    );
-    return track;
-  }
-}
-
-class _SegmentedOption<T> extends StatelessWidget {
-  const _SegmentedOption({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.compact = false,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(999),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.center,
-          padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 6),
-          decoration: BoxDecoration(
-            color: selected
-                ? (p.isDark ? p.surfaceRaised : p.surface)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-            boxShadow: selected && !p.isDark
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.06),
-                      blurRadius: 6,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? p.text : p.textSecondary,
-            ),
-          ),
-        ),
-      ),
+      fontSize: 12.5,
     );
   }
 }

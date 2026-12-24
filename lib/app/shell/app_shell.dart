@@ -37,8 +37,8 @@ class _NavItem {
 
 const _navItems = <_NavItem>[
   _NavItem(
-    Icons.power_settings_new_outlined,
-    Icons.power_settings_new_rounded,
+    Icons.shield_outlined,
+    Icons.shield_rounded,
     'connect',
   ),
   _NavItem(Icons.hub_outlined, Icons.hub_rounded, 'proxies'),
@@ -186,7 +186,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   size: 18,
                   color: s.noticeError
                       ? Colors.white
-                      : (p.isDark ? p.accent : Colors.white),
+                      : (p.isDark ? p.accent : p.surface),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -196,7 +196,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                       fontSize: 13,
                       color: s.noticeError
                           ? Colors.white
-                          : (p.isDark ? p.text : Colors.white),
+                          : (p.isDark ? p.text : p.surface),
                     ),
                   ),
                 ),
@@ -416,7 +416,6 @@ class _RailStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final active = status == EngineStatus.connected && foreground;
     final color = switch (status) {
       EngineStatus.connected => p.success,
       EngineStatus.connecting || EngineStatus.disconnecting => p.warning,
@@ -432,15 +431,6 @@ class _RailStatus extends StatelessWidget {
           decoration: BoxDecoration(
             color: color,
             shape: BoxShape.circle,
-            boxShadow: active
-                ? [
-                    BoxShadow(
-                      color: color.withValues(alpha: 0.5),
-                      blurRadius: 7,
-                      spreadRadius: 1,
-                    ),
-                  ]
-                : null,
           ),
         ),
         const SizedBox(height: 5),

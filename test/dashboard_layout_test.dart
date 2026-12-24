@@ -1,34 +1,38 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:routa/app/theme/routa_theme.dart';
 import 'package:routa/app/widgets/routa_widgets.dart';
 import 'package:routa/features/dashboard/dashboard_page.dart';
 
 void main() {
-  test('dashboardDialDiameter shrinks the dial only on short viewports', () {
-    expect(dashboardDialDiameter(900), 176);
-    expect(dashboardDialDiameter(740), 176);
-    expect(dashboardDialDiameter(686), 176);
-    expect(dashboardDialDiameter(660), 150);
-    expect(dashboardDialDiameter(640), 130);
-    expect(dashboardDialDiameter(400), 112);
-    // Banners occupy vertical space, so the dial gives way before the card clips.
-    expect(dashboardDialDiameter(680, bannerCount: 1), 112);
-    expect(dashboardDialDiameter(760, bannerCount: 1), 176);
-    // The node-card optimization hint row shares the same vertical budget.
-    expect(dashboardDialDiameter(676, extraHintRow: true), 120);
-    expect(dashboardDialDiameter(800, extraHintRow: true), 176);
-  });
-
-  test('dashboard optimization hint only shows for slow measured lines', () {
+  test('dashboard optimization hint covers slow and timed-out lines', () {
     expect(
-      shouldShowOptimizeHint(connected: true, nodeCount: 2, latency: 180),
+      shouldShowOptimizeHint(connected: true, nodeCount: 2, latency: 200),
       isTrue,
     );
     expect(
-      shouldShowOptimizeHint(connected: true, nodeCount: 2, latency: 179),
+      shouldShowOptimizeHint(connected: true, nodeCount: 2, latency: 199),
       isFalse,
     );
     expect(
       shouldShowOptimizeHint(connected: true, nodeCount: 2, latency: null),
+      isFalse,
+    );
+    expect(
+      shouldShowOptimizeHint(
+        connected: true,
+        nodeCount: 2,
+        latency: null,
+        tested: true,
+      ),
+      isTrue,
+    );
+    expect(
+      shouldShowOptimizeHint(
+        connected: true,
+        nodeCount: 2,
+        latency: 240,
+        directMode: true,
+      ),
       isFalse,
     );
     expect(
@@ -39,6 +43,29 @@ void main() {
       shouldShowOptimizeHint(connected: false, nodeCount: 3, latency: 300),
       isFalse,
     );
+  });
+
+  test('splitSpeedParts separates numeric readout and unit', () {
+    expect(splitSpeedParts(0), (number: '0', unit: 'B/s'));
+    expect(splitSpeedParts(1536), (number: '1.5', unit: 'KB/s'));
+    expect(splitSpeedParts(12 * 1024 * 1024 + 409600), (
+      number: '12.4',
+      unit: 'MB/s',
+    ));
+  });
+
+  test('accentContainer stays tonal in light and dark themes', () {
+    final light = RoutaPalette.light(RoutaPalette.googleBlue).accentContainer;
+    final dark = RoutaPalette.dark(RoutaPalette.googleBlue).accentContainer;
+    expect(light.computeLuminance(), greaterThan(0.65));
+    expect(dark.computeLuminance(), lessThan(0.10));
+  });
+
+  test('stripLeadingFlag avoids duplicate flags on node names', () {
+    expect(stripLeadingFlag('🇺🇸 colo3 tuic'), 'colo3 tuic');
+    expect(stripLeadingFlag('🇭🇰香港01'), '香港01');
+    expect(stripLeadingFlag('Tokyo 01'), 'Tokyo 01');
+    expect(stripLeadingFlag('🇺🇸'), '🇺🇸');
   });
 
   test('formatDurationHms always renders a fixed HH:MM:SS clock', () {

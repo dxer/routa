@@ -191,7 +191,7 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                         context.l10n.new_1b7a56,
                         style: const TextStyle(
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -259,7 +259,7 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                         context.l10n.add_22e278,
                         style: const TextStyle(
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -450,19 +450,17 @@ class _InspectorCard extends StatelessWidget {
                     fontFamily: RoutaTheme.monoFont,
                     fontSize: 13,
                   ),
-                  decoration: InputDecoration(
+                  decoration: routaSearchDecoration(
+                    context,
                     hintText: context.l10n.inspect_domain_or_ip_0c18c2,
-                    prefixIcon: Icon(
-                      Icons.travel_explore_rounded,
-                      size: 18,
-                      color: p.muted,
-                    ),
+                    icon: Icons.travel_explore_rounded,
+                    onSurface: true,
                     suffixIcon: controller.text.isEmpty
                         ? null
                         : IconButton(
                             icon: Icon(
                               Icons.close_rounded,
-                              size: 16,
+                              size: 17,
                               color: p.muted,
                             ),
                             onPressed: onClear,
@@ -741,7 +739,7 @@ class _SceneCardTile extends StatelessWidget {
                           '$ruleCount',
                           style: TextStyle(
                             fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             color: p.textSecondary,
                             fontFeatures: RoutaTheme.tabular,
                           ),
@@ -931,11 +929,11 @@ class _RuleFilterChip extends StatelessWidget {
       label: Text(label),
       labelStyle: TextStyle(
         fontSize: 12,
-        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
         color: active ? p.accent : p.textSecondary,
       ),
       backgroundColor: p.surfaceAlt,
-      selectedColor: p.accentSoft,
+      selectedColor: p.segmentedSelected,
       side: const BorderSide(color: Colors.transparent),
       shape: const StadiumBorder(),
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1034,7 +1032,7 @@ class _RuleSetsSheet extends ConsumerWidget {
                   child: Text(
                     context.l10n.rule_sets_arg0_arg1_d10bae(l10nArg(available), l10nArg(total)),
                     style: context.texts.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1066,7 +1064,12 @@ class _RuleSetsSheet extends ConsumerWidget {
               ],
             ),
           ),
-          Divider(height: 1, color: p.border),
+          Divider(
+            height: 1,
+            indent: 16,
+            endIndent: 16,
+            color: p.border.withValues(alpha: p.isDark ? 0.6 : 0.65),
+          ),
           Expanded(
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),

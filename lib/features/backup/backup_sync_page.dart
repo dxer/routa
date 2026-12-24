@@ -409,7 +409,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
           scrollable: true,
           title: Text(
             L10n.current.sync_conflict_541ec2,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
           ),
           content: SizedBox(
             width: 400,
@@ -799,7 +799,12 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
                 onPressed: busy ? null : _createSnapshot,
               ),
               const SizedBox(height: 12),
-              Divider(height: 1, color: p.border),
+              Divider(
+                height: 1,
+                indent: 14,
+                endIndent: 14,
+                color: p.border.withValues(alpha: p.isDark ? 0.6 : 0.65),
+              ),
               if (_snapshots.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 18),
@@ -1058,7 +1063,7 @@ class _CompareCard extends StatelessWidget {
             title,
             style: TextStyle(
               fontSize: 12.5,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: p.text,
             ),
           ),
@@ -1097,7 +1102,7 @@ class _LanShareSheet extends StatelessWidget {
                   child: Text(
                     L10n.current.share_over_lan_8cd285,
                     style: context.texts.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -1254,7 +1259,7 @@ class _LanImportSheetState extends State<_LanImportSheet> {
                   child: Text(
                     L10n.current.import_from_another_device_fbcba7,
                     style: context.texts.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),

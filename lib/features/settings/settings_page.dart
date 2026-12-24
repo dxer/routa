@@ -122,7 +122,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           onTap: () => push(const PerAppProxyPage()),
         ),
       SettingNavRow(
-        icon: Icons.dns_outlined,
+        icon: Icons.dns_rounded,
         title: 'DNS',
         value: _dnsSummary(settings),
         onTap: () => push(const DnsPage()),
@@ -134,14 +134,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         onTap: () => push(const AdvancedConnectionPage()),
       ),
       SettingNavRow(
-        icon: Icons.vpn_lock_outlined,
+        icon: Icons.vpn_lock_rounded,
         title: 'Tailscale',
         value: _tailscaleSummary(settings),
         onTap: () => push(const TailscalePage()),
       ),
       if (Platform.isAndroid)
         SettingRow(
-          icon: Icons.vpn_key_outlined,
+          icon: Icons.vpn_key_rounded,
           title: context.l10n.system_vpn_settings_c75427,
           onTap: () async {
             final opened = await AndroidVpnChannel.openVpnSettings();
@@ -171,14 +171,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   ) {
     return [
       SettingNavRow(
-        icon: Icons.palette_outlined,
+        icon: Icons.palette_rounded,
         title: context.l10n.appearance_language_298fc3,
         value: _appearanceSummary(settings),
         onTap: () => push(const AppearancePage()),
       ),
       if (Platform.isAndroid)
         SettingNavRow(
-          icon: Icons.notifications_active_outlined,
+          icon: Icons.notifications_active_rounded,
           title: context.l10n.notifications_shortcuts_579b76,
           value: _notificationsSummary(settings),
           onTap: () => push(const NotificationsPage()),
@@ -203,7 +203,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final hasUpdate = availableVersion != null && availableVersion.isNotEmpty;
     return [
       SettingNavRow(
-        icon: Icons.cloud_sync_outlined,
+        icon: Icons.cloud_sync_rounded,
         title: context.l10n.backup_sync_7d97f4,
         value: _backupSummary(settings),
         onTap: () => push(const BackupSyncPage()),
@@ -252,40 +252,64 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     required double hPad,
   }) {
     final p = context.palette;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 36),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              RoutaPageBar(title: context.l10n.settings_175f87),
-              const SizedBox(height: 8),
-              for (var i = 0; i < categories.length; i++) ...[
-                if (i > 0) const SizedBox(height: 22),
-                SectionHeader(title: categories[i].title),
-                SettingsGroup(children: categories[i].rows),
-              ],
-              const SizedBox(height: 26),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.shield_outlined, size: 16, color: p.muted),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      context.l10n.no_telemetry_stored_on_your_device_730dd8,
-                      style: TextStyle(fontSize: 12.5, color: p.muted),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ],
+    return CustomScrollView(
+      slivers: [
+        SliverAppBar(
+          pinned: true,
+          primary: false,
+          automaticallyImplyLeading: false,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          backgroundColor: p.bg,
+          surfaceTintColor: Colors.transparent,
+          toolbarHeight: 68,
+          titleSpacing: 0,
+          title: Padding(
+            padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 0),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: RoutaPageBar(title: context.l10n.settings_175f87),
               ),
-            ],
+            ),
           ),
         ),
-      ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 36),
+          sliver: SliverToBoxAdapter(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < categories.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 22),
+                      SectionHeader(title: categories[i].title),
+                      SettingsGroup(children: categories[i].rows),
+                    ],
+                    const SizedBox(height: 26),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.shield_rounded, size: 16, color: p.muted),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            context.l10n.no_telemetry_stored_on_your_device_730dd8,
+                            style: TextStyle(fontSize: 12.5, color: p.muted),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

@@ -512,6 +512,167 @@ class RoutaPill extends StatelessWidget {
   }
 }
 
+/// Google Material 3 capsule search input decoration. Uses a crisp `surface`
+/// pill on the page canvas (`bg`) so light-mode search bars stand out clearly,
+/// and `surfaceAlt` when embedded inside a `surface` card or sheet.
+InputDecoration routaSearchDecoration(
+  BuildContext context, {
+  required String hintText,
+  IconData icon = Icons.search_rounded,
+  Widget? suffixIcon,
+  bool onSurface = false,
+}) {
+  final p = context.palette;
+  final fill = onSurface
+      ? p.surfaceAlt
+      : (p.isDark ? p.surfaceAlt : p.surface);
+  const border = OutlineInputBorder(
+    borderRadius: BorderRadius.all(Radius.circular(999)),
+    borderSide: BorderSide.none,
+  );
+  return InputDecoration(
+    hintText: hintText,
+    filled: true,
+    fillColor: fill,
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    prefixIcon: Icon(icon, size: 19, color: p.textSecondary),
+    suffixIcon: suffixIcon,
+    border: border,
+    enabledBorder: border,
+    focusedBorder: OutlineInputBorder(
+      borderRadius: const BorderRadius.all(Radius.circular(999)),
+      borderSide: BorderSide(color: p.accent, width: 1.8),
+    ),
+  );
+}
+
+/// Flat, borderless Material 3 tonal segmented pill control (`surfaceAlt`
+/// trough + `segmentedSelected` active pill, zero shadow or text jitter).
+class RoutaSegmented<T> extends StatelessWidget {
+  const RoutaSegmented({
+    super.key,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.expand = true,
+    this.height = 42,
+    this.fontSize = 13,
+    this.tabular = false,
+  });
+
+  final T value;
+  final List<(T, String)> options;
+  final ValueChanged<T> onChanged;
+  final bool expand;
+  final double height;
+  final double fontSize;
+  final bool tabular;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      height: height,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: p.surfaceAlt,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          for (final option in options)
+            if (expand)
+              Expanded(
+                child: _RoutaSegmentedOption(
+                  label: option.$2,
+                  selected: option.$1 == value,
+                  fontSize: fontSize,
+                  tabular: tabular,
+                  onTap: () {
+                    if (option.$1 == value) return;
+                    hapticSelect();
+                    onChanged(option.$1);
+                  },
+                ),
+              )
+            else
+              _RoutaSegmentedOption(
+                label: option.$2,
+                selected: option.$1 == value,
+                compact: true,
+                fontSize: fontSize,
+                tabular: tabular,
+                onTap: () {
+                  if (option.$1 == value) return;
+                  hapticSelect();
+                  onChanged(option.$1);
+                },
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RoutaSegmentedOption extends StatelessWidget {
+  const _RoutaSegmentedOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    required this.fontSize,
+    required this.tabular,
+    this.compact = false,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final double fontSize;
+  final bool tabular;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(999),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.center,
+            padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 6),
+            decoration: BoxDecoration(
+              color: selected ? p.segmentedSelected : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                fontFeatures: tabular ? RoutaTheme.tabular : null,
+                color: selected ? p.accent : p.textSecondary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 enum RoutaButtonVariant { primary, tonal, ghost, danger, outline }
 
 /// Material 3 button wrapper that keeps Routa's compact sizing and variants.
@@ -644,8 +805,8 @@ class RoutaButton extends StatelessWidget {
 Color latencyColor(BuildContext context, int? latency) {
   final p = context.palette;
   if (latency == null) return p.muted;
-  if (latency <= 120) return p.success;
-  if (latency <= 260) return p.warning;
+  if (latency < 200) return p.success;
+  if (latency <= 400) return p.warning;
   return p.danger;
 }
 
@@ -740,13 +901,12 @@ class RegionBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: p.surfaceAlt,
         borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
-        border: Border.all(color: p.border),
       ),
       child: Text(
         label,
         style: TextStyle(
           fontSize: size * 0.34,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           letterSpacing: 0.3,
           color: p.textSecondary,
           fontFamily: RoutaTheme.monoFont,
@@ -773,14 +933,7 @@ class RoutaLogo extends StatelessWidget {
         borderRadius: BorderRadius.circular(size * 0.24),
         border: p.isDark
             ? null
-            : Border.all(color: Colors.black.withValues(alpha: 0.08), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: p.isDark ? 0.45 : 0.14),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+            : Border.all(color: p.border.withValues(alpha: 0.8), width: 1),
       ),
       child: Image.asset(
         'assets/images/routa_logo.png',
@@ -799,7 +952,7 @@ class RoutaLogo extends StatelessWidget {
         Text(
           'Routa',
           style: context.texts.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
             letterSpacing: -0.3,
           ),
         ),

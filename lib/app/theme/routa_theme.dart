@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -48,6 +49,24 @@ class RoutaPalette extends ThemeExtension<RoutaPalette> {
   final Color track;
 
   bool get isDark => brightness == Brightness.dark;
+
+  /// Tonal `primaryContainer` fill for prominent status cards (light ~`#D3E3FD`
+  /// and dark ~`#1B2B44` for Google Blue), derived cleanly for every accent.
+  Color get accentContainer {
+    if (isDark) {
+      final hsl = HSLColor.fromColor(accent);
+      return hsl
+          .withSaturation(math.min(hsl.saturation, 0.44))
+          .withLightness(0.19)
+          .toColor();
+    }
+    return Color.alphaBlend(accent.withValues(alpha: 0.16), surface);
+  }
+
+  /// Active pill fill inside a `surfaceAlt` segmented control trough.
+  Color get segmentedSelected => isDark
+      ? accentSoft
+      : Color.alphaBlend(accent.withValues(alpha: 0.16), surface);
 
   /// Google Blue is the default brand accent, matching Google's Material 3
   /// apps (light `#0B57D0`, dark `#A8C7FA`).
@@ -265,7 +284,7 @@ class RoutaTheme {
     final scheme = seed.copyWith(
       primary: p.accent,
       onPrimary: p.accentContrast,
-      primaryContainer: p.accentSoft,
+      primaryContainer: p.accentContainer,
       onPrimaryContainer: p.text,
       secondary: p.textSecondary,
       onSecondary: p.isDark ? p.bg : Colors.white,

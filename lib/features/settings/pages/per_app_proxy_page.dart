@@ -356,13 +356,9 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
             TextField(
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
+              decoration: routaSearchDecoration(
+                context,
                 hintText: context.l10n.search_apps_6039dc,
-                prefixIcon: Icon(
-                  Icons.search_rounded,
-                  size: 20,
-                  color: p.textSecondary,
-                ),
                 suffixIcon: _query.isEmpty
                     ? null
                     : IconButton(

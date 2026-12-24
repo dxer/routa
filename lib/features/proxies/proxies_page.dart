@@ -273,8 +273,131 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
 
     return CustomScrollView(
       slivers: [
+        SliverAppBar(
+          pinned: true,
+          primary: false,
+          automaticallyImplyLeading: false,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          backgroundColor: p.bg,
+          surfaceTintColor: Colors.transparent,
+          toolbarHeight: wide ? 78 : 70,
+          titleSpacing: 0,
+          title: Padding(
+            padding: EdgeInsets.fromLTRB(hPad, wide ? 14 : 6, hPad, 0),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1120),
+                child: RoutaPageBar(
+                  title: context.l10n.proxies_05d7a6,
+                  actions: [
+                    if (hasRemote)
+                      IconButton(
+                        tooltip: context.l10n.update_all_subscriptions_a37e3b,
+                        onPressed: _updatingAll
+                            ? null
+                            : () => _updateAll(controller),
+                        icon: _updatingAll
+                            ? SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: p.accent,
+                                ),
+                              )
+                            : Icon(
+                                Icons.refresh_rounded,
+                                size: 21,
+                                color: p.textSecondary,
+                              ),
+                      ),
+                    PopupMenuButton<String>(
+                      tooltip: context.l10n.add_22e278,
+                      onSelected: (v) {
+                        switch (v) {
+                          case 'sub':
+                            showAddSubscriptionSheet(context);
+                          case 'scan':
+                            scanAndImport(context, ref);
+                          case 'group':
+                            showCustomGroupEditorSheet(context, ref);
+                          case 'node':
+                            showNodeEditorSheet(context, ref);
+                        }
+                      },
+                      icon: Icon(
+                        Icons.add_rounded,
+                        size: 24,
+                        color: p.text,
+                      ),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'sub',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.add_link_rounded,
+                                size: 18,
+                                color: p.textSecondary,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(context.l10n.add_subscription_6c35d6),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'scan',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.qr_code_scanner_rounded,
+                                size: 18,
+                                color: p.textSecondary,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(context.l10n.scan_qr_d88d71),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'group',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.workspaces_rounded,
+                                size: 18,
+                                color: p.textSecondary,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(context.l10n.new_group_517627),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'node',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.dns_rounded,
+                                size: 18,
+                                color: p.textSecondary,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(context.l10n.add_node_manually_a7d8f6),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(hPad, wide ? 14 : 6, hPad, 0),
+          padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 0),
           sliver: SliverToBoxAdapter(
             child: Center(
               child: ConstrainedBox(
@@ -282,110 +405,6 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    RoutaPageBar(
-                      title: context.l10n.proxies_05d7a6,
-                      actions: [
-                        if (hasRemote)
-                          IconButton(
-                            tooltip: context.l10n.update_all_subscriptions_a37e3b,
-                            onPressed: _updatingAll
-                                ? null
-                                : () => _updateAll(controller),
-                            icon: _updatingAll
-                                ? SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: p.accent,
-                                    ),
-                                  )
-                                : Icon(
-                                    Icons.refresh_rounded,
-                                    size: 21,
-                                    color: p.textSecondary,
-                                  ),
-                          ),
-                        PopupMenuButton<String>(
-                          tooltip: context.l10n.add_22e278,
-                          onSelected: (v) {
-                            switch (v) {
-                              case 'sub':
-                                showAddSubscriptionSheet(context);
-                              case 'scan':
-                                scanAndImport(context, ref);
-                              case 'group':
-                                showCustomGroupEditorSheet(context, ref);
-                              case 'node':
-                                showNodeEditorSheet(context, ref);
-                            }
-                          },
-                          icon: Icon(
-                            Icons.add_rounded,
-                            size: 24,
-                            color: p.text,
-                          ),
-                          itemBuilder: (_) => [
-                            PopupMenuItem(
-                              value: 'sub',
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.add_link_rounded,
-                                    size: 18,
-                                    color: p.textSecondary,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Text(context.l10n.add_subscription_6c35d6),
-                                ],
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'scan',
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.qr_code_scanner_rounded,
-                                    size: 18,
-                                    color: p.textSecondary,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Text(context.l10n.scan_qr_d88d71),
-                                ],
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'group',
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.workspaces_outlined,
-                                    size: 18,
-                                    color: p.textSecondary,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Text(context.l10n.new_group_517627),
-                                ],
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'node',
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.dns_outlined,
-                                    size: 18,
-                                    color: p.textSecondary,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Text(context.l10n.add_node_manually_a7d8f6),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
                     if (isEmptyAll) ...[
                       const SizedBox(height: 16),
                       RoutaCard(
@@ -418,19 +437,15 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                       TextField(
                         controller: _searchCtrl,
                         onChanged: (v) => setState(() => _query = v),
-                        decoration: InputDecoration(
+                        decoration: routaSearchDecoration(
+                          context,
                           hintText: context.l10n.search_subscriptions_groups_nodes_eecbc5,
-                          prefixIcon: Icon(
-                            Icons.search_rounded,
-                            size: 18,
-                            color: p.muted,
-                          ),
                           suffixIcon: _query.isEmpty
                               ? null
                               : IconButton(
                                   icon: Icon(
                                     Icons.close_rounded,
-                                    size: 16,
+                                    size: 17,
                                     color: p.muted,
                                   ),
                                   onPressed: () {
@@ -910,7 +925,7 @@ class _GroupExitChip extends StatelessWidget {
                 selected ? (context.l10n.exit_56f436) : (context.l10n.use_f37df1),
                 style: TextStyle(
                   fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: selected ? p.accentContrast : p.accent,
                 ),
               ),
@@ -1116,7 +1131,12 @@ class _GroupSectionCard extends StatelessWidget {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Divider(height: 1, color: p.border),
+                      Divider(
+                        height: 1,
+                        indent: 14,
+                        endIndent: 14,
+                        color: p.border.withValues(alpha: p.isDark ? 0.6 : 0.65),
+                      ),
                       if (nodes.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(
@@ -1408,7 +1428,12 @@ class _SubscriptionSectionCard extends StatelessWidget {
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Divider(height: 1, color: p.border),
+                        Divider(
+                        height: 1,
+                        indent: 14,
+                        endIndent: 14,
+                        color: p.border.withValues(alpha: p.isDark ? 0.6 : 0.65),
+                      ),
                         if (nodes.isEmpty)
                           Padding(
                             padding: const EdgeInsets.symmetric(

@@ -338,7 +338,7 @@ void main() {
       connectedAt: DateTime.now().subtract(
         const Duration(minutes: 16, seconds: 50),
       ),
-      latency: 191,
+      latency: 215,
       corePath: 'routa-core.exe',
       exitIp: const {
         'country': '美国',
@@ -357,7 +357,7 @@ void main() {
     expect(find.text('活跃连接'), findsOneWidget);
     expect(find.text('延迟'), findsNothing);
     expect(find.text('优选'), findsOneWidget);
-    expect(find.text('191ms'), findsOneWidget);
+    expect(find.text('215ms'), findsOneWidget);
     expect(find.byIcon(Icons.visibility_rounded), findsOneWidget);
     expect(find.byIcon(Icons.copy_rounded), findsOneWidget);
     // Mode names stay unchanged after the redesign.

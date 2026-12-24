@@ -11,6 +11,7 @@ import '../../app/widgets/add_subscription_sheet.dart';
 import '../../app/widgets/import_helpers.dart';
 import '../../app/widgets/quick_node_sheet.dart';
 import '../../app/widgets/routa_widgets.dart';
+import '../../core/compiler/singbox_config_compiler.dart';
 import '../../core/engine/engine_service.dart';
 import '../../core/models/app_settings.dart';
 import '../../core/models/proxy_node.dart';
@@ -58,6 +59,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
 
   Future<void> _checkClipboard() async {
     if (!mounted) return;
+    // Only auto-probe the clipboard during initial empty onboarding to avoid
+    // repeated Android 12+ "pasted from clipboard" prompts on every resume.
+    if (ref.read(appControllerProvider).subscriptions.isNotEmpty) {
+      if (_clipCandidate != null) setState(() => _clipCandidate = null);
+      return;
+    }
     try {
       final data = await Clipboard.getData(Clipboard.kTextPlain);
       if (!mounted) return;
@@ -126,29 +133,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     final p = context.palette;
     final isZh = context.isZh;
     final wide = MediaQuery.sizeOf(context).width >= 960;
-    final hPad = wide ? 36.0 : 18.0;
-    final hasLatencyHint = ref.watch(
-      appControllerProvider.select(
-        (s) => shouldShowOptimizeHint(
-          connected: s.engineStatus == EngineStatus.connected,
-          nodeCount: s.enabledNodes.length,
-          latency: s.activeNode == null ? null : s.latencies[s.activeNode!.tag],
-        ),
-      ),
-    );
-
-    final nodeCard = _NodeCard(onOpenProxies: widget.onOpenProxies);
-    final modeCard = const _ModeCard();
-    final trafficPanel = _TrafficPanel(
-      active: widget.active,
-      onOpenActivity: _openActivity,
-    );
+    final hPad = wide ? 36.0 : 16.0;
 
     final banners = <Widget>[
       if (_clipCandidate != null) ...[
         _ClipboardBanner(
           busy: _clipImporting,
-          isZh: isZh,
           onImport: _importClipboard,
           onDismiss: _dismissClipboard,
         ),
@@ -177,43 +167,51 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     ];
 
     if (wide) {
+      final heroCard = _HeroConnectionCard(
+        pageActive: widget.active,
+        spacious: true,
+      );
+      final controlGroup = _ControlGroup(onOpenProxies: widget.onOpenProxies);
+      final trafficPanel = _TrafficPanel(
+        active: widget.active,
+        onOpenActivity: _openActivity,
+        spacious: true,
+      );
       return SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(hPad, 36, hPad, 32),
+        padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 32),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1080),
+            constraints: BoxConstraints(maxWidth: hasNodes ? 1040 : 540),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const RoutaPageBar(title: 'Routa'),
+                const SizedBox(height: 8),
                 ...banners,
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      flex: 5,
-                      child: _HeroPowerZone(
-                        pageActive: widget.active,
-                        compact: false,
-                      ),
-                    ),
-                    const SizedBox(width: 28),
-                    Expanded(
-                      flex: 6,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (hasNodes) ...[
-                            nodeCard,
-                            const SizedBox(height: 10),
-                            modeCard,
-                            const SizedBox(height: 12),
+                if (hasNodes)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 5, child: heroCard),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        flex: 6,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            controlGroup,
+                            const SizedBox(height: 14),
+                            trafficPanel,
                           ],
-                          trafficPanel,
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  )
+                else ...[
+                  heroCard,
+                  const SizedBox(height: 14),
+                  trafficPanel,
+                ],
               ],
             ),
           ),
@@ -221,59 +219,67 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
       );
     }
 
-    // Mobile: the focal power dial breathes in the upper-middle area while
-    // node/mode controls sit inside the lower thumb arc. A min-height column
-    // lets short screens tighten spacing and shrink the dial so the live
-    // activity card (including its bottom padding) stays fully above the
-    // bottom navigation bar; very small screens or banners still scroll.
+    // Mobile (Plan A — balanced 40/60 vertical rhythm on tall 20:9 phones
+    // while keeping every card tightly grouped and fitting cleanly on 360x780).
+    final connected = ref.watch(
+      appControllerProvider.select(
+        (s) => s.engineStatus == EngineStatus.connected,
+      ),
+    );
+    final showActivityEntry = ref.watch(
+      appControllerProvider.select((s) => s.settings.showActivityLogEntry),
+    );
+    final hasActivityCard = connected || showActivityEntry;
+    final controlGroup = _ControlGroup(onOpenProxies: widget.onOpenProxies);
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final viewportHeight = constraints.hasBoundedHeight
-            ? constraints.maxHeight
-            : 800.0;
+        final vh = constraints.hasBoundedHeight ? constraints.maxHeight : 720.0;
+        final spacious = vh >= 720;
+        final sectionGap = spacious ? 14.0 : 12.0;
         final bannerCount = banners.length ~/ 2;
-        final dial = dashboardDialDiameter(
-          viewportHeight,
-          bannerCount: bannerCount,
-          extraHintRow: hasLatencyHint,
+        final estContent = 64.0 +
+            (spacious ? 236.0 : 204.0) +
+            (hasNodes ? (spacious ? 132.0 : 128.0) : 0.0) +
+            (connected
+                ? (spacious ? 206.0 : 186.0)
+                : (showActivityEntry ? 64.0 : 0.0)) +
+            bannerCount * 72.0 +
+            sectionGap * (hasActivityCard ? 2 : 1) +
+            20.0;
+        final extra = (vh - estContent).clamp(0.0, 220.0);
+        // Place the whole grouped stack slightly above center (~36% top / 64%
+        // bottom of free height) so tall phones feel balanced without a gap
+        // between the Hero card and the control group.
+        final topLeadGap = spacious ? (6.0 + extra * 0.36) : 4.0;
+        final heroCard = _HeroConnectionCard(
+          pageActive: widget.active,
+          spacious: spacious,
         );
-        final dense = viewportHeight - bannerCount * 72.0 < 740;
-        final vTop = dense ? 10.0 : 14.0;
-        final vBottom = dense ? 12.0 : 16.0;
-        final minHeight = (viewportHeight - vTop - vBottom).clamp(
-          0.0,
-          double.infinity,
+        final trafficPanel = _TrafficPanel(
+          active: widget.active,
+          onOpenActivity: _openActivity,
+          spacious: spacious,
         );
+
         return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(hPad, vTop, hPad, vBottom),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: minHeight),
-            child: IntrinsicHeight(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ...banners,
-                  Expanded(
-                    child: Center(
-                      child: _HeroPowerZone(
-                        pageActive: widget.active,
-                        compact: true,
-                        dialDiameter: dial,
-                        dense: dense,
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: dense ? 10 : 14),
-                  if (hasNodes) ...[
-                    nodeCard,
-                    SizedBox(height: dense ? 8 : 10),
-                    modeCard,
-                    SizedBox(height: dense ? 10 : 12),
-                  ],
-                  trafficPanel,
-                ],
-              ),
-            ),
+          padding: EdgeInsets.fromLTRB(hPad, 6, hPad, spacious ? 24 : 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const RoutaPageBar(title: 'Routa'),
+              SizedBox(height: topLeadGap),
+              ...banners,
+              heroCard,
+              if (hasNodes) ...[
+                SizedBox(height: sectionGap),
+                controlGroup,
+              ],
+              if (hasActivityCard) ...[
+                SizedBox(height: sectionGap),
+                trafficPanel,
+              ],
+            ],
           ),
         );
       },
@@ -284,13 +290,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
 class _ClipboardBanner extends StatelessWidget {
   const _ClipboardBanner({
     required this.busy,
-    required this.isZh,
     required this.onImport,
     required this.onDismiss,
   });
 
   final bool busy;
-  final bool isZh;
   final VoidCallback onImport;
   final VoidCallback onDismiss;
 
@@ -391,7 +395,7 @@ class _NoticeBanner extends StatelessWidget {
             child: Text(
               actionLabel,
               style: const TextStyle(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 fontSize: 12.5,
               ),
             ),
@@ -403,8 +407,354 @@ class _NoticeBanner extends StatelessWidget {
 }
 
 // -----------------------------------------------------------------------------
-// Section 1: Minimal status header + focal circular power control
+// Section 1: Google Material 3 tonal hero connection card (Plan A)
 // -----------------------------------------------------------------------------
+
+class _HeroConnectionCard extends ConsumerWidget {
+  const _HeroConnectionCard({
+    required this.pageActive,
+    this.spacious = false,
+  });
+
+  final bool pageActive;
+  final bool spacious;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final controller = ref.read(appControllerProvider.notifier);
+    final status = ref.watch(
+      appControllerProvider.select((s) => s.engineStatus),
+    );
+    final nodeCount = ref.watch(
+      appControllerProvider.select((s) => s.enabledNodes.length),
+    );
+    final exit = ref.watch(appControllerProvider.select((s) => s.exitIp));
+    final checkingExitIp = ref.watch(
+      appControllerProvider.select((s) => s.checkingExitIp),
+    );
+    final connectedAt = ref.watch(
+      appControllerProvider.select((s) => s.connectedAt),
+    );
+    final appInForeground = ref.watch(
+      appControllerProvider.select((s) => s.appInForeground),
+    );
+    final engineWarning = ref.watch(
+      appControllerProvider.select((s) => s.engineWarning),
+    );
+
+    final active = status == EngineStatus.connected;
+    final connecting = status == EngineStatus.connecting;
+    final disconnecting = status == EngineStatus.disconnecting;
+    final isError = status == EngineStatus.error;
+    final busy = connecting || disconnecting;
+
+    final cardColor = switch (status) {
+      EngineStatus.connected => p.accentContainer,
+      EngineStatus.connecting || EngineStatus.disconnecting => p.accentSoft,
+      EngineStatus.error => Color.alphaBlend(
+          p.danger.withValues(alpha: p.isDark ? 0.14 : 0.08),
+          p.surface,
+        ),
+      EngineStatus.disconnected => p.surface,
+    };
+
+    final statusText = switch (status) {
+      EngineStatus.connected => context.l10n.connected_863545,
+      EngineStatus.connecting => context.l10n.connecting_56d14c,
+      EngineStatus.disconnecting => context.l10n.stopping_19f98f,
+      EngineStatus.error => context.l10n.error_f24e19,
+      EngineStatus.disconnected => context.l10n.disconnected_2bdc29,
+    };
+    final statusIconColor = switch (status) {
+      EngineStatus.connected || EngineStatus.connecting => p.text,
+      EngineStatus.error => p.danger,
+      EngineStatus.disconnecting || EngineStatus.disconnected => p.textSecondary,
+    };
+
+    final Widget leadingIcon;
+    if (busy) {
+      leadingIcon = SizedBox(
+        width: 24,
+        height: 24,
+        child: CircularProgressIndicator(
+          strokeWidth: 2.2,
+          color: p.accent,
+        ),
+      );
+    } else {
+      leadingIcon = Icon(
+        switch (status) {
+          EngineStatus.connected => Icons.verified_user_outlined,
+          EngineStatus.error => Icons.gpp_bad_outlined,
+          _ => Icons.shield_outlined,
+        },
+        size: 26,
+        color: statusIconColor,
+      );
+    }
+
+    final Widget middleContent;
+    if (active) {
+      middleContent = _ExitIpRow(
+        key: const ValueKey('exit-ip'),
+        exit: exit,
+        checking: checkingExitIp,
+        onDetect: controller.detectExitIp,
+      );
+    } else if (busy) {
+      middleContent = Padding(
+        key: ValueKey(connecting ? 'connecting-msg' : 'disconnecting-msg'),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          connecting
+              ? context.l10n.establishing_tunnel_tap_to_cancel_887ba2
+              : context.l10n.closing_tunnel_8ad463,
+          style: TextStyle(fontSize: 13.5, color: p.textSecondary),
+        ),
+      );
+    } else if (nodeCount == 0) {
+      middleContent = Padding(
+        key: const ValueKey('empty-msg'),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          context.l10n.no_subscription_3e830d,
+          style: TextStyle(fontSize: 13.5, color: p.textSecondary),
+        ),
+      );
+    } else {
+      middleContent = Padding(
+        key: const ValueKey('idle-msg'),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          context.l10n.tap_the_button_to_connect_79cc05,
+          style: TextStyle(fontSize: 13.5, color: p.textSecondary),
+        ),
+      );
+    }
+
+    final pillHeight = spacious ? 54.0 : 50.0;
+    final Widget actionSlot;
+    if (!active && !busy && nodeCount == 0) {
+      actionSlot = Row(
+        children: [
+          Expanded(
+            child: _HeroPillButton(
+              label: context.l10n.import_subscription_9644e0,
+              icon: Icons.add_link_rounded,
+              filled: true,
+              height: pillHeight,
+              color: p.accent,
+              foregroundColor: p.accentContrast,
+              onPressed: () => showAddSubscriptionSheet(context),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: controller.loadDemoData,
+            style: TextButton.styleFrom(
+              foregroundColor: p.accent,
+              minimumSize: Size(0, pillHeight),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+            ),
+            child: Text(
+              context.l10n.demo_data_6a3ff2,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      );
+    } else if (active) {
+      actionSlot = _HeroPillButton(
+        label: context.l10n.disconnect_58cb3b,
+        filled: false,
+        height: pillHeight,
+        color: p.isDark
+            ? p.accent.withValues(alpha: 0.16)
+            : p.surface.withValues(alpha: 0.88),
+        foregroundColor: p.accent,
+        onPressed: controller.toggleConnection,
+      );
+    } else if (connecting) {
+      actionSlot = _HeroPillButton(
+        label: context.l10n.cancel_connection_87feaa,
+        filled: false,
+        height: pillHeight,
+        color: p.surface.withValues(alpha: p.isDark ? 0.36 : 0.72),
+        foregroundColor: p.accent,
+        borderColor: p.accent.withValues(alpha: 0.32),
+        onPressed: controller.toggleConnection,
+      );
+    } else if (disconnecting) {
+      actionSlot = _HeroPillButton(
+        label: context.l10n.stopping_19f98f,
+        filled: false,
+        height: pillHeight,
+        color: p.surface.withValues(alpha: p.isDark ? 0.24 : 0.5),
+        foregroundColor: p.muted,
+        onPressed: null,
+      );
+    } else {
+      actionSlot = _HeroPillButton(
+        label: context.l10n.connect_5752f8,
+        filled: true,
+        height: pillHeight,
+        color: isError ? p.danger : p.accent,
+        foregroundColor: isError ? Colors.white : p.accentContrast,
+        onPressed: controller.toggleConnection,
+      );
+    }
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.fromLTRB(
+        20,
+        spacious ? 26 : 19,
+        20,
+        spacious ? 24 : 17,
+      ),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 38),
+            child: Row(
+              children: [
+                leadingIcon,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    statusText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 22,
+                      height: 1.2,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: -0.2,
+                      color: p.text,
+                    ),
+                  ),
+                ),
+                if (active) ...[
+                  const SizedBox(width: 8),
+                  _ConnectionDuration(
+                    connectedAt: connectedAt,
+                    running: pageActive && appInForeground,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          SizedBox(height: spacious ? 18 : 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 38),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeIn,
+                child: middleContent,
+              ),
+            ),
+          ),
+          if (engineWarning != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              engineWarning,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: p.warning),
+            ),
+          ],
+          SizedBox(height: spacious ? 22 : 14),
+          actionSlot,
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroPillButton extends StatelessWidget {
+  const _HeroPillButton({
+    required this.label,
+    required this.filled,
+    required this.color,
+    required this.foregroundColor,
+    required this.onPressed,
+    this.height = 50,
+    this.icon,
+    this.borderColor,
+  });
+
+  final String label;
+  final bool filled;
+  final Color color;
+  final Color foregroundColor;
+  final VoidCallback? onPressed;
+  final double height;
+  final IconData? icon;
+  final Color? borderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: Material(
+        color: color,
+        shape: StadiumBorder(
+          side: borderColor == null
+              ? BorderSide.none
+              : BorderSide(color: borderColor!),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: enabled
+              ? () {
+                  hapticImpact();
+                  onPressed!();
+                }
+              : null,
+          child: SizedBox(
+            height: height,
+            child: Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 18, color: foregroundColor),
+                    const SizedBox(width: 8),
+                  ],
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: filled ? FontWeight.w600 : FontWeight.w500,
+                      letterSpacing: 0.1,
+                      color: foregroundColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _ConnectionDuration extends StatefulWidget {
   const _ConnectionDuration({required this.connectedAt, required this.running});
@@ -461,31 +811,26 @@ class _ConnectionDurationState extends State<_ConnectionDuration> {
         : DateTime.now().difference(connectedAt);
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            duration == null ? '--:--:--' : formatDurationHms(duration),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 36,
-              height: 1.05,
-              fontWeight: FontWeight.w600,
-              fontFamily: RoutaTheme.monoFont,
-              fontFeatures: RoutaTheme.tabular,
-              color: p.text,
-              letterSpacing: 0.8,
-            ),
+        Text(
+          duration == null ? '--:--:--' : formatDurationHms(duration),
+          style: TextStyle(
+            fontSize: 15.5,
+            height: 1.15,
+            fontWeight: FontWeight.w500,
+            fontFeatures: RoutaTheme.tabular,
+            color: p.text,
+            letterSpacing: 0.1,
           ),
         ),
-        const SizedBox(height: 3),
+        const SizedBox(height: 1),
         Text(
           context.l10n.connected_for_bee746,
           style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: p.muted,
-            letterSpacing: 0.2,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w400,
+            color: p.textSecondary,
           ),
         ),
       ],
@@ -493,389 +838,9 @@ class _ConnectionDurationState extends State<_ConnectionDuration> {
   }
 }
 
-class _PowerDialButton extends StatefulWidget {
-  const _PowerDialButton({
-    required this.status,
-    required this.diameter,
-    required this.onTap,
-  });
-
-  final EngineStatus status;
-  final double diameter;
-  final VoidCallback onTap;
-
-  @override
-  State<_PowerDialButton> createState() => _PowerDialButtonState();
-}
-
-class _PowerDialButtonState extends State<_PowerDialButton> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final active = widget.status == EngineStatus.connected;
-    final connecting = widget.status == EngineStatus.connecting;
-    final disconnecting = widget.status == EngineStatus.disconnecting;
-    final busy = connecting || disconnecting;
-    final canTap = !disconnecting;
-    final outerSize = widget.diameter;
-    final midSize = outerSize * 0.84;
-    final innerSize = outerSize * 0.70;
-
-    // Single accent for every interactive state (Google Material 3 style):
-    // the dial matches the nav indicator and segmented controls. Connected
-    // gets a brighter ring + halo; busy uses the same hue; idle stays quiet.
-    final haloColor = active
-        ? p.accent.withValues(alpha: p.isDark ? 0.10 : 0.07)
-        : (busy ? p.accent.withValues(alpha: 0.05) : Colors.transparent);
-    final ringBorder = active
-        ? p.accent.withValues(alpha: p.isDark ? 0.90 : 0.80)
-        : (busy
-              ? p.accent.withValues(alpha: 0.55)
-              : p.borderStrong.withValues(alpha: p.isDark ? 0.9 : 0.8));
-    final iconColor = disconnecting ? p.muted : p.accent;
-
-    final semanticsLabel = active
-        ? context.l10n.disconnect_58cb3b
-        : (connecting
-              ? context.l10n.cancel_connection_87feaa
-              : context.l10n.connect_5752f8);
-
-    return Semantics(
-      button: true,
-      enabled: canTap,
-      label: semanticsLabel,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: canTap ? (_) => setState(() => _pressed = true) : null,
-        onTapCancel: () {
-          if (_pressed) setState(() => _pressed = false);
-        },
-        onTapUp: canTap ? (_) => setState(() => _pressed = false) : null,
-        onTap: canTap
-            ? () {
-                hapticImpact();
-                widget.onTap();
-              }
-            : null,
-        child: AnimatedScale(
-          scale: _pressed ? 0.96 : 1.0,
-          duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOutCubic,
-          child: SizedBox(
-            width: outerSize,
-            height: outerSize,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                // Outer ambient ring: static glow while connected, one-shot
-                // 300ms crossfade on state changes. Zero idle animation.
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutCubic,
-                  width: outerSize,
-                  height: outerSize,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: haloColor,
-                    border: Border.all(color: ringBorder, width: 1.5),
-                    boxShadow: active
-                        ? [
-                            BoxShadow(
-                              color: p.accent.withValues(
-                                alpha: p.isDark ? 0.30 : 0.18,
-                              ),
-                              blurRadius: outerSize * 0.16,
-                            ),
-                          ]
-                        : null,
-                  ),
-                ),
-                if (busy)
-                  SizedBox(
-                    width: outerSize - 10,
-                    height: outerSize - 10,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: p.accent,
-                      backgroundColor: Colors.transparent,
-                    ),
-                  ),
-                // Recessed middle ring gives the dial its instrument bezel.
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOutCubic,
-                  width: midSize,
-                  height: midSize,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: p.isDark
-                          ? [p.surfaceAlt, p.surface]
-                          : [p.surface, p.surfaceAlt],
-                    ),
-                    border: Border.all(
-                      color: p.isDark
-                          ? p.border.withValues(alpha: 0.9)
-                          : p.border,
-                      width: 1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: p.isDark ? 0.42 : 0.08,
-                        ),
-                        blurRadius: 14,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                ),
-                // Inner disc stays neutral in every state; the ring and icon
-                // carry the status color.
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOutCubic,
-                  width: innerSize,
-                  height: innerSize,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: p.isDark
-                          ? [p.surfaceRaised, p.surfaceAlt]
-                          : [p.surface, p.surfaceAlt],
-                    ),
-                    border: Border.all(
-                      color: active
-                          ? p.accent.withValues(alpha: p.isDark ? 0.45 : 0.30)
-                          : (p.isDark
-                                ? p.borderStrong.withValues(alpha: 0.6)
-                                : p.border),
-                      width: 1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: p.isDark ? 0.50 : 0.10,
-                        ),
-                        blurRadius: 18,
-                        offset: const Offset(0, 7),
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      child: Icon(
-                        connecting
-                            ? Icons.close_rounded
-                            : Icons.power_settings_new_rounded,
-                        key: ValueKey(
-                          connecting ? 'cancel' : (active ? 'on' : 'off'),
-                        ),
-                        size: innerSize * (connecting ? 0.34 : 0.38),
-                        color: iconColor,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeroPowerZone extends ConsumerWidget {
-  const _HeroPowerZone({
-    required this.pageActive,
-    required this.compact,
-    this.dialDiameter,
-    this.dense = false,
-  });
-
-  final bool pageActive;
-  final bool compact;
-  final double? dialDiameter;
-  final bool dense;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final p = context.palette;
-    final controller = ref.read(appControllerProvider.notifier);
-    final status = ref.watch(
-      appControllerProvider.select((s) => s.engineStatus),
-    );
-    final nodeCount = ref.watch(
-      appControllerProvider.select((s) => s.enabledNodes.length),
-    );
-    final exit = ref.watch(appControllerProvider.select((s) => s.exitIp));
-    final checkingExitIp = ref.watch(
-      appControllerProvider.select((s) => s.checkingExitIp),
-    );
-    final connectedAt = ref.watch(
-      appControllerProvider.select((s) => s.connectedAt),
-    );
-    final appInForeground = ref.watch(
-      appControllerProvider.select((s) => s.appInForeground),
-    );
-    final engineWarning = ref.watch(
-      appControllerProvider.select((s) => s.engineWarning),
-    );
-
-    final active = status == EngineStatus.connected;
-    final connecting = status == EngineStatus.connecting;
-    final busy = connecting || status == EngineStatus.disconnecting;
-
-    final statusText = switch (status) {
-      EngineStatus.connected => context.l10n.connected_863545,
-      EngineStatus.connecting => context.l10n.connecting_56d14c,
-      EngineStatus.disconnecting => context.l10n.stopping_19f98f,
-      EngineStatus.error => context.l10n.error_f24e19,
-      EngineStatus.disconnected => context.l10n.disconnected_2bdc29,
-    };
-    final statusColor = switch (status) {
-      EngineStatus.connected => p.accent,
-      EngineStatus.connecting => p.accent,
-      EngineStatus.disconnecting => p.textSecondary,
-      EngineStatus.error => p.danger,
-      EngineStatus.disconnected => p.muted,
-    };
-    final Widget infoSlot;
-    if (active) {
-      infoSlot = Column(
-        key: const ValueKey('connected'),
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _ConnectionDuration(
-            connectedAt: connectedAt,
-            running: pageActive && appInForeground,
-          ),
-          const SizedBox(height: 4),
-          _ExitIpRow(
-            exit: exit,
-            checking: checkingExitIp,
-            onDetect: controller.detectExitIp,
-          ),
-        ],
-      );
-    } else if (busy) {
-      infoSlot = Text(
-        connecting
-            ? context.l10n.establishing_tunnel_tap_to_cancel_887ba2
-            : context.l10n.closing_tunnel_8ad463,
-        key: ValueKey(connecting ? 'connecting' : 'disconnecting'),
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 13, color: p.textSecondary),
-      );
-    } else if (nodeCount == 0) {
-      infoSlot = Wrap(
-        key: const ValueKey('empty'),
-        spacing: 10,
-        runSpacing: 10,
-        alignment: WrapAlignment.center,
-        children: [
-          RoutaButton(
-            label: context.l10n.import_subscription_9644e0,
-            icon: Icons.add_link_rounded,
-            onPressed: () => showAddSubscriptionSheet(context),
-          ),
-          RoutaButton(
-            label: context.l10n.demo_data_6a3ff2,
-            variant: RoutaButtonVariant.ghost,
-            onPressed: controller.loadDemoData,
-          ),
-        ],
-      );
-    } else {
-      infoSlot = Text(
-        context.l10n.tap_the_button_to_connect_79cc05,
-        key: const ValueKey('idle'),
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 13, color: p.muted),
-      );
-    }
-
-    final dial = dialDiameter ?? (compact ? 168.0 : 188.0);
-    final vPad = dense ? 0.0 : (compact ? 6.0 : 16.0);
-    final topGap = dense ? 10.0 : (compact ? 16.0 : 24.0);
-    final bottomGap = dense ? 8.0 : (compact ? 12.0 : 16.0);
-
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: vPad),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                statusText,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  color: active ? p.text : p.textSecondary,
-                  letterSpacing: 0.2,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: topGap),
-          RepaintBoundary(
-            child: _PowerDialButton(
-              status: status,
-              diameter: dial,
-              onTap: controller.toggleConnection,
-            ),
-          ),
-          SizedBox(height: bottomGap),
-          // Fixed minimum height keeps lower controls steady across transitions.
-          ConstrainedBox(
-            constraints: BoxConstraints(minHeight: compact ? 88 : 96),
-            child: Center(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeIn,
-                child: infoSlot,
-              ),
-            ),
-          ),
-          if (engineWarning != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              engineWarning,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: p.warning),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _ExitIpRow extends StatefulWidget {
   const _ExitIpRow({
+    super.key,
     required this.exit,
     required this.checking,
     required this.onDetect,
@@ -927,42 +892,50 @@ class _ExitIpRowState extends State<_ExitIpRow> {
         : context.l10n.detect_exit_ip_b5fde7;
 
     return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Flexible(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(999),
-            onTap: widget.checking ? null : widget.onDetect,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (widget.checking)
-                    SizedBox(
-                      width: 12,
-                      height: 12,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 1.6,
-                        color: p.muted,
-                      ),
-                    )
-                  else if (!hasExit)
-                    Icon(Icons.public_rounded, size: 13, color: p.muted),
-                  if (widget.checking || !hasExit) const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      line,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: widget.checking ? null : widget.onDetect,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.checking)
+                      SizedBox(
+                        width: 13,
+                        height: 13,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.6,
+                          color: p.textSecondary,
+                        ),
+                      )
+                    else if (!hasExit)
+                      Icon(
+                        Icons.public_rounded,
+                        size: 14,
                         color: p.textSecondary,
-                        fontFeatures: RoutaTheme.tabular,
+                      ),
+                    if (widget.checking || !hasExit) const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        line,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: p.isDark
+                              ? p.text.withValues(alpha: 0.88)
+                              : p.textSecondary,
+                          fontFeatures: RoutaTheme.tabular,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -1014,9 +987,13 @@ class _MiniIconButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
           onTap: onTap,
           child: SizedBox(
-            width: 38,
-            height: 38,
-            child: Icon(icon, size: 16, color: p.textSecondary),
+            width: 36,
+            height: 36,
+            child: Icon(
+              icon,
+              size: 17,
+              color: p.isDark ? p.text.withValues(alpha: 0.82) : p.textSecondary,
+            ),
           ),
         ),
       ),
@@ -1025,23 +1002,24 @@ class _MiniIconButton extends StatelessWidget {
 }
 
 // -----------------------------------------------------------------------------
-// Section 2: Active node card + standalone 3-way proxy mode bar
+// Section 2: M3 Expressive grouped node card + segmented mode bar
 // -----------------------------------------------------------------------------
 
-const int kHighLatencyWarningMs = 180;
+const int kHighLatencyWarningMs = 200;
 
-/// Shows the node-card optimization hint only when switching could actually
-/// help: connected, more than one candidate, and a measured latency above the
-/// warning threshold.
+/// Shows the node-card optimization hint when switching could actually help:
+/// connected, not in direct mode, more than one candidate, and either a slow
+/// measured latency or a completed ping timeout.
 bool shouldShowOptimizeHint({
   required bool connected,
   required int nodeCount,
   required int? latency,
+  bool tested = false,
+  bool directMode = false,
 }) {
-  return connected &&
-      nodeCount > 1 &&
-      latency != null &&
-      latency >= kHighLatencyWarningMs;
+  if (!connected || directMode || nodeCount <= 1) return false;
+  if (latency != null) return latency >= kHighLatencyWarningMs;
+  return tested;
 }
 
 const Map<String, String> _regionFlags = {
@@ -1062,18 +1040,86 @@ const Map<String, String> _regionFlags = {
   'in': '🇮🇳',
 };
 
-class _NodeCard extends ConsumerWidget {
+const _groupTopRadius = BorderRadius.vertical(
+  top: Radius.circular(RoutaTheme.radiusLg),
+  bottom: Radius.circular(4),
+);
+
+const _groupBottomRadius = BorderRadius.vertical(
+  top: Radius.circular(4),
+  bottom: Radius.circular(RoutaTheme.radiusLg),
+);
+
+class _ControlGroup extends StatelessWidget {
+  const _ControlGroup({required this.onOpenProxies});
+
+  final VoidCallback onOpenProxies;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _NodeCard(onOpenProxies: onOpenProxies),
+        const SizedBox(height: 2),
+        const _ModeCard(),
+      ],
+    );
+  }
+}
+
+class _NodeCard extends ConsumerStatefulWidget {
   const _NodeCard({required this.onOpenProxies});
 
   final VoidCallback onOpenProxies;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_NodeCard> createState() => _NodeCardState();
+}
+
+class _NodeCardState extends ConsumerState<_NodeCard> {
+  bool _pinging = false;
+
+  Future<void> _pingNode(String tag) async {
+    if (_pinging) return;
+    setState(() => _pinging = true);
+    try {
+      await ref.read(appControllerProvider.notifier).testNodeDelay(tag);
+    } finally {
+      if (mounted) setState(() => _pinging = false);
+    }
+  }
+
+  String? _formatGroupSource(
+    BuildContext context,
+    ({String? tag, String? groupName}) sel,
+  ) {
+    final tag = sel.tag;
+    if (tag == null) return null;
+    if (tag == SingboxConfigCompiler.autoTag) {
+      return context.l10n.auto_select_ee3d97;
+    }
+    if (tag.startsWith('group-')) return sel.groupName;
+    if (tag.startsWith('region-')) {
+      return Regions.byCode(tag.substring('region-'.length))
+          .label(context.isZh);
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final p = context.palette;
     final controller = ref.read(appControllerProvider.notifier);
     final connected = ref.watch(
       appControllerProvider.select(
         (s) => s.engineStatus == EngineStatus.connected,
+      ),
+    );
+    final directMode = ref.watch(
+      appControllerProvider.select(
+        (s) => s.settings.proxyMode == ProxyMode.direct,
       ),
     );
     final node = ref.watch(appControllerProvider.select((s) => s.activeNode));
@@ -1093,114 +1139,171 @@ class _NodeCard extends ConsumerWidget {
         (s) => node != null && s.latencies.containsKey(node.tag),
       ),
     );
+    final groupSource = ref.watch(
+      appControllerProvider.select((s) {
+        final tag = s.settings.selectedNodeTag;
+        final groupName = (tag != null && tag.startsWith('group-'))
+            ? s.groupById(tag.substring('group-'.length))?.name
+            : null;
+        return (tag: tag, groupName: groupName);
+      }),
+    );
+    final sourceLabel = _formatGroupSource(context, groupSource);
+
+    final timedOut = tested && latency == null;
     final lColor = latencyColor(context, latency);
     final showHint = shouldShowOptimizeHint(
       connected: connected,
       nodeCount: nodeCount,
       latency: latency,
+      tested: tested,
+      directMode: directMode,
     );
+    final hintColor = timedOut ? p.danger : p.warning;
 
     return RoutaCard(
       padding: EdgeInsets.zero,
+      borderRadius: _groupTopRadius,
       clipBehavior: Clip.antiAlias,
-      border: p.isDark
-          ? null
-          : Border.all(color: p.border.withValues(alpha: 0.7)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            onTap: () =>
-                showQuickNodeSheet(context, onManageAll: onOpenProxies),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
-              child: Row(
-                children: [
-                  _NodeAvatar(node: node, connected: connected),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                node?.name ??
-                                    (nodeCount == 0
-                                        ? context.l10n.no_subscription_3e830d
-                                        : context.l10n.auto_select_ee3d97),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.text,
-                                ),
-                              ),
-                            ),
-                            if (node != null) ...[
-                              const SizedBox(width: 8),
-                              _ProtocolBadge(label: node.displayBadge()),
-                            ],
-                          ],
-                        ),
-                        if (node == null) ...[
-                          const SizedBox(height: 2),
+          AnimatedOpacity(
+            opacity: directMode ? 0.62 : 1.0,
+            duration: const Duration(milliseconds: 200),
+            child: InkWell(
+              onTap: () =>
+                  showQuickNodeSheet(context, onManageAll: widget.onOpenProxies),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                child: Row(
+                  children: [
+                    _NodeAvatar(
+                      node: node,
+                      connected: connected && !directMode,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                           Text(
-                            context.l10n.tap_to_choose_a_node_0f5385,
+                            node == null
+                                ? (nodeCount == 0
+                                      ? context.l10n.no_subscription_3e830d
+                                      : context.l10n.auto_select_ee3d97)
+                                : (_regionFlags.containsKey(node.region.code)
+                                      ? stripLeadingFlag(node.name)
+                                      : node.name),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12,
-                              color: p.textSecondary,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w500,
+                              color: p.text,
                             ),
                           ),
+                          const SizedBox(height: 3),
+                          if (node != null)
+                            Row(
+                              children: [
+                                _ProtocolBadge(label: node.displayBadge()),
+                                if (directMode) ...[
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      context.l10n.direct_mode_350877,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: p.muted,
+                                      ),
+                                    ),
+                                  ),
+                                ] else if (sourceLabel != null) ...[
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      sourceLabel,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: p.muted,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            )
+                          else
+                            Text(
+                              context.l10n.tap_to_choose_a_node_0f5385,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: p.textSecondary,
+                              ),
+                            ),
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                  if (tested) ...[
-                    const SizedBox(width: 8),
-                    Text(
-                      latency == null ? context.l10n.to_333f36 : '${latency}ms',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        fontFamily: RoutaTheme.monoFont,
-                        fontFeatures: RoutaTheme.tabular,
-                        color: lColor,
+                    if (tested && !directMode) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        latency == null
+                            ? context.l10n.to_333f36
+                            : '${latency}ms',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          fontFamily: RoutaTheme.monoFont,
+                          fontFeatures: RoutaTheme.tabular,
+                          color: lColor,
+                        ),
+                      ),
+                    ],
+                    if (connected && node != null && !directMode)
+                      IconButton(
+                        tooltip: context.l10n.ping_23b7f3,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
+                        onPressed:
+                            _pinging ? null : () => _pingNode(node.tag),
+                        icon: _pinging
+                            ? SizedBox(
+                                width: 15,
+                                height: 15,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.8,
+                                  color: p.textSecondary,
+                                ),
+                              )
+                            : Icon(
+                                Icons.refresh_rounded,
+                                size: 19,
+                                color: p.textSecondary,
+                              ),
+                      )
+                    else
+                      const SizedBox(width: 6),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 2),
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: p.muted,
                       ),
                     ),
                   ],
-                  if (connected && node != null)
-                    IconButton(
-                      tooltip: context.l10n.ping_23b7f3,
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 38,
-                        minHeight: 38,
-                      ),
-                      onPressed: () => controller.testNodeDelay(node.tag),
-                      icon: Icon(
-                        Icons.refresh_rounded,
-                        size: 19,
-                        color: p.textSecondary,
-                      ),
-                    )
-                  else
-                    const SizedBox(width: 6),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 2),
-                    child: Icon(
-                      Icons.chevron_right_rounded,
-                      size: 20,
-                      color: p.muted,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -1209,27 +1312,30 @@ class _NodeCard extends ConsumerWidget {
               height: 1,
               indent: 14,
               endIndent: 14,
-              color: p.border.withValues(alpha: p.isDark ? 0.85 : 0.75),
+              color: p.border.withValues(alpha: p.isDark ? 0.75 : 0.7),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+              padding: const EdgeInsets.fromLTRB(14, 7, 10, 7),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
-                      context.l10n.high_latency_consider_switching_52281f,
+                      timedOut
+                          ? '${context.l10n.to_333f36} · ${context.l10n.test_and_optimize_the_line_9d9014}'
+                          : context.l10n.high_latency_consider_switching_52281f,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: p.warning,
+                        color: hintColor,
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   _OptimizeButton(
                     busy: switching,
+                    color: hintColor,
                     onTap: controller.smartSwitch,
                   ),
                 ],
@@ -1253,15 +1359,15 @@ class _NodeAvatar extends StatelessWidget {
     final p = context.palette;
     final flag = node == null ? '' : (_regionFlags[node!.region.code] ?? '');
     return Container(
-      width: 40,
-      height: 40,
+      width: 42,
+      height: 42,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: p.surfaceAlt,
         borderRadius: BorderRadius.circular(12),
       ),
       child: flag.isNotEmpty
-          ? Text(flag, style: const TextStyle(fontSize: 20))
+          ? Text(flag, style: const TextStyle(fontSize: 21))
           : Icon(
               Icons.hub_rounded,
               size: 20,
@@ -1280,14 +1386,13 @@ class _ProtocolBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
       decoration: BoxDecoration(
         color: p.surfaceAlt,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: p.border.withValues(alpha: 0.9)),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 54),
+        constraints: const BoxConstraints(maxWidth: 64),
         child: Text(
           label,
           maxLines: 1,
@@ -1305,9 +1410,14 @@ class _ProtocolBadge extends StatelessWidget {
 }
 
 class _OptimizeButton extends StatelessWidget {
-  const _OptimizeButton({required this.busy, required this.onTap});
+  const _OptimizeButton({
+    required this.busy,
+    required this.color,
+    required this.onTap,
+  });
 
   final bool busy;
+  final Color color;
   final VoidCallback onTap;
 
   @override
@@ -1323,19 +1433,15 @@ class _OptimizeButton extends StatelessWidget {
         enabled: !busy,
         label: label,
         child: Material(
-          color: p.warning.withValues(alpha: p.isDark ? 0.12 : 0.08),
-          shape: StadiumBorder(
-            side: BorderSide(
-              color: p.warning.withValues(alpha: p.isDark ? 0.38 : 0.30),
-            ),
-          ),
+          color: color.withValues(alpha: p.isDark ? 0.14 : 0.10),
+          shape: const StadiumBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: busy ? null : onTap,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 32),
+              constraints: const BoxConstraints(minHeight: 30),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 11),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1345,22 +1451,18 @@ class _OptimizeButton extends StatelessWidget {
                         height: 12,
                         child: CircularProgressIndicator(
                           strokeWidth: 1.8,
-                          color: p.warning,
+                          color: color,
                         ),
                       )
                     else
-                      Icon(
-                        Icons.swap_horiz_rounded,
-                        size: 15,
-                        color: p.warning,
-                      ),
+                      Icon(Icons.swap_horiz_rounded, size: 15, color: color),
                     const SizedBox(width: 4),
                     Text(
                       label,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: p.warning,
+                        color: color,
                       ),
                     ),
                   ],
@@ -1383,126 +1485,35 @@ class _ModeCard extends ConsumerWidget {
     final mode = ref.watch(
       appControllerProvider.select((s) => s.settings.proxyMode),
     );
-    return _ModePillBar(mode: mode, onChanged: controller.setProxyMode);
-  }
-}
-
-class _ModePillBar extends StatelessWidget {
-  const _ModePillBar({required this.mode, required this.onChanged});
-  final ProxyMode mode;
-  final ValueChanged<ProxyMode> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final items = [
-      (ProxyMode.rule, context.l10n.auto_214d40),
-      (ProxyMode.global, context.l10n.global_5075eb),
-      (ProxyMode.direct, context.l10n.direct_70d485),
-    ];
-    return Container(
-      height: 46,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: p.border.withValues(alpha: p.isDark ? 0.9 : 0.75),
-        ),
-      ),
-      child: Row(
-        children: [
-          for (final item in items)
-            Expanded(
-              child: _ModeSegment(
-                label: item.$2,
-                selected: mode == item.$1,
-                onTap: () {
-                  if (mode == item.$1) return;
-                  hapticSelect();
-                  onChanged(item.$1);
-                },
-              ),
-            ),
+    return RoutaCard(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      borderRadius: _groupBottomRadius,
+      child: RoutaSegmented<ProxyMode>(
+        value: mode,
+        onChanged: controller.setProxyMode,
+        options: [
+          (ProxyMode.rule, context.l10n.auto_214d40),
+          (ProxyMode.global, context.l10n.global_5075eb),
+          (ProxyMode.direct, context.l10n.direct_70d485),
         ],
       ),
     );
   }
 }
 
-class _ModeSegment extends StatelessWidget {
-  const _ModeSegment({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected ? p.accentSoft : Colors.transparent,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: selected
-                    ? p.accent.withValues(alpha: p.isDark ? 0.42 : 0.30)
-                    : Colors.transparent,
-                width: 1,
-              ),
-              boxShadow: selected
-                  ? [
-                      BoxShadow(
-                        color: p.accent.withValues(
-                          alpha: p.isDark ? 0.16 : 0.10,
-                        ),
-                        blurRadius: 10,
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected ? p.accent : p.textSecondary,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // -----------------------------------------------------------------------------
-// Section 3: Adaptive live activity panel (compact link when idle)
+// Section 3: Flat Digital Wellbeing style live activity card
 // -----------------------------------------------------------------------------
 
 class _TrafficPanel extends ConsumerWidget {
-  const _TrafficPanel({required this.active, required this.onOpenActivity});
+  const _TrafficPanel({
+    required this.active,
+    required this.onOpenActivity,
+    this.spacious = false,
+  });
   final bool active;
   final VoidCallback onOpenActivity;
+  final bool spacious;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1535,9 +1546,6 @@ class _TrafficPanel extends ConsumerWidget {
       if (!showActivityEntry) return const SizedBox.shrink();
       return RoutaCard(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        border: p.isDark
-            ? null
-            : Border.all(color: p.border.withValues(alpha: 0.7)),
         onTap: onOpenActivity,
         child: Row(
           children: [
@@ -1562,7 +1570,7 @@ class _TrafficPanel extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: p.text,
                 ),
               ),
@@ -1578,16 +1586,38 @@ class _TrafficPanel extends ConsumerWidget {
       );
     }
 
-    final telemetry = active
-        ? ref.watch(telemetryProvider)
-        : ref.read(telemetryProvider);
-    final down = telemetry.traffic.isEmpty ? 0 : telemetry.traffic.last.down;
-    final up = telemetry.traffic.isEmpty ? 0 : telemetry.traffic.last.up;
+    final snapshot = active
+        ? ref.watch(
+            telemetryProvider.select(
+              (t) => (
+                traffic: t.traffic,
+                sessionDown: t.sessionDown,
+                sessionUp: t.sessionUp,
+                connCount: t.connections.length,
+              ),
+            ),
+          )
+        : (() {
+            final t = ref.read(telemetryProvider);
+            return (
+              traffic: t.traffic,
+              sessionDown: t.sessionDown,
+              sessionUp: t.sessionUp,
+              connCount: t.connections.length,
+            );
+          })();
+    final down = snapshot.traffic.isEmpty ? 0 : snapshot.traffic.last.down;
+    final up = snapshot.traffic.isEmpty ? 0 : snapshot.traffic.last.up;
+    final downParts = splitSpeedParts(down);
+    final upParts = splitSpeedParts(up);
+
     return RoutaCard(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-      border: p.isDark
-          ? null
-          : Border.all(color: p.border.withValues(alpha: 0.7)),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        spacious ? 20 : 16,
+        20,
+        spacious ? 20 : 14,
+      ),
       onTap: showActivityEntry ? onOpenActivity : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1598,8 +1628,8 @@ class _TrafficPanel extends ConsumerWidget {
                 child: Text(
                   context.l10n.live_activity_491de4,
                   style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+                    fontSize: spacious ? 15.5 : 14.5,
+                    fontWeight: FontWeight.w500,
                     color: p.text,
                   ),
                 ),
@@ -1608,12 +1638,12 @@ class _TrafficPanel extends ConsumerWidget {
               ExcludeSemantics(
                 child: RepaintBoundary(
                   child: SizedBox(
-                    width: 64,
-                    height: 22,
+                    width: spacious ? 80 : 72,
+                    height: spacious ? 28 : 24,
                     child: CustomPaint(
                       painter: _TrafficSparklinePainter(
                         values: [
-                          for (final point in telemetry.traffic)
+                          for (final point in snapshot.traffic)
                             (point.down + point.up).toDouble(),
                         ],
                         color: p.accent,
@@ -1622,55 +1652,62 @@ class _TrafficPanel extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (showActivityEntry) ...[
+                const SizedBox(width: 6),
+                Icon(Icons.chevron_right_rounded, size: 19, color: p.muted),
+              ],
             ],
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: spacious ? 18 : 12),
           Row(
             children: [
               Expanded(
                 child: _SpeedStat(
                   icon: Icons.arrow_downward_rounded,
                   label: context.l10n.download_db4ce6,
-                  value: '${formatBytes(down)}/s',
-                  color: p.accent,
+                  number: downParts.number,
+                  unit: downParts.unit,
+                  accentColor: p.accent,
+                  valueColor: p.accent,
+                  numberSize: spacious ? 28 : 26,
                 ),
               ),
-              Container(
-                width: 1,
-                height: 36,
-                color: p.border.withValues(alpha: 0.8),
-              ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 16),
               Expanded(
                 child: _SpeedStat(
                   icon: Icons.arrow_upward_rounded,
                   label: context.l10n.upload_983a55,
-                  value: '${formatBytes(up)}/s',
-                  color: p.accent,
+                  number: upParts.number,
+                  unit: upParts.unit,
+                  accentColor: p.textSecondary,
+                  valueColor: p.text,
+                  numberSize: spacious ? 28 : 26,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Divider(height: 1, color: p.border.withValues(alpha: 0.75)),
-          const SizedBox(height: 10),
+          SizedBox(height: spacious ? 18 : 12),
+          Divider(
+            height: 1,
+            indent: 0,
+            endIndent: 0,
+            color: p.border.withValues(alpha: p.isDark ? 0.6 : 0.65),
+          ),
+          SizedBox(height: spacious ? 14 : 10),
           Row(
             children: [
               Expanded(
-                flex: 3,
                 child: _InlineMetric(
                   label: context.l10n.session_383bf7,
                   value:
-                      '↓${formatBytes(telemetry.sessionDown)} ↑${formatBytes(telemetry.sessionUp)}',
+                      '↓${formatBytes(snapshot.sessionDown)} ↑${formatBytes(snapshot.sessionUp)}',
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: _InlineMetric(
-                  label: context.l10n.connections_eb1cec,
-                  value: '${telemetry.connections.length}',
-                ),
+              const SizedBox(width: 12),
+              _InlineMetric(
+                label: context.l10n.connections_eb1cec,
+                value: '${snapshot.connCount}',
+                alignEnd: true,
               ),
             ],
           ),
@@ -1760,14 +1797,20 @@ class _SpeedStat extends StatelessWidget {
   const _SpeedStat({
     required this.icon,
     required this.label,
-    required this.value,
-    required this.color,
+    required this.number,
+    required this.unit,
+    required this.accentColor,
+    required this.valueColor,
+    this.numberSize = 26,
   });
 
   final IconData icon;
   final String label;
-  final String value;
-  final Color color;
+  final String number;
+  final String unit;
+  final Color accentColor;
+  final Color valueColor;
+  final double numberSize;
 
   @override
   Widget build(BuildContext context) {
@@ -1777,7 +1820,7 @@ class _SpeedStat extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(icon, size: 13, color: color),
+            Icon(icon, size: 14, color: accentColor),
             const SizedBox(width: 4),
             Flexible(
               child: Text(
@@ -1785,8 +1828,8 @@ class _SpeedStat extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11.5,
-                  color: p.muted,
+                  fontSize: 12.5,
+                  color: accentColor,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -1794,17 +1837,35 @@ class _SpeedStat extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w600,
-            fontFeatures: RoutaTheme.tabular,
-            letterSpacing: -0.3,
-            color: p.text,
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Flexible(
+              child: Text(
+                number,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: numberSize,
+                  height: 1.15,
+                  fontWeight: FontWeight.w500,
+                  fontFeatures: RoutaTheme.tabular,
+                  letterSpacing: -0.4,
+                  color: valueColor,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              unit,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: p.textSecondary,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -1812,35 +1873,42 @@ class _SpeedStat extends StatelessWidget {
 }
 
 class _InlineMetric extends StatelessWidget {
-  const _InlineMetric({required this.label, required this.value});
+  const _InlineMetric({
+    required this.label,
+    required this.value,
+    this.alignEnd = false,
+  });
 
   final String label;
   final String value;
+  final bool alignEnd;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Column(
+    return Row(
+      mainAxisAlignment:
+          alignEnd ? MainAxisAlignment.end : MainAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 11, color: p.muted),
+          style: TextStyle(fontSize: 13, color: p.muted),
         ),
-        const SizedBox(height: 3),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            fontFamily: RoutaTheme.monoFont,
-            fontFeatures: RoutaTheme.tabular,
-            color: p.textSecondary,
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              fontFeatures: RoutaTheme.tabular,
+              color: p.textSecondary,
+            ),
           ),
         ),
       ],
@@ -1848,18 +1916,26 @@ class _InlineMetric extends StatelessWidget {
   }
 }
 
-/// Picks the focal dial diameter for the compact home layout. The budget
-/// includes the live activity card and, when present, the node-card
-/// optimization hint row; shorter viewports shrink the dial first before the
-/// home falls back to scrolling.
-double dashboardDialDiameter(
-  double viewportHeight, {
-  int bannerCount = 0,
-  bool extraHintRow = false,
-}) {
-  final available =
-      viewportHeight - bannerCount * 72.0 - (extraHintRow ? 46.0 : 0.0);
-  return (available - 510).clamp(112.0, 176.0).toDouble();
+/// Removes a leading regional-indicator flag emoji (e.g. `🇺🇸 colo3 tuic`
+/// → `colo3 tuic`) so the node card never renders two identical flags side by
+/// side when [_NodeAvatar] already shows the region flag.
+String stripLeadingFlag(String name) {
+  final trimmed = name.trim();
+  final runes = trimmed.runes.toList();
+  bool isRI(int r) => r >= 0x1F1E6 && r <= 0x1F1FF;
+  if (runes.length >= 2 && isRI(runes[0]) && isRI(runes[1])) {
+    final rest = String.fromCharCodes(runes.sublist(2)).trimLeft();
+    if (rest.isNotEmpty) return rest;
+  }
+  return trimmed;
+}
+
+/// Splits a formatted byte rate into value and unit (`12.4`, `MB/s`).
+({String number, String unit}) splitSpeedParts(int bytesPerSec) {
+  final raw = formatBytes(bytesPerSec);
+  final idx = raw.indexOf(' ');
+  if (idx == -1) return (number: raw, unit: '/s');
+  return (number: raw.substring(0, idx), unit: '${raw.substring(idx + 1)}/s');
 }
 
 String _fullExitIp(Map<String, dynamic>? exit) =>

@@ -6,7 +6,7 @@
 
 <p align="center">精密、轻量的通用代理客户端<br/>Flutter · <code>hiddify-sing-box</code></p>
 
-Routa（*Route + Aura*）把“线路管理”和“分流策略”彻底拆开：订阅只提供节点池，场景卡片、自定义规则和出口选择则独立保存、随改随生效。界面采用 **Google Material 3** 舒展布局：三底栏（连接 / 线路 / 设置）、设置纯入口 + 二级页面、胶囊按钮、圆角 tonal 卡片；全局配色统一为 Google Blue 主色 + Google 中性表面（深色 `#131314` / `#1E1F20`、浅色 `#F0F4F9` / 白色），连接表盘、导航指示、分段控件、开关与图表都跟随同一主色，Android 12+ 支持跟随壁纸动态取色。优先保证低内存、低耗电和单手可用性。
+Routa（*Route + Aura*）把“线路管理”和“分流策略”彻底拆开：订阅只提供节点池，场景卡片、自定义规则和出口选择则独立保存、随改随生效。界面采用 **Google Material 3** 舒展布局：三底栏（连接 / 线路 / 设置）、设置纯入口 + 二级页面、胶囊按钮、圆角 tonal 卡片（0 阴影、无多余边框）；全局配色统一为 Google Blue 主色 + Google 中性表面（深色 `#131314` / `#1E1F20`、浅色 `#F0F4F9` / 白色），Tonal Hero 连接卡片、导航指示、平面分段控件、开关与图表都跟随同一主色，Android 12+ 支持跟随壁纸动态取色。优先保证低内存、低耗电和单手可用性。
 
 ## 功能特性
 
@@ -19,7 +19,7 @@ Routa（*Route + Aura*）把“线路管理”和“分流策略”彻底拆开�
 - **DNS 防泄露与内核优化**：IPv6 关闭时 AAAA 返回 NODATA、路由拒绝 IPv6 目标、Android 强制捕获 `::/0`；DNS 页提供『严格 DNS』（所有域名经远程 DNS 解析，不使用直连 DNS 解析 `.cn` / 国内域名）；sniff 仅保留 http/tls/quic/dns 减少解析开销
 - **Google 式设置与二级页面**：设置页只保留入口与当前状态摘要，宽屏自动切换左分类 + 右内容双栏；分应用代理（真实应用图标、搜索与系统应用筛选、白名单内置规则开关默认开启并自动加入已安装的内置应用，常用应用与 Google 服务合并为单一预设）、DNS、高级连接、Tailscale、通知、外观与语言、自动化、更新与关于（含隐私说明）、备份与同步、分流与规则（高级）、诊断与内核均为二级页面；订阅/节点/场景/规则等编辑器、网络自检、配置预览、校验结果、局域网互传与连接操作均改为整页，仅保留确认框与快速选节点弹层
 - **多语言（gen_l10n）**：集中式 ARB 目录（`lib/l10n/app_zh.arb` / `app_en.arb`），Flutter 官方 `gen_l10n` 生成类型安全的 `AppLocalizations`（占位符/复数/格式化可扩展），UI 通过 `context.l10n`、非 UI 层通过 `L10n` 门面读取；Android 原生通知/磁贴字符串由 `tools/gen_native_l10n.py` 从同一份 ARB 生成 `RoutaStringsData.kt`，新增语言只需加 ARB + 枚举并重跑生成
-- **体验细节**：简体中文 / English、深浅主题、Google Material 3 统一配色（默认 Google Blue，旧版 `obsidian` 设置自动迁移；可选翡翠 / 琥珀强调色）、Android 12+ 跟随壁纸动态取色、预测返回与页面过渡动效；配置备份与恢复、本地自动快照（保留 N 份）、WebDAV 同步（时间戳/手动冲突策略）与局域网二维码互传（备份自动剔除 Tailscale Auth Key 与 WebDAV 密码）；首页首屏高度自适应（短屏收紧留白与圆盘，实时活动卡片完整显示）、圆盘三层质感与主色状态光晕、大号连接时长（`HH:MM:SS`）与「已连接时长」标签、出口 IP 显示/隐藏与复制、节点卡延迟偏高提示与优选入口、模式条独立分段卡片、实时活动趋势线
+- **体验细节**：简体中文 / English、深浅主题、Google Material 3 统一配色（默认 Google Blue，旧版 `obsidian` 设置自动迁移；可选翡翠 / 琥珀强调色）、Android 12+ 跟随壁纸动态取色、预测返回与页面过渡动效；配置备份与恢复、本地自动快照（保留 N 份）、WebDAV 同步（时间戳/手动冲突策略）与局域网二维码互传（备份自动剔除 Tailscale Auth Key 与 WebDAV 密码）；首页采用 VPN by Google 式 Tonal Hero 连接卡（已连接态整卡转为 `accentContainer`，右侧固定 `HH:MM:SS` 连接时长与「已连接时长」标签，中行出口 IP 显隐与复制，底部全宽胶囊按钮）、M3 Expressive 分组控制卡（节点卡支持来源标签、直连降权、高延迟/超时优选与测速加载态，模式切换为无阴影 `surfaceAlt` 槽底纯文字分段控件 `RoutaSegmented`）、Digital Wellbeing 式实时活动卡（数值/单位分级 + 静态趋势线 + 进入活动与日志入口）；全站统一无阴影平面分段控件、无边框卡片与克制的 `w500`–`w600` 字重
 
 > 产品能力与迭代计划见 [`ROADMAP.md`](ROADMAP.md)；[`FEATURES.md`](FEATURES.md) 与 [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) 为立项期功能基线与重设计记录（保留原始勾选框用于对照），不再逐项回填状态，当前行为以实际代码、测试与 `ROADMAP.md` 为准。更多说明见 [`RELEASE.md`](RELEASE.md)、[`PRIVACY.md`](PRIVACY.md) 与 [`ANDROID_STABILITY_CHECKLIST.md`](ANDROID_STABILITY_CHECKLIST.md)。
 
