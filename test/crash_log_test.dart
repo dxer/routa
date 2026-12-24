@@ -25,6 +25,21 @@ void main() {
     expect(tail, isNot(contains('xyz789')));
     expect(tail, isNot(contains('secret')));
 
+    expect(
+      CrashLog.redact(
+        'GET https://user:pass@sub.example.com:8443/api/v1/sub/AbC123?flag=topsecret&key=xyz789 failed',
+      ),
+      'GET https://sub.example.com:8443/[redacted] failed',
+    );
+    final redacted = CrashLog.redact(
+      'POST http://admin:pw@host.example/path?subscription=abc123 api_key=k999',
+    );
+    expect(redacted, isNot(contains('admin')));
+    expect(redacted, isNot(contains('pw@')));
+    expect(redacted, isNot(contains('abc123')));
+    expect(redacted, isNot(contains('k999')));
+    expect(redacted, contains('http://host.example/[redacted]'));
+
     // Oversized files trim back down instead of growing without bound.
     log.file.writeAsStringSync('x' * (CrashLog.maxFileBytes + 4096));
     log.record('platform', 'boom');

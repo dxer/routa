@@ -123,6 +123,11 @@ void main() {
           } catch (_) {}
         });
         ctx.engine.appendLog('info', 'diagnostic-log-marker', 'app');
+        ctx.engine.appendLog(
+          'error',
+          'fetch failed https://user:pw@sub.example.com:8443/sub/AbC123?flag=topsecret',
+          'sub',
+        );
         await Future<void>.delayed(const Duration(milliseconds: 30));
         ctx.ctrl.updateSettings(
           const AppSettings(
@@ -133,6 +138,10 @@ void main() {
         final report = ctx.ctrl.buildDiagnosticsReport();
         expect(report, contains('Routa diagnostics'));
         expect(report, contains('diagnostic-log-marker'));
+        expect(report, contains('https://sub.example.com:8443/[redacted]'));
+        expect(report, isNot(contains('topsecret')));
+        expect(report, isNot(contains('AbC123')));
+        expect(report, isNot(contains('user:pw')));
         expect(report, isNot(contains('tskey-secret-xyz')));
         expect(report, isNot(contains('dav-secret-xyz')));
       },

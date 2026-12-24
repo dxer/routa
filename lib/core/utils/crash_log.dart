@@ -24,18 +24,35 @@ class CrashLog {
   static CrashLog forFile(File file) => CrashLog._(file);
 
   static final RegExp _secretPattern = RegExp(
-    r'(Bearer\s+[A-Za-z0-9._\-~+/=]+|(?:token|password|passwd|secret|authkey|auth_key|uuid)=[^&\s,;"]+)',
+    r'(Bearer\s+[A-Za-z0-9._\-~+/=]+|\b(?:access_token|access_key|api_key|apikey|auth_key|authkey|password|passwd|secret|token|uuid|auth|key|flag|code)=[^&\s,;"]+)',
     caseSensitive: false,
   );
 
+  static final RegExp _urlPattern = RegExp(
+    r'''https?://[^\s"'<>]+''',
+    caseSensitive: false,
+  );
+
+  /// Masks bearer tokens, credential-like key/value pairs and URL credentials
+  /// (userinfo, path and query) so diagnostics can be shared safely.
   static String redact(String text) {
-    return text.replaceAllMapped(_secretPattern, (m) {
+    var out = text.replaceAllMapped(_secretPattern, (m) {
       final raw = m.group(0) ?? '';
       if (raw.toLowerCase().startsWith('bearer ')) return 'Bearer [redacted]';
       final eq = raw.indexOf('=');
       if (eq == -1) return '[redacted]';
       return '${raw.substring(0, eq + 1)}[redacted]';
     });
+    out = out.replaceAllMapped(_urlPattern, (m) {
+      final raw = m.group(0) ?? '';
+      final scheme = raw.toLowerCase().startsWith('https://') ? 'https' : 'http';
+      final uri = Uri.tryParse(raw);
+      if (uri == null || uri.host.isEmpty) return '$scheme://[redacted]';
+      final port = uri.hasPort ? ':${uri.port}' : '';
+      final hasSuffix = uri.path.isNotEmpty || uri.hasQuery || uri.hasFragment;
+      return '${uri.scheme}://${uri.host}$port${hasSuffix ? '/[redacted]' : ''}';
+    });
+    return out;
   }
 
   /// Synchronously appends a redacted crash record so it survives process exit.

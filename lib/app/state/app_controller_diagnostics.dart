@@ -175,18 +175,18 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
       'Routa diagnostics',
       'time: ${DateTime.now().toIso8601String()}',
       'platform: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
-      'engine: ${state.engineStatus.name}${state.engineError == null ? '' : ' (${state.engineError})'}',
+      'engine: ${state.engineStatus.name}${state.engineError == null ? '' : ' (${CrashLog.redact(state.engineError!)})'}',
       'core: ${state.coreVersion ?? '-'}',
       'mode: ${s.proxyMode.name} | mixed=${s.mixedPort} clash=${s.clashApiPort} allowLan=${s.allowLan}',
       'tun: mtu=${s.tunMtu} strict=${s.tunStrictRoute}',
       'dns: remote=${s.remoteDnsId} direct=${s.directDnsId} fakeIp=${s.fakeIp} ipv6=${s.ipv6}',
       'tailscale: ${s.tailscaleEnabled ? 'on' : 'off'}',
       'subscriptions: ${state.subscriptions.length} (enabled ${state.subscriptions.where((e) => e.enabled).length})',
-      ...state.subscriptions.map((sub) => '- ${sub.name}: kind=${sub.kind.name} nodes=${sub.nodes.length} enabled=${sub.enabled}${sub.lastUpdateError == null ? '' : ' lastError=${sub.lastUpdateError}'}'),
+      ...state.subscriptions.map((sub) => '- ${CrashLog.redact(sub.name)}: kind=${sub.kind.name} nodes=${sub.nodes.length} enabled=${sub.enabled}${sub.lastUpdateError == null ? '' : ' lastError=${CrashLog.redact(sub.lastUpdateError!)}'}'),
       'scenes: ${state.scenes.length} | rules: ${state.customRules.length} | groups: ${state.customGroups.length} | ruleSets: ${state.customRuleSets.length}',
       'memory: core=${ref.read(telemetryProvider).coreMemoryBytes ?? '-'} app=${ref.read(telemetryProvider).processRssBytes ?? '-'}',
       'logs (${logs.length}):',
-      ...logs.map((log) => '[${log.time.toIso8601String()}] [${log.level}] [${log.source}] ${log.message}'),
+      ...logs.map((log) => '[${log.time.toIso8601String()}] [${log.level}] [${log.source}] ${CrashLog.redact(log.message)}'),
     ];
     final crashTail = CrashLog.instance?.readTail() ?? '';
     if (crashTail.isNotEmpty) {
