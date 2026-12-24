@@ -372,15 +372,9 @@ class EngineService {
         if (!granted) {
           throw _EngineFailure('VPN permission was denied.');
         }
-        final configFile = File(repo.runtimeConfigPath);
-        await configFile.writeAsString(configJson, flush: true);
-        final (ok, output) = await AndroidVpnChannel.checkConfig(configJson);
-        if (gen != _generation) return;
-        if (!ok) {
-          throw _EngineFailure(
-            'Configuration check failed${output.isEmpty ? '' : ':\n${_truncate(output, 800)}'}',
-          );
-        }
+        // The native service writes the final config and validates it while
+        // starting core; skip the extra temp write/parse round-trip here to
+        // shorten connect time on Android.
         appendLog(
           'info',
           'Starting Android VPN service (${_coreVersion ?? 'libbox'})',
@@ -638,8 +632,6 @@ class EngineService {
           'Per-app proxy allow-list mode has no selected applications.',
         );
       }
-      final configFile = File(repo.runtimeConfigPath);
-      await configFile.writeAsString(configJson, flush: true);
       final (ok, output) = await AndroidVpnChannel.checkConfig(configJson);
       if (!ok) {
         final message =

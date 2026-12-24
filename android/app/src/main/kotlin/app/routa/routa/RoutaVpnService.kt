@@ -71,6 +71,7 @@ import java.net.InterfaceAddress
 import java.net.NetworkInterface
 import java.security.KeyStore
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -101,6 +102,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         // tight with `with_low_memory` while avoiding aggressive GC thrashing
         // during high-throughput streaming or large rule-set reloads.
         private const val OOM_MEMORY_LIMIT_BYTES = 64L * 1024L * 1024L
+        private const val CLOSE_TIMEOUT_MS = 1500L
 
         @Volatile
         private var libboxInitialized = false
@@ -167,6 +169,12 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     private var lastNetworkHandle: Long? = null
 
     @Volatile
+    private var awaitingNetworkReset: Boolean = false
+
+    @Volatile
+    private var lastUnderlyingNetwork: Network? = null
+
+    @Volatile
     private var lastInterfaceName: String? = null
 
     @Volatile
@@ -176,6 +184,8 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     private var lastInterfaceExpensive: Boolean = false
 
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private val uidPackagesCache = ConcurrentHashMap<Int, List<String>>()
+    private val networkRefreshRunnable = Runnable { refreshBestUnderlyingNetwork() }
 
     @Volatile
     private var isScreenOn: Boolean = true
@@ -661,21 +671,45 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         stopTrafficMonitor()
         unregisterNetworkMonitor()
         try {
-            commandServer?.closeService()
-        } catch (t: Throwable) {
-            Log.w(TAG, "closeService error", t)
-        }
-        try {
-            commandServer?.close()
-        } catch (t: Throwable) {
-            Log.w(TAG, "commandServer.close error", t)
-        }
-        commandServer = null
-        try {
-            tunFd?.close()
+            setUnderlyingNetworks(null)
         } catch (_: Throwable) {
         }
+        lastUnderlyingNetwork = null
+        awaitingNetworkReset = false
+        val server = commandServer
+        commandServer = null
+        val fd = tunFd
         tunFd = null
+        try {
+            fd?.close()
+        } catch (_: Throwable) {
+        }
+        if (server == null) return
+        // Core teardown runs off the caller (possibly the main thread) with a
+        // bounded wait so a stalled native close cannot queue up stop/start
+        // commands forever or trigger an ANR.
+        val closer = Thread({
+            try {
+                server.closeService()
+            } catch (t: Throwable) {
+                Log.w(TAG, "closeService error", t)
+            }
+            try {
+                server.close()
+            } catch (t: Throwable) {
+                Log.w(TAG, "commandServer.close error", t)
+            }
+        }, "routa-vpn-close")
+        closer.isDaemon = true
+        closer.start()
+        try {
+            closer.join(CLOSE_TIMEOUT_MS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+        if (closer.isAlive) {
+            Log.w(TAG, "Core close timed out after ${CLOSE_TIMEOUT_MS}ms")
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -715,7 +749,9 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     override fun usePlatformAutoDetectInterfaceControl(): Boolean = true
 
     override fun autoDetectInterfaceControl(fd: Int) {
-        protect(fd)
+        if (!protect(fd)) {
+            Log.e(TAG, "VpnService.protect failed for fd=$fd; traffic may loop back into VPN")
+        }
     }
 
     override fun openTun(options: TunOptions): Int {
@@ -733,7 +769,11 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            builder.setMetered(false)
+            val underlying = pickBestUnderlyingNetwork()
+            val metered = underlying != null &&
+                !(connectivity.getNetworkCapabilities(underlying)
+                    ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ?: true)
+            builder.setMetered(metered)
         }
 
         for (addr in options.inet4Address) {
@@ -747,7 +787,8 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             options.dnsServerAddress.forEach { dns ->
                 try {
                     builder.addDnsServer(dns)
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Failed to add DNS server $dns", t)
                 }
             }
 
@@ -764,7 +805,8 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     // disabled, otherwise IPv6 DNS/data silently bypasses VPN.
                     try {
                         builder.addRoute("::", 0)
-                    } catch (_: Throwable) {
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "Failed to add IPv6 route", t)
                     }
                 }
                 options.inet4RouteExcludeAddress.forEach { builder.excludeRoute(it.toIpPrefix()) }
@@ -780,7 +822,8 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 } else {
                     try {
                         builder.addRoute("::", 0)
-                    } catch (_: Throwable) {
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "Failed to add IPv6 route", t)
                     }
                 }
             }
@@ -808,6 +851,15 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         val pfd = builder.establish() ?: error("Failed to establish VPN interface")
         tunFd?.close()
         tunFd = pfd
+        try {
+            val initial = pickBestUnderlyingNetwork()
+            if (initial != null) {
+                lastUnderlyingNetwork = initial
+                setUnderlyingNetworks(arrayOf(initial))
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to set initial underlying network", t)
+        }
         return pfd.fd
     }
 
@@ -827,7 +879,9 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             InetSocketAddress(destinationAddress, destinationPort),
         )
         val packages = if (uid != Process.INVALID_UID) {
-            packageManager.getPackagesForUid(uid)?.toList().orEmpty()
+            uidPackagesCache[uid] ?: packageManager.getPackagesForUid(uid)?.toList().orEmpty().also {
+                if (it.isNotEmpty() && uidPackagesCache.size < 512) uidPackagesCache[uid] = it
+            }
         } else {
             emptyList()
         }
@@ -849,15 +903,17 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             .build()
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                refreshBestUnderlyingNetwork()
+                scheduleNetworkRefresh(60L)
             }
 
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                refreshBestUnderlyingNetwork()
+                // Capability updates fire often (RSSI/validated/metered changes);
+                // coalesce them so we do not rescan all networks on every callback.
+                scheduleNetworkRefresh(250L)
             }
 
             override fun onLost(network: Network) {
-                refreshBestUnderlyingNetwork()
+                scheduleNetworkRefresh(60L)
             }
         }
         networkCallback = cb
@@ -867,6 +923,12 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         } catch (t: Throwable) {
             Log.w(TAG, "registerNetworkCallback failed", t)
         }
+    }
+
+    private fun scheduleNetworkRefresh(delayMs: Long) {
+        if (networkCallback == null) return
+        mainHandler.removeCallbacks(networkRefreshRunnable)
+        mainHandler.postDelayed(networkRefreshRunnable, delayMs)
     }
 
     private fun networkPriority(caps: NetworkCapabilities): Int {
@@ -898,14 +960,17 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     }
 
     private fun refreshBestUnderlyingNetwork() {
-        val listener = interfaceListener ?: return
         val network = pickBestUnderlyingNetwork()
+        updateUnderlyingNetworks(network)
+        val listener = interfaceListener ?: return
         if (network == null) {
-            if (lastInterfaceName != null) {
+            val hadInterface = lastInterfaceName != null || lastNetworkHandle != null
+            if (hadInterface) {
                 lastInterfaceName = null
                 lastInterfaceIndex = -1
                 lastInterfaceExpensive = false
                 lastNetworkHandle = null
+                awaitingNetworkReset = true
                 try {
                     listener.updateDefaultInterface("", -1, false, false)
                 } catch (_: Throwable) {
@@ -916,14 +981,31 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         notifyDefaultInterface(network)
     }
 
+    private fun updateUnderlyingNetworks(network: Network?) {
+        if (network === lastUnderlyingNetwork) return
+        lastUnderlyingNetwork = network
+        try {
+            if (network == null) {
+                setUnderlyingNetworks(null)
+            } else {
+                setUnderlyingNetworks(arrayOf(network))
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "setUnderlyingNetworks failed", t)
+        }
+    }
+
     private fun notifyDefaultInterface(network: Network) {
         val listener = interfaceListener ?: return
         try {
             val lp = connectivity.getLinkProperties(network) ?: return
             val caps = connectivity.getNetworkCapabilities(network) ?: return
             val ifName = lp.interfaceName ?: return
-            val nif = NetworkInterface.getByName(ifName)
-            val ifIndex = nif?.index ?: 0
+            val ifIndex = if (ifName == lastInterfaceName && lastInterfaceIndex >= 0) {
+                lastInterfaceIndex
+            } else {
+                NetworkInterface.getByName(ifName)?.index ?: 0
+            }
             val isExpensive = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
 
             val handle = network.networkHandle
@@ -940,10 +1022,15 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 listener.updateDefaultInterface(ifName, ifIndex, isExpensive, false)
             }
 
-            // Reset stalled sockets only when switching between distinct real networks
-            // (e.g. Wi-Fi <-> Cellular), ignoring RSSI/capability updates on the same link.
+            // Reset stalled sockets when switching between distinct real networks
+            // (e.g. Wi-Fi <-> Cellular) or after a full network loss (airplane mode,
+            // Wi-Fi off) and recovery, ignoring RSSI/capability updates on the same link.
             lastNetworkHandle = handle
-            if (previousHandle != null && previousHandle != handle) {
+            val needsReset =
+                (previousHandle != null && previousHandle != handle) ||
+                    awaitingNetworkReset
+            awaitingNetworkReset = false
+            if (needsReset) {
                 executor.execute {
                     try {
                         commandServer?.resetNetwork()
@@ -961,6 +1048,9 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         lastInterfaceName = null
         lastInterfaceIndex = -1
         lastInterfaceExpensive = false
+        awaitingNetworkReset = false
+        lastUnderlyingNetwork = null
+        mainHandler.removeCallbacks(networkRefreshRunnable)
         val cb = networkCallback
         networkCallback = null
         if (cb != null) {

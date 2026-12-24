@@ -362,12 +362,10 @@ class MainActivity : FlutterActivity() {
                 }
             }
             "startVpn" -> {
-                dispatchServiceConfig(call, RoutaVpnService.ACTION_START, startForeground = true)
-                result.success(null)
+                dispatchServiceConfig(call, RoutaVpnService.ACTION_START, startForeground = true, result = result)
             }
             "reloadVpn" -> {
-                dispatchServiceConfig(call, RoutaVpnService.ACTION_RELOAD, startForeground = false)
-                result.success(null)
+                dispatchServiceConfig(call, RoutaVpnService.ACTION_RELOAD, startForeground = false, result = result)
             }
             "updateNodeName" -> {
                 val nodeName = call.argument<String>("nodeName") ?: ""
@@ -669,7 +667,12 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun dispatchServiceConfig(call: MethodCall, action: String, startForeground: Boolean) {
+    private fun dispatchServiceConfig(
+        call: MethodCall,
+        action: String,
+        startForeground: Boolean,
+        result: MethodChannel.Result,
+    ) {
         val configJson = call.argument<String>("configJson") ?: ""
         val perAppMode = call.argument<String>("perAppMode") ?: "off"
         val perAppList = call.argument<List<String>>("perAppList") ?: emptyList()
@@ -680,33 +683,48 @@ class MainActivity : FlutterActivity() {
         val notifyShowNode = call.argument<Boolean>("notifyShowNode") ?: true
         val clashApiPort = call.argument<Int>("clashApiPort") ?: 9090
         val clashApiSecret = call.argument<String>("clashApiSecret") ?: ""
-
         val cfgFile = RoutaVpnState.lastConfigFile(this)
-        cfgFile.writeText(configJson)
-        RoutaVpnState.saveVpnOptions(
-            this,
-            perAppMode,
-            perAppList,
-            nodeName,
-            language,
-            proxyMode,
-            notifyShowSpeed,
-            notifyShowNode,
-            clashApiPort,
-            clashApiSecret,
-        )
 
-        val intent = Intent(this, RoutaVpnService::class.java).apply {
-            this.action = action
-            putExtra(RoutaVpnService.EXTRA_CONFIG_PATH, cfgFile.absolutePath)
-            putExtra(RoutaVpnService.EXTRA_NODE_NAME, nodeName)
-            putExtra(RoutaVpnService.EXTRA_PER_APP_MODE, perAppMode)
-            putStringArrayListExtra(RoutaVpnService.EXTRA_PER_APP_LIST, ArrayList(perAppList))
-        }
-        if (startForeground) {
-            ContextCompat.startForegroundService(this, intent)
-        } else {
-            startService(intent)
+        // Config can be large; write it off the main thread before starting the
+        // VPN service so the UI thread stays responsive during connect/reload.
+        thread(name = "routa-write-config") {
+            try {
+                cfgFile.writeText(configJson)
+                RoutaVpnState.saveVpnOptions(
+                    this,
+                    perAppMode,
+                    perAppList,
+                    nodeName,
+                    language,
+                    proxyMode,
+                    notifyShowSpeed,
+                    notifyShowNode,
+                    clashApiPort,
+                    clashApiSecret,
+                )
+            } catch (t: Throwable) {
+                runOnUiThread { result.error("CONFIG_WRITE", t.message ?: t.toString(), null) }
+                return@thread
+            }
+            runOnUiThread {
+                try {
+                    val intent = Intent(this, RoutaVpnService::class.java).apply {
+                        this.action = action
+                        putExtra(RoutaVpnService.EXTRA_CONFIG_PATH, cfgFile.absolutePath)
+                        putExtra(RoutaVpnService.EXTRA_NODE_NAME, nodeName)
+                        putExtra(RoutaVpnService.EXTRA_PER_APP_MODE, perAppMode)
+                        putStringArrayListExtra(RoutaVpnService.EXTRA_PER_APP_LIST, ArrayList(perAppList))
+                    }
+                    if (startForeground) {
+                        ContextCompat.startForegroundService(this, intent)
+                    } else {
+                        startService(intent)
+                    }
+                    result.success(null)
+                } catch (t: Throwable) {
+                    result.error("SERVICE_START", t.message ?: t.toString(), null)
+                }
+            }
         }
     }
 
