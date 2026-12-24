@@ -358,7 +358,8 @@ void main() {
     expect(find.text('延迟'), findsNothing);
     expect(find.text('优选'), findsOneWidget);
     expect(find.text('215ms'), findsOneWidget);
-    expect(find.byIcon(Icons.visibility_rounded), findsOneWidget);
+    expect(find.text('活动与日志'), findsOneWidget);
+    expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
     expect(find.byIcon(Icons.copy_rounded), findsOneWidget);
     // Mode names stay unchanged after the redesign.
     expect(find.text('自动'), findsOneWidget);
@@ -369,14 +370,23 @@ void main() {
     expect(find.textContaining('23.**.**.153'), findsOneWidget);
     expect(find.textContaining('23.45.67.153'), findsNothing);
 
-    // Eye toggles between masked and full exit IP.
-    await tester.tap(find.byIcon(Icons.visibility_rounded));
-    await tester.pump();
-    expect(find.textContaining('23.45.67.153'), findsOneWidget);
-    expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
+    // Eye icon reflects visibility state: hidden first, then visible.
+    expect(
+      tester.getSize(find.byTooltip('显示完整 IP')).width,
+      greaterThanOrEqualTo(48),
+    );
+    expect(
+      tester.getSize(find.byTooltip('复制 IP')).height,
+      greaterThanOrEqualTo(48),
+    );
     await tester.tap(find.byIcon(Icons.visibility_off_rounded));
     await tester.pump();
+    expect(find.textContaining('23.45.67.153'), findsOneWidget);
+    expect(find.byIcon(Icons.visibility_rounded), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.visibility_rounded));
+    await tester.pump();
     expect(find.textContaining('23.**.**.153'), findsOneWidget);
+    expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
 
     // The whole home (including the live activity card's bottom edge) fits
     // without scrolling on this 360x780 viewport with a status-bar inset.
@@ -415,4 +425,42 @@ void main() {
 
     await tester.runAsync(() => ctx.engine.dispose());
   });
+
+  testWidgets(
+    'Connected home remains usable with 1.5x text scale on a narrow phone',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final ctx = await _bootstrap(tester, 'routa_home_large_text_test_');
+      final ctrl = ctx.container.read(appControllerProvider.notifier);
+      ctrl.loadDemoData();
+      await tester.pump();
+      ctrl.debugSetConnected(
+        connectedAt: DateTime.now().subtract(
+          const Duration(minutes: 16, seconds: 50),
+        ),
+        latency: 215,
+        corePath: 'routa-core.exe',
+        exitIp: const {
+          'country': '美国',
+          'city': '洛杉矶',
+          'countryCode': 'US',
+          'query': '23.45.67.153',
+        },
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('已连接时长'), findsOneWidget);
+      expect(find.text('活动与日志'), findsOneWidget);
+      await tester.runAsync(() => ctx.engine.dispose());
+    },
+  );
+
 }

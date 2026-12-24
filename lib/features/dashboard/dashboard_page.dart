@@ -239,7 +239,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
         final sectionGap = spacious ? 14.0 : 12.0;
         final bannerCount = banners.length ~/ 2;
         final estContent = 64.0 +
-            (spacious ? 236.0 : 204.0) +
+            (spacious ? 250.0 : 216.0) +
             (hasNodes ? (spacious ? 132.0 : 128.0) : 0.0) +
             (connected
                 ? (spacious ? 206.0 : 186.0)
@@ -247,11 +247,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
             bannerCount * 72.0 +
             sectionGap * (hasActivityCard ? 2 : 1) +
             20.0;
-        final extra = (vh - estContent).clamp(0.0, 220.0);
-        // Place the whole grouped stack slightly above center (~36% top / 64%
-        // bottom of free height) so tall phones feel balanced without a gap
-        // between the Hero card and the control group.
-        final topLeadGap = spacious ? (6.0 + extra * 0.36) : 4.0;
+        final extra = (vh - estContent).clamp(0.0, 240.0);
+        // Spread spare height across the top lead, inter-card gaps and bottom
+        // padding so tall phones no longer leave one large empty block below
+        // the activity card.
+        final topLeadGap = spacious ? (6.0 + extra * 0.30) : 4.0;
+        final innerGap = sectionGap + (spacious ? extra * 0.12 : 0.0);
+        final bottomPad = (spacious ? 24.0 : 12.0) + (spacious ? extra * 0.25 : 0.0);
         final heroCard = _HeroConnectionCard(
           pageActive: widget.active,
           spacious: spacious,
@@ -263,7 +265,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
         );
 
         return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(hPad, 6, hPad, spacious ? 24 : 12),
+          padding: EdgeInsets.fromLTRB(hPad, 6, hPad, bottomPad),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -272,11 +274,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
               ...banners,
               heroCard,
               if (hasNodes) ...[
-                SizedBox(height: sectionGap),
+                SizedBox(height: innerGap),
                 controlGroup,
               ],
               if (hasActivityCard) ...[
-                SizedBox(height: sectionGap),
+                SizedBox(height: innerGap),
                 trafficPanel,
               ],
             ],
@@ -894,47 +896,50 @@ class _ExitIpRowState extends State<_ExitIpRow> {
     return Row(
       children: [
         Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(999),
-              onTap: widget.checking ? null : widget.onDetect,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (widget.checking)
-                      SizedBox(
-                        width: 13,
-                        height: 13,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 1.6,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: widget.checking ? null : widget.onDetect,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.checking)
+                        SizedBox(
+                          width: 13,
+                          height: 13,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.6,
+                            color: p.textSecondary,
+                          ),
+                        )
+                      else if (!hasExit)
+                        Icon(
+                          Icons.public_rounded,
+                          size: 14,
                           color: p.textSecondary,
                         ),
-                      )
-                    else if (!hasExit)
-                      Icon(
-                        Icons.public_rounded,
-                        size: 14,
-                        color: p.textSecondary,
-                      ),
-                    if (widget.checking || !hasExit) const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        line,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: p.isDark
-                              ? p.text.withValues(alpha: 0.88)
-                              : p.textSecondary,
-                          fontFeatures: RoutaTheme.tabular,
+                      if (widget.checking || !hasExit) const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          line,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: p.isDark
+                                ? p.text.withValues(alpha: 0.88)
+                                : p.textSecondary,
+                            fontFeatures: RoutaTheme.tabular,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -943,8 +948,8 @@ class _ExitIpRowState extends State<_ExitIpRow> {
         if (hasExit && ip.isNotEmpty) ...[
           _MiniIconButton(
             icon: _reveal
-                ? Icons.visibility_off_rounded
-                : Icons.visibility_rounded,
+                ? Icons.visibility_rounded
+                : Icons.visibility_off_rounded,
             tooltip: _reveal
                 ? context.l10n.hide_ip_c3aeae
                 : context.l10n.show_ip_526b27,
@@ -987,12 +992,12 @@ class _MiniIconButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
           onTap: onTap,
           child: SizedBox(
-            width: 36,
-            height: 36,
+            width: 48,
+            height: 48,
             child: Icon(
               icon,
-              size: 17,
-              color: p.isDark ? p.text.withValues(alpha: 0.82) : p.textSecondary,
+              size: 18,
+              color: p.isDark ? p.text.withValues(alpha: 0.86) : p.textSecondary,
             ),
           ),
         ),
@@ -1269,11 +1274,10 @@ class _NodeCardState extends ConsumerState<_NodeCard> {
                     if (connected && node != null && !directMode)
                       IconButton(
                         tooltip: context.l10n.ping_23b7f3,
-                        visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(
-                          minWidth: 36,
-                          minHeight: 36,
+                          minWidth: 48,
+                          minHeight: 48,
                         ),
                         onPressed:
                             _pinging ? null : () => _pingNode(node.tag),
@@ -1625,20 +1629,49 @@ class _TrafficPanel extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  context.l10n.live_activity_491de4,
-                  style: TextStyle(
-                    fontSize: spacious ? 15.5 : 14.5,
-                    fontWeight: FontWeight.w500,
-                    color: p.text,
-                  ),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        context.l10n.live_activity_491de4,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: spacious ? 15.5 : 14.5,
+                          fontWeight: FontWeight.w500,
+                          color: p.text,
+                        ),
+                      ),
+                    ),
+                    if (showActivityEntry) ...[
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          context.l10n.activity_logs_324fb4,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: p.textSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 1),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: p.textSecondary,
+                      ),
+                    ],
+                  ],
                 ),
               ),
               const SizedBox(width: 12),
               ExcludeSemantics(
                 child: RepaintBoundary(
                   child: SizedBox(
-                    width: spacious ? 80 : 72,
+                    width: spacious ? 72 : 64,
                     height: spacious ? 28 : 24,
                     child: CustomPaint(
                       painter: _TrafficSparklinePainter(
@@ -1652,10 +1685,6 @@ class _TrafficPanel extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (showActivityEntry) ...[
-                const SizedBox(width: 6),
-                Icon(Icons.chevron_right_rounded, size: 19, color: p.muted),
-              ],
             ],
           ),
           SizedBox(height: spacious ? 18 : 12),
@@ -1667,8 +1696,8 @@ class _TrafficPanel extends ConsumerWidget {
                   label: context.l10n.download_db4ce6,
                   number: downParts.number,
                   unit: downParts.unit,
-                  accentColor: p.accent,
-                  valueColor: p.accent,
+                  accentColor: p.textSecondary,
+                  valueColor: p.text,
                   numberSize: spacious ? 28 : 26,
                 ),
               ),
@@ -1727,14 +1756,6 @@ class _TrafficSparklinePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0) return;
     final midY = size.height / 2;
-    if (values.length < 2) {
-      final line = Paint()
-        ..color = color.withValues(alpha: 0.28)
-        ..strokeWidth = 1.4
-        ..strokeCap = StrokeCap.round;
-      canvas.drawLine(Offset(0, midY), Offset(size.width, midY), line);
-      return;
-    }
     final recent = values.length > 30
         ? values.sublist(values.length - 30)
         : values;
@@ -1742,7 +1763,17 @@ class _TrafficSparklinePainter extends CustomPainter {
     for (final v in recent) {
       if (v > maxValue) maxValue = v;
     }
-    if (maxValue <= 0) maxValue = 1;
+    if (recent.length < 2 || maxValue <= 0) {
+      final line = Paint()
+        ..color = color.withValues(alpha: 0.28)
+        ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(Offset(0, midY), Offset(size.width, midY), line);
+      return;
+    }
+    // Avoid amplifying tiny idle samples into a dramatic spike.
+    const minScale = 16 * 1024.0;
+    if (maxValue < minScale) maxValue = minScale;
     const pad = 2.0;
     final usableW = size.width - pad * 2;
     final usableH = size.height - pad * 2;
@@ -1895,7 +1926,7 @@ class _InlineMetric extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 13, color: p.muted),
+          style: TextStyle(fontSize: 13.5, color: p.textSecondary),
         ),
         const SizedBox(width: 6),
         Flexible(
@@ -1904,10 +1935,10 @@ class _InlineMetric extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 14.5,
               fontWeight: FontWeight.w600,
               fontFeatures: RoutaTheme.tabular,
-              color: p.textSecondary,
+              color: p.text,
             ),
           ),
         ),
