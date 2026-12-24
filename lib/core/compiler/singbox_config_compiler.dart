@@ -586,6 +586,7 @@ class SingboxConfigCompiler {
           if (cacheFilePath != null)
             'path': cacheFilePath.replaceAll('\\', '/'),
         },
+        'unified_delay': {'enabled': true},
       },
     };
 

@@ -4,7 +4,7 @@
 
 ## 当前基线
 
-- 源码：`hiddify/hiddify-sing-box` `origin/v5`，作为 Git submodule 固定在 `third_party/hiddify-sing-box`，提交 `5a7894ca3148a27fc2eab43709dab7c6f13c63e8`
+- 源码：`hiddify/hiddify-sing-box` `origin/v5`，作为 Git submodule 固定在 `third_party/hiddify-sing-box`，提交 `f45d520572c914df1d5960990d22f14455aa06bd`
 - Go：`1.27.5`（要求 Go 1.27+）
 - Android NDK：`28.2.13676358`，`minSdk 24`，仅构建 `arm64-v8a`
 - JDK 17 + kotlinc 2.5.0（构建 Android AAR 的 Kotlin 绑定需要）
@@ -39,6 +39,7 @@ tools/core/build_core.sh
   - OOM killer 启用且 Android/iOS 有内存上限时设置 GC 百分比
 - `experimental/clashapi/proxies.go`、`experimental/clashapi/api_meta_group.go`
   - 保留 `http://` 测速地址，不再强制改写为默认 HTTPS 地址；HTTP 204 延迟测试更接近真实基础延迟
+  - 从 `server.ctx` 透传 `experimental.unified_delay` 标记，使手动测速（Clash API `/proxies/{tag}/delay` 与 `/group/{tag}/delay`）在开启 `unified_delay` 时同样测量连接复用后的纯 HTTP 往返 RTT
 
 未编入且当前不需要：`with_gvisor`（sing-tun 默认 Go 栈，`stack` 选项已 deprecated）、`with_dhcp`、`with_grpc`（使用内置 gRPC-lite）、`with_awg`（App 侧尚未生成 `awg` endpoint）、`with_masque / with_sudoku / with_bond / with_call / with_xdrive`、`with_acme / with_v2ray_api`。
 
@@ -90,7 +91,7 @@ cp build/ffi-slim/libbox.aar ../../android/app/libs/libbox.aar
 ```
 
 - 产物：`build/ffi-slim/libbox.aar`（仅 `arm64-v8a`）
-- SHA-256：`4339933ea8766da4ef51b757f5cc05c4e48dab424347977dfc3a3860db0ce150`
+- SHA-256：`fdcbb1b82faf900d5731201a400a3fd358159d00cbfaf45056cf0c22af4c63f9`
 - `libbox.so` 约 81.3 MB（APK 内压缩后约 28.7 MB）
 
 ## Windows 内核
