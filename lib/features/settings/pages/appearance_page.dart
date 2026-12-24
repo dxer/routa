@@ -111,12 +111,7 @@ class _AppearancePageState extends ConsumerState<AppearancePage> {
                                               ? Icon(
                                                   Icons.check_rounded,
                                                   size: 17,
-                                                  color:
-                                                      option.color
-                                                              .computeLuminance() >
-                                                          0.6
-                                                      ? Colors.black
-                                                      : Colors.white,
+                                                  color: RoutaPalette.onColor(option.color),
                                                 )
                                               : null,
                                         ),

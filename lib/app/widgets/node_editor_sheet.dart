@@ -484,14 +484,14 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
                 Expanded(
                   child: Text(
                     _editing ? (context.l10n.edit_node_6b35b5) : (context.l10n.add_node_manually_a7d8f6),
-                    style: context.texts.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+                    style: context.texts.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
                 TextButton(
                   onPressed: _toggleJsonMode,
                   child: Text(
                     _jsonMode ? (context.l10n.form_ae37a4) : 'JSON',
-                    style: TextStyle(fontWeight: FontWeight.w700, color: p.accent),
+                    style: TextStyle(fontWeight: FontWeight.w600, color: p.accent),
                   ),
                 ),
                 IconButton(onPressed: () => Navigator.of(context).pop(), icon: Icon(Icons.close_rounded, color: p.muted)),

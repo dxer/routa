@@ -30,7 +30,7 @@ Future<bool> showConfirmDialog(
       actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       title: Text(
         title,
-        style: ctx.texts.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+        style: ctx.texts.titleLarge?.copyWith(fontWeight: FontWeight.w600),
       ),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
@@ -274,7 +274,7 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
         text,
         style: TextStyle(
           fontSize: 11,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           letterSpacing: 0.9,
           color: p.muted,
         ),
@@ -439,7 +439,7 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
                   child: Text(
                     context.l10n.destination_cabf82,
                     style: context.texts.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -455,19 +455,16 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
             child: TextField(
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
+              decoration: routaSearchDecoration(
+                context,
                 hintText: context.l10n.search_nodes_regions_groups_83e2e9,
-                prefixIcon: Icon(
-                  Icons.search_rounded,
-                  size: 18,
-                  color: p.muted,
-                ),
+                onSurface: true,
                 suffixIcon: _query.isEmpty
                     ? null
                     : IconButton(
                         icon: Icon(
                           Icons.close_rounded,
-                          size: 16,
+                          size: 17,
                           color: p.muted,
                         ),
                         onPressed: () {
@@ -654,7 +651,7 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
                         ? (context.l10n.add_rule_f4d381)
                         : (context.l10n.edit_rule_8fc6c7),
                     style: context.texts.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -971,7 +968,7 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
                         ? (context.l10n.new_scene_card_266840)
                         : (context.l10n.edit_scene_card_26a1f3),
                     style: context.texts.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -1003,7 +1000,7 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
                     child: Text(
                       widget.scene!.title(context.isZh),
                       style: context.texts.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1285,7 +1282,7 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: selected
-                                        ? FontWeight.w700
+                                        ? FontWeight.w600
                                         : FontWeight.w500,
                                     color: selected
                                         ? p.accent
@@ -1478,7 +1475,7 @@ class _CustomGroupEditorSheetState
                         ? (context.l10n.new_custom_node_group_3449ef)
                         : (context.l10n.edit_node_group_809808),
                     style: context.texts.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -1588,13 +1585,10 @@ class _CustomGroupEditorSheetState
               TextField(
                 controller: _nodeSearchCtrl,
                 onChanged: (v) => setState(() => _nodeQuery = v),
-                decoration: InputDecoration(
+                decoration: routaSearchDecoration(
+                  context,
                   hintText: context.l10n.filter_nodes_or_subscription_5311ca,
-                  prefixIcon: Icon(
-                    Icons.search_rounded,
-                    size: 17,
-                    color: p.muted,
-                  ),
+                  onSurface: true,
                 ),
               ),
               const SizedBox(height: 6),
@@ -1646,7 +1640,7 @@ class _CustomGroupEditorSheetState
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                             fontSize: 11.5,
-                                            fontWeight: FontWeight.w700,
+                                            fontWeight: FontWeight.w600,
                                             color: p.textSecondary,
                                           ),
                                         ),
@@ -1842,7 +1836,7 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
                   child: Text(
                     context.l10n.per_app_routing_4a659c,
                     style: context.texts.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -1879,13 +1873,10 @@ class _AppRuleEditorSheetState extends ConsumerState<_AppRuleEditorSheet> {
               TextField(
                 controller: _searchCtrl,
                 onChanged: (v) => setState(() => _query = v),
-                decoration: InputDecoration(
+                decoration: routaSearchDecoration(
+                  context,
                   hintText: context.l10n.search_installed_app_or_package_58beb1,
-                  prefixIcon: Icon(
-                    Icons.search_rounded,
-                    size: 18,
-                    color: p.muted,
-                  ),
+                  onSurface: true,
                 ),
               ),
               CheckboxListTile(

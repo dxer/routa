@@ -787,7 +787,7 @@ class _RuleTile extends StatelessWidget {
       opacity: rule.enabled ? 1 : 0.58,
       child: RoutaCard(
         padding: const EdgeInsets.fromLTRB(8, 10, 4, 10),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(RoutaTheme.radiusLg),
         color: rule.enabled ? null : p.surfaceAlt,
         onTap: onEdit,
         child: Row(

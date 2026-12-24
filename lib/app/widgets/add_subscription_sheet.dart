@@ -110,7 +110,7 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
             Row(
               children: [
                 Expanded(
-                  child: Text(context.l10n.add_subscription_6c35d6, style: context.texts.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  child: Text(context.l10n.add_subscription_6c35d6, style: context.texts.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
                 ),
                 IconButton(
                   tooltip: context.l10n.close_3d24bb,

@@ -602,7 +602,7 @@ class _HeroConnectionCard extends ConsumerWidget {
         filled: true,
         height: pillHeight,
         color: isError ? p.danger : p.accent,
-        foregroundColor: isError ? Colors.white : p.accentContrast,
+        foregroundColor: isError ? RoutaPalette.onColor(p.danger) : p.accentContrast,
         onPressed: controller.toggleConnection,
       );
     }
@@ -618,7 +618,7 @@ class _HeroConnectionCard extends ConsumerWidget {
       ),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(RoutaTheme.radiusXl),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1368,7 +1368,7 @@ class _NodeAvatar extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: p.surfaceAlt,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
       ),
       child: flag.isNotEmpty
           ? Text(flag, style: const TextStyle(fontSize: 21))
@@ -1393,7 +1393,7 @@ class _ProtocolBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
       decoration: BoxDecoration(
         color: p.surfaceAlt,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 64),
@@ -1558,7 +1558,7 @@ class _TrafficPanel extends ConsumerWidget {
               height: 36,
               decoration: BoxDecoration(
                 color: p.surfaceAlt,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
               ),
               child: Icon(
                 Icons.show_chart_rounded,

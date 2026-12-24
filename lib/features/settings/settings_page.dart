@@ -509,7 +509,7 @@ class _CategoryTile extends StatelessWidget {
     final p = context.palette;
     return Material(
       color: selected ? p.accentSoft : p.surface,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(RoutaTheme.radiusLg),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,

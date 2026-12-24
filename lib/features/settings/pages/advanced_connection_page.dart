@@ -393,7 +393,7 @@ class _DelayUrlRow extends StatelessWidget {
         children: [
           Expanded(
             child: InkWell(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
               onTap: onSelect,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(6, 8, 8, 8),

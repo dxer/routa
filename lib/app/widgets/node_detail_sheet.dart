@@ -83,7 +83,7 @@ class _NodeDetailSheet extends ConsumerWidget {
                           node.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                          style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -131,7 +131,7 @@ class _NodeDetailSheet extends ConsumerWidget {
               const SizedBox(height: 12),
               Text(
                 context.l10n.outbound_json_cc9eaa,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.muted),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.muted),
               ),
               const SizedBox(height: 6),
               Container(
@@ -262,13 +262,14 @@ class _NodeDetailSheet extends ConsumerWidget {
       builder: (ctx) {
         final p = ctx.palette;
         return AlertDialog(
-          title: Text(context.l10n.share_node_9006dd, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          title: Text(context.l10n.share_node_9006dd, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
+                  // QR needs an opaque white quiet zone for reliable scanning.
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
                 ),

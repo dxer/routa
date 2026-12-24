@@ -290,21 +290,19 @@ class _ConfigPreviewPage extends StatelessWidget {
       ],
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        child: Container(
+        child: SizedBox(
           width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(RoutaTheme.radiusLg),
-          ),
-          child: SingleChildScrollView(
-            child: SelectableText(
-              json,
-              style: TextStyle(
-                fontFamily: RoutaTheme.monoFont,
-                fontSize: 12,
-                height: 1.5,
-                color: p.textSecondary,
+          child: RoutaCard(
+            padding: const EdgeInsets.all(16),
+            child: SingleChildScrollView(
+              child: SelectableText(
+                json,
+                style: TextStyle(
+                  fontFamily: RoutaTheme.monoFont,
+                  fontSize: 12,
+                  height: 1.5,
+                  color: p.textSecondary,
+                ),
               ),
             ),
           ),
@@ -406,19 +404,18 @@ class _ValidationResultPage extends StatelessWidget {
           if (outcome.output.isNotEmpty) ...[
             const SizedBox(height: 16),
             SectionHeader(title: context.l10n.core_output_667d5d),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: BorderRadius.circular(RoutaTheme.radiusLg),
-              ),
-              child: SelectableText(
-                outcome.output,
-                style: TextStyle(
-                  fontFamily: RoutaTheme.monoFont,
-                  fontSize: 12,
-                  height: 1.5,
-                  color: ok ? p.textSecondary : p.danger,
+            SizedBox(
+              width: double.infinity,
+              child: RoutaCard(
+                padding: const EdgeInsets.all(16),
+                child: SelectableText(
+                  outcome.output,
+                  style: TextStyle(
+                    fontFamily: RoutaTheme.monoFont,
+                    fontSize: 12,
+                    height: 1.5,
+                    color: ok ? p.textSecondary : p.danger,
+                  ),
                 ),
               ),
             ),

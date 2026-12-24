@@ -185,7 +185,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                       : Icons.check_circle_outline_rounded,
                   size: 18,
                   color: s.noticeError
-                      ? Colors.white
+                      ? RoutaPalette.onColor(p.danger)
                       : (p.isDark ? p.accent : p.surface),
                 ),
                 const SizedBox(width: 10),
@@ -195,7 +195,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     style: TextStyle(
                       fontSize: 13,
                       color: s.noticeError
-                          ? Colors.white
+                          ? RoutaPalette.onColor(p.danger)
                           : (p.isDark ? p.text : p.surface),
                     ),
                   ),
@@ -390,7 +390,7 @@ class _RailItem extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     color: selected ? p.accent : p.textSecondary,
                   ),
                 ),

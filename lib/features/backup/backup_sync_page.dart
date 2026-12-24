@@ -1049,13 +1049,11 @@ class _CompareCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Container(
+    return RoutaCard(
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: p.surfaceAlt,
-        borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
-        border: Border.all(color: p.border),
-      ),
+      color: p.surfaceAlt,
+      borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
+      border: Border.all(color: p.border),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

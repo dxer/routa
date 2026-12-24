@@ -94,10 +94,13 @@ class RoutaPalette extends ThemeExtension<RoutaPalette> {
   static Color _tint(Color base, Color accent, double amount) =>
       Color.alphaBlend(accent.withValues(alpha: amount), base);
 
-  static Color _onAccent(Color accent) =>
-      ThemeData.estimateBrightnessForColor(accent) == Brightness.dark
+  /// Foreground colour with contrast against an arbitrary filled surface.
+  static Color onColor(Color surface) =>
+      ThemeData.estimateBrightnessForColor(surface) == Brightness.dark
       ? Colors.white
       : const Color(0xFF101418);
+
+  static Color _onAccent(Color accent) => onColor(accent);
 
   /// Light palette follows Google's Material 3 tokens: white surfaces on a
   /// cool-gray canvas, `#1F1F1F` text, and the brand accent only on controls.
@@ -259,6 +262,7 @@ class RoutaTheme {
   static const double radiusSm = 12;
   static const double radiusMd = 16;
   static const double radiusLg = 24;
+  static const double radiusXl = 28;
   static const double gap = 16;
 
   /// Consolas exists on Windows; Android/iOS fall back to their system
@@ -475,7 +479,7 @@ class RoutaTheme {
           (states) => TextStyle(
             fontSize: 12,
             fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w700
+                ? FontWeight.w600
                 : FontWeight.w500,
             color: states.contains(WidgetState.selected)
                 ? p.accent
@@ -490,7 +494,7 @@ class RoutaTheme {
         unselectedIconTheme: IconThemeData(color: p.textSecondary, size: 24),
         selectedLabelTextStyle: TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: p.accent,
         ),
         unselectedLabelTextStyle: TextStyle(

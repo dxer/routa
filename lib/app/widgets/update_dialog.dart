@@ -96,7 +96,7 @@ class _UpdateDialog extends ConsumerWidget {
                             'v${info?.version ?? '?'}',
                             style: const TextStyle(
                               fontSize: 19,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -150,7 +150,7 @@ class _UpdateDialog extends ConsumerWidget {
                             fontFamily: RoutaTheme.monoFont,
                             fontFeatures: RoutaTheme.tabular,
                             fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             color: p.accent,
                           ),
                         ),
@@ -175,7 +175,7 @@ class _UpdateDialog extends ConsumerWidget {
                   context.l10n.what_s_new_b04d28,
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: p.textSecondary,
                   ),
                 ),

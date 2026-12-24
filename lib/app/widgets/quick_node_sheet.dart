@@ -93,7 +93,7 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
                   Expanded(
                     child: Text(
                       context.l10n.switch_node_3d9ca2,
-                      style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                      style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w600),
                     ),
                   ),
                   Tooltip(
@@ -246,7 +246,7 @@ class _SheetSectionLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
       child: Text(
         label,
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.muted, letterSpacing: 0.2),
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.muted, letterSpacing: 0.2),
       ),
     );
   }
@@ -366,7 +366,7 @@ class _QuickNodeRow extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 13.5,
-                            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                             color: selected ? p.accent : p.text,
                           ),
                         ),
@@ -395,7 +395,7 @@ class _QuickNodeRow extends StatelessWidget {
                     latency == null ? '—' : '${latency}ms',
                     style: TextStyle(
                       fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       fontFamily: RoutaTheme.monoFont,
                       fontFeatures: RoutaTheme.tabular,
                       color: lColor,

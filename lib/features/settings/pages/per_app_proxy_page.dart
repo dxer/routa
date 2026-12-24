@@ -48,7 +48,7 @@ class _AppIcon extends StatelessWidget {
         final bytes = snapshot.data;
         if (bytes != null && bytes.isNotEmpty) {
           return ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
             child: Image.memory(
               bytes,
               width: 42,
@@ -63,7 +63,7 @@ class _AppIcon extends StatelessWidget {
           height: 42,
           decoration: BoxDecoration(
             color: p.surfaceAlt,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
           ),
           child: Icon(
             Icons.android_rounded,
@@ -438,8 +438,8 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
                     final isLast = index == visible.length - 1;
                     return ClipRRect(
                       borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(isFirst ? 24 : 0),
-                        bottom: Radius.circular(isLast ? 24 : 0),
+                        top: Radius.circular(isFirst ? RoutaTheme.radiusLg : 0),
+                        bottom: Radius.circular(isLast ? RoutaTheme.radiusLg : 0),
                       ),
                       child: Material(
                         color: p.surface,
