@@ -111,7 +111,7 @@ cp build/ffi-slim/routa-core.exe ../../windows/core/routa-core.exe
 
 - Windows 不启用 `with_low_memory`（桌面端缓冲使用 32KB/16KB，优先吞吐）
 - 新内核是独立静态 Go 可执行文件（`CGO_ENABLED=0`，无 `with_purego` / cronet），**不再需要 `libcronet.dll`**
-- SHA-256：`e175e7431b4d71b85c7e60fe866c01d96b6756723278b1b9ebdb51e87e6d6509`
+- SHA-256：`94e023783ba7cf7baa526d82eda1b2c106d593f75da84ba18a86d650b25bcc99`
 - 已实测：`routa-core.exe version`、`check -c`、`run -c`、Clash API `/version` 正常
 
 ## 版本号同步

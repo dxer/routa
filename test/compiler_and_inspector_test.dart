@@ -31,6 +31,7 @@ void main() {
       expect(experimental['debug'], {
         'procs': {'enabled': true},
       });
+      expect(experimental['unified_delay'], {'enabled': true});
       final inbounds = (result.config['inbounds'] as List)
           .cast<Map<String, dynamic>>();
       final tun = inbounds.firstWhere((i) => i['type'] == 'tun');
@@ -110,6 +111,23 @@ void main() {
         expect(dnsRules.first['action'], 'predefined');
       },
     );
+
+    test('keeps the configured HTTP probe URL for URLTest groups', () {
+      const probeUrl = 'http://probe.example/generate_204';
+      final result = SingboxConfigCompiler.compile(
+        settings: const AppSettings(delayTestUrl: probeUrl),
+        nodes: [_node('HK-01', 'hk1.example.com')],
+        scenes: const [],
+        customRules: const [],
+        finalTarget: RouteTarget.proxy,
+      );
+      final outbounds = (result.config['outbounds'] as List)
+          .cast<Map<String, dynamic>>();
+      final auto = outbounds.firstWhere(
+        (o) => o['type'] == 'urltest' && o['tag'] == SingboxConfigCompiler.autoTag,
+      );
+      expect(auto['url'], probeUrl);
+    });
 
     test('IPv6 enabled keeps AAAA resolution and IPv6 routing', () {
       final result = SingboxConfigCompiler.compile(
