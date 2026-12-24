@@ -36,6 +36,8 @@ void main() {
           experimental['cache_file'] as Map<String, dynamic>;
       expect(cacheFile['store_dns'], isTrue);
       expect(cacheFile['flush_interval'], '30s');
+      final dns = result.config['dns'] as Map<String, dynamic>;
+      expect(dns['optimistic'], {'enabled': true, 'timeout': '1h'});
       final inbounds = (result.config['inbounds'] as List)
           .cast<Map<String, dynamic>>();
       final tun = inbounds.firstWhere((i) => i['type'] == 'tun');

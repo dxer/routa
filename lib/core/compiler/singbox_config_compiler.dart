@@ -373,6 +373,9 @@ class SingboxConfigCompiler {
           ? 'dns-direct'
           : 'dns-remote',
       'strategy': settings.ipv6 ? 'prefer_ipv4' : 'ipv4_only',
+      // Serve expired cache briefly while refreshing in the background; paired
+      // with cache_file.store_dns persist across restarts.
+      'optimistic': {'enabled': true, 'timeout': '1h'},
     };
 
     // --- Routing rules -------------------------------------------------------
