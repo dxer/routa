@@ -583,6 +583,10 @@ class SingboxConfigCompiler {
         },
         'cache_file': {
           'enabled': true,
+          // Persist DNS cache across restarts/reconnects, batching disk writes
+          // every 30s so store_dns does not cause per-query I/O.
+          'store_dns': true,
+          'flush_interval': '30s',
           if (cacheFilePath != null)
             'path': cacheFilePath.replaceAll('\\', '/'),
         },
