@@ -485,8 +485,10 @@ class EngineService {
         ['run', '-c', repo.runtimeConfigPath, '--disable-color'],
         workingDirectory: repo.runtimeDir,
         environment: {
-          'GOMEMLIMIT': Platform.isWindows ? '96MiB' : '40MiB',
-          'GOGC': '60',
+          // Desktop production favours throughput; keep a generous ceiling
+          // instead of aggressive GC.
+          'GOMEMLIMIT': Platform.isWindows ? '256MiB' : '128MiB',
+          'GOGC': '100',
         },
       );
       _process = proc;

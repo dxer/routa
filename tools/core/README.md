@@ -33,7 +33,7 @@ tools/core/build_core.sh
 - `experimental/libbox/ffi.json`
   - 排除不需要的 FFI 导出（OOM/Power/Context 等）
   - 移除不支持的入站/出站：`openvpn / openconnect / ikev2 / sstp / usbip / naive_outbound`
-  - Android 追加 `with_low_memory`、`with_kcp`
+  - Android 追加 `with_kcp`（生产性能优先，不启用 `with_low_memory` 缓冲降级）
   - Tailscale 省略：`logtail / ssh / drive / taildrop / webclient / doctor / capture / kube / aws / synology / bird / cliconndiag / completion / completion_scripts / qrcodes / systray / clientmetrics / clientupdate / linkspeed / favorites / netlog / syslog`
 - `experimental/libbox/setup.go`
   - OOM killer 启用且 Android/iOS 有内存上限时设置 GC 百分比
@@ -91,7 +91,7 @@ cp build/ffi-slim/libbox.aar ../../android/app/libs/libbox.aar
 ```
 
 - 产物：`build/ffi-slim/libbox.aar`（仅 `arm64-v8a`）
-- SHA-256：`fdcbb1b82faf900d5731201a400a3fd358159d00cbfaf45056cf0c22af4c63f9`
+- SHA-256：`7ebbb9927c4572e8e5fb964daa1f9a66391de5ab125dc174a8248048f203a01e`
 - `libbox.so` 约 81.3 MB（APK 内压缩后约 28.7 MB）
 
 ## Windows 内核
@@ -109,7 +109,7 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build \
 cp build/ffi-slim/routa-core.exe ../../windows/core/routa-core.exe
 ```
 
-- Windows 不启用 `with_low_memory`（桌面端缓冲使用 32KB/16KB，优先吞吐）
+- 全平台不启用 `with_low_memory`：使用标准缓冲，优先吞吐与延迟
 - 新内核是独立静态 Go 可执行文件（`CGO_ENABLED=0`，无 `with_purego` / cronet），**不再需要 `libcronet.dll`**
 - SHA-256：`94e023783ba7cf7baa526d82eda1b2c106d593f75da84ba18a86d650b25bcc99`
 - 已实测：`routa-core.exe version`、`check -c`、`run -c`、Clash API `/version` 正常
@@ -126,4 +126,4 @@ cp build/ffi-slim/routa-core.exe ../../windows/core/routa-core.exe
 ## App 侧配套
 
 - `lib/core/compiler/singbox_config_compiler.dart` 的 `experimental.debug.procs.enabled = true`，启用自适应 GOMAXPROCS（空闲 1 核，负载升高自动增加）
-- Android `RoutaVpnService` 继续通过 `SetupOptions` 启用 OOM killer（36MB）与 GC 调整；`with_low_memory` 在编译期生效
+- Android `RoutaVpnService` 通过 `SetupOptions` 启用 OOM killer（128MB 预算）；不覆盖 Go GC（默认 GCPercent=100，避免 50 造成的高频 GC 抖动）

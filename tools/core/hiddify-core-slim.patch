@@ -102,7 +102,7 @@ index 58d8813..5f2feaf 100644
        "java_package": "io.nekohasekai.libbox",
        "targets": ["arm64", "amd64", "arm", "386"],
 +      "tags_remove": ["with_usbip", "with_openvpn", "with_openconnect", "with_ikev2", "with_sstp", "with_naive_outbound"],
-+      "tags_append": ["with_low_memory", "with_kcp"],
++      "tags_append": ["with_kcp"],
        "output": "${OUT}/libbox.aar"
      },
      {
@@ -114,20 +114,3 @@ index 58d8813..5f2feaf 100644
        "lib_name": "box",
        "java_package": "io.nekohasekai.libbox",
        "targets": ["arm64", "amd64", "arm", "386"],
-diff --git a/experimental/libbox/setup.go b/experimental/libbox/setup.go
-index 32fbd44..1844069 100644
---- a/experimental/libbox/setup.go
-+++ b/experimental/libbox/setup.go
-@@ -104,9 +104,11 @@ func applyOOMOptions(enabled bool, disabled bool, limit int64) {
- 	if sOOMKillerEnabled {
- 		if sOOMMemoryLimit == 0 && C.IsIos {
- 			sOOMMemoryLimit = oomkiller.DefaultAppleNetworkExtensionMemoryLimit
--			debug.SetGCPercent(oomkiller.DefaultAppleNetworkExtensionGCPercent)
- 		}
- 		if sOOMMemoryLimit > 0 {
-+			if C.IsIos || C.IsAndroid {
-+				debug.SetGCPercent(oomkiller.DefaultAppleNetworkExtensionGCPercent)
-+			}
- 			debug.SetMemoryLimit(int64(oomkiller.RuntimeMemoryLimit(uint64(sOOMMemoryLimit))))
- 		} else {
- 			debug.SetMemoryLimit(math.MaxInt64)

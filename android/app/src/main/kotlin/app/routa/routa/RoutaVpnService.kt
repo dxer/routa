@@ -98,10 +98,10 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         const val EXTRA_CHECK_OK = "check_ok"
         const val EXTRA_CHECK_OUTPUT = "check_output"
 
-        // Android has no iOS-style 50 MB extension cap; 64 MiB keeps memory
-        // tight with `with_low_memory` while avoiding aggressive GC thrashing
-        // during high-throughput streaming or large rule-set reloads.
-        private const val OOM_MEMORY_LIMIT_BYTES = 64L * 1024L * 1024L
+        // Android has no iOS-style 50 MB extension cap. Production favours
+        // throughput: standard buffers + default Go GC with a 128 MiB OOM
+        // budget so high-throughput streaming is not killed prematurely.
+        private const val OOM_MEMORY_LIMIT_BYTES = 128L * 1024L * 1024L
         private const val CLOSE_TIMEOUT_MS = 1500L
 
         @Volatile
