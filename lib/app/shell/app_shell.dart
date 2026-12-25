@@ -275,7 +275,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final wide = MediaQuery.sizeOf(context).width >= 960;
     final content = SafeArea(
       top: true,
-      bottom: wide,
+      bottom: wide && _index != 0,
       child: IndexedStack(
         index: _index,
         children: [
@@ -307,13 +307,31 @@ class _AppShellState extends ConsumerState<AppShell> {
                     foreground: foreground,
                     version: appVersion,
                   ),
-                  Expanded(child: content),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Expanded(child: content),
+                        if (_index == 0)
+                          HomeActionDock(
+                            onOpenProxies: () => _goTo(1),
+                            wide: true,
+                          ),
+                      ],
+                    ),
+                  ),
                 ],
               )
             : content,
         bottomNavigationBar: wide
             ? null
-            : _BottomBar(index: _index, onSelect: _goTo),
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_index == 0)
+                    HomeActionDock(onOpenProxies: () => _goTo(1)),
+                  _BottomBar(index: _index, onSelect: _goTo),
+                ],
+              ),
       ),
     );
   }

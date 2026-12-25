@@ -454,7 +454,7 @@ void main() {
     },
   );
 
-  testWidgets('Connected home fits above the nav bar on a short phone', (
+  testWidgets('Connected home shows read-only cards and fixed action dock', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(360, 780);
@@ -495,6 +495,12 @@ void main() {
     expect(find.text('活动与日志'), findsOneWidget);
     expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
     expect(find.byIcon(Icons.copy_rounded), findsOneWidget);
+    // Read-only cards and the dock controls are all present.
+    expect(find.text('实时流量'), findsOneWidget);
+    expect(find.text('网络检测'), findsOneWidget);
+    expect(find.text('内存信息'), findsOneWidget);
+    expect(find.text('断开连接'), findsOneWidget);
+    expect(find.text('一键省电'), findsNothing);
     // Mode names stay unchanged after the redesign.
     expect(find.text('自动'), findsOneWidget);
     expect(find.text('全局'), findsOneWidget);
@@ -522,8 +528,8 @@ void main() {
     expect(find.textContaining('23.**.**.153'), findsOneWidget);
     expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
 
-    // The whole home (including the live activity card's bottom edge) fits
-    // without scrolling on this 360x780 viewport with a status-bar inset.
+    // The read-only area scrolls independently while the bottom action dock
+    // stays fixed above the navigation bar.
     final scrollable = find.descendant(
       of: find.byType(SingleChildScrollView).first,
       matching: find.byType(Scrollable),
@@ -531,8 +537,16 @@ void main() {
     expect(scrollable, findsWidgets);
     expect(
       tester.state<ScrollableState>(scrollable).position.maxScrollExtent,
-      0,
+      greaterThan(0),
     );
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, -260),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('断开连接'), findsOneWidget);
+    expect(find.text('内存信息'), findsOneWidget);
+    expect(tester.takeException(), isNull);
 
     // Copy always copies the full IP, even while the row is masked.
     String? copied;
@@ -556,6 +570,45 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(copied, '23.45.67.153');
     expect(find.text('已复制出口 IP'), findsOneWidget);
+
+    await tester.runAsync(() => ctx.engine.dispose());
+  });
+
+  testWidgets('Wide home shows read-only columns and bottom action dock', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ctx = await _bootstrap(tester, 'routa_home_wide_test_');
+    final ctrl = ctx.container.read(appControllerProvider.notifier);
+    ctrl.loadDemoData();
+    await tester.pump();
+    ctrl.debugSetConnected(
+      connectedAt: DateTime.now().subtract(const Duration(minutes: 3)),
+      latency: 167,
+      corePath: 'routa-core.exe',
+      exitIp: const {
+        'country': '美国',
+        'city': '洛杉矶',
+        'countryCode': 'US',
+        'isp': 'HostPapa',
+        'query': '23.94.112.56',
+      },
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('实时流量'), findsOneWidget);
+    expect(find.text('网络检测'), findsOneWidget);
+    expect(find.text('活跃连接'), findsOneWidget);
+    expect(find.text('内存信息'), findsOneWidget);
+    expect(find.text('断开连接'), findsOneWidget);
+    expect(find.text('已连接时长'), findsOneWidget);
+    expect(find.text('一键省电'), findsNothing);
+    expect(tester.takeException(), isNull);
 
     await tester.runAsync(() => ctx.engine.dispose());
   });

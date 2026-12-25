@@ -1523,6 +1523,24 @@ abstract class AppLocalizations {
   /// **'实时活动'**
   String get live_activity_491de4;
 
+  /// No description provided for @live_traffic_title_2f8a1c.
+  ///
+  /// In zh, this message translates to:
+  /// **'实时流量'**
+  String get live_traffic_title_2f8a1c;
+
+  /// No description provided for @network_detection_title_7b3d4e.
+  ///
+  /// In zh, this message translates to:
+  /// **'网络检测'**
+  String get network_detection_title_7b3d4e;
+
+  /// No description provided for @memory_info_title_9c1e2d.
+  ///
+  /// In zh, this message translates to:
+  /// **'内存信息'**
+  String get memory_info_title_9c1e2d;
+
   /// No description provided for @speed_6465b2.
   ///
   /// In zh, this message translates to:

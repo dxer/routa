@@ -832,6 +832,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get live_activity_491de4 => 'Live activity';
 
   @override
+  String get live_traffic_title_2f8a1c => 'Live traffic';
+
+  @override
+  String get network_detection_title_7b3d4e => 'Network detection';
+
+  @override
+  String get memory_info_title_9c1e2d => 'Memory';
+
+  @override
   String get speed_6465b2 => 'Speed';
 
   @override

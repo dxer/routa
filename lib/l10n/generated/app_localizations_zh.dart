@@ -801,6 +801,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get live_activity_491de4 => '实时活动';
 
   @override
+  String get live_traffic_title_2f8a1c => '实时流量';
+
+  @override
+  String get network_detection_title_7b3d4e => '网络检测';
+
+  @override
+  String get memory_info_title_9c1e2d => '内存信息';
+
+  @override
   String get speed_6465b2 => '实时速率';
 
   @override

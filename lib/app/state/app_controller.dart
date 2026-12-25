@@ -1378,14 +1378,18 @@ abstract class _AppControllerBase extends Notifier<AppState> {
 
   Future<void> _refreshMemory() async {
     if (state.engineStatus != EngineStatus.connected) return;
-    final core = await _engine.coreMemoryBytes();
-    final memory = await _engine.processMemoryBreakdown();
-    _telemetry.setMemory(
-      core: core,
-      rss: memory.total,
-      ui: memory.ui,
-      vpn: memory.vpn,
-    );
+    try {
+      final core = await _engine.coreMemoryBytes();
+      final memory = await _engine.processMemoryBreakdown();
+      _telemetry.setMemory(
+        core: core,
+        rss: memory.total,
+        ui: memory.ui,
+        vpn: memory.vpn,
+      );
+    } catch (_) {
+      // Memory telemetry is best-effort; keep the last snapshot on failure.
+    }
   }
 
   // ---------------------------------------------------------------------------
