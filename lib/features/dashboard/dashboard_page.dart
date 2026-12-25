@@ -1423,6 +1423,13 @@ class HomeVpnSwitch extends ConsumerWidget {
       EngineStatus.disconnecting => l.stopping_19f98f,
       EngineStatus.error || EngineStatus.disconnected => l.connect_5752f8,
     };
+    final actionIcon = switch (status) {
+      EngineStatus.connected => Icons.pause_rounded,
+      EngineStatus.connecting => Icons.close_rounded,
+      EngineStatus.disconnecting => Icons.stop_rounded,
+      EngineStatus.error || EngineStatus.disconnected =>
+        Icons.play_arrow_rounded,
+    };
     final subtitle = !hasNodes && !connected && !busy
         ? l.no_subscription_3e830d
         : null;
@@ -1585,41 +1592,30 @@ class HomeVpnSwitch extends ConsumerWidget {
                   ),
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: Semantics(
-                      button: true,
-                      enabled: enabled,
-                      label: actionLabel,
-                      excludeSemantics: true,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: 76,
-                          minHeight: 44,
-                        ),
-                        child: Material(
-                          color: actionBackground,
-                          shape: const StadiumBorder(),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: onAction,
-                            customBorder: const StadiumBorder(),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
-                              child: Center(
-                                widthFactor: 1,
-                                heightFactor: 1,
-                                child: Text(
-                                  actionLabel,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    height: 1.2,
-                                    fontWeight: FontWeight.w600,
-                                    color: actionForeground,
-                                  ),
-                                ),
+                    child: Tooltip(
+                      message: actionLabel,
+                      excludeFromSemantics: true,
+                      child: Semantics(
+                        button: true,
+                        enabled: enabled,
+                        label: actionLabel,
+                        excludeSemantics: true,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints.tightFor(
+                            width: 44,
+                            height: 44,
+                          ),
+                          child: Material(
+                            color: actionBackground,
+                            shape: const CircleBorder(),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: onAction,
+                              customBorder: const CircleBorder(),
+                              child: Icon(
+                                actionIcon,
+                                size: 22,
+                                color: actionForeground,
                               ),
                             ),
                           ),

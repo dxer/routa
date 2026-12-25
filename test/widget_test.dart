@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart'
         SingleChildScrollView,
         Switch,
         TextField,
+        Tooltip,
         ValueKey;
 import 'package:routa/app/app.dart';
 import 'package:routa/app/state/app_controller.dart';
@@ -23,6 +24,9 @@ import 'package:routa/core/routing/rule_set_manager.dart';
 import 'package:routa/core/storage/app_repository.dart';
 import 'package:routa/features/dashboard/dashboard_page.dart'
     show HomeVpnSwitch;
+
+Finder _vpnTooltip(String message) =>
+    find.byWidgetPredicate((w) => w is Tooltip && w.message == message);
 
 Future<({EngineService engine, ProviderContainer container, Directory dir})>
 _bootstrap(
@@ -600,7 +604,7 @@ void main() {
     expect(find.text('实时流量'), findsOneWidget);
     expect(find.text('网络检测'), findsOneWidget);
     expect(find.text('内存信息'), findsOneWidget);
-    expect(find.text('断开连接'), findsOneWidget);
+    expect(_vpnTooltip('断开连接'), findsOneWidget);
     expect(find.text('一键省电'), findsNothing);
     // The floating VPN capsule only exposes one compact action target; its
     // read-only status area must not be tappable.
@@ -617,11 +621,11 @@ void main() {
       findsNothing,
     );
     final vpnAction = find.ancestor(
-      of: find.text('断开连接'),
+      of: find.byIcon(Icons.pause_rounded),
       matching: find.byType(InkWell),
     );
     expect(vpnAction, findsOneWidget);
-    expect(tester.getSize(vpnAction).height, greaterThanOrEqualTo(44));
+    expect(tester.getSize(vpnAction), const Size(44, 44));
     // Mode names stay unchanged after the redesign, and the segmented
     // control sits above the current-line card.
     expect(find.text('自动'), findsOneWidget);
@@ -665,7 +669,7 @@ void main() {
       tester.state<ScrollableState>(scrollable).position.maxScrollExtent,
       0,
     );
-    expect(find.text('断开连接'), findsOneWidget);
+    expect(_vpnTooltip('断开连接'), findsOneWidget);
     expect(find.text('内存信息'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
@@ -691,6 +695,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(copied, '23.45.67.153');
     expect(find.text('已复制出口 IP'), findsOneWidget);
+
+    // English labels stay compact because the action button is icon-only.
+    ctrl.updateSettings(ctrl.state.settings.copyWith(language: 'en'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Connected'), findsOneWidget);
+    expect(_vpnTooltip('Disconnect'), findsOneWidget);
+    expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+    expect(tester.takeException(), isNull);
 
     await tester.runAsync(() => ctx.engine.dispose());
   });
@@ -829,7 +842,7 @@ void main() {
     expect(find.text('网络检测'), findsOneWidget);
     expect(find.text('活跃连接'), findsOneWidget);
     expect(find.text('内存信息'), findsOneWidget);
-    expect(find.text('断开连接'), findsOneWidget);
+    expect(_vpnTooltip('断开连接'), findsOneWidget);
     expect(find.text('已连接时长'), findsOneWidget);
     expect(find.text('一键省电'), findsNothing);
     expect(tester.takeException(), isNull);
