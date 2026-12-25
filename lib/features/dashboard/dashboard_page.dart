@@ -1445,6 +1445,13 @@ class HomeVpnSwitch extends ConsumerWidget {
       EngineStatus.error => p.danger,
       EngineStatus.disconnected => hasNodes ? p.accent : p.muted,
     };
+    final statusIcon = switch (status) {
+      EngineStatus.connected => Icons.shield_rounded,
+      EngineStatus.error => Icons.error_outline_rounded,
+      EngineStatus.disconnected ||
+      EngineStatus.connecting ||
+      EngineStatus.disconnecting => Icons.shield_outlined,
+    };
     final Color actionBackground;
     final Color actionForeground;
     if (!enabled) {
@@ -1511,7 +1518,7 @@ class HomeVpnSwitch extends ConsumerWidget {
                               )
                             else
                               Icon(
-                                Icons.power_settings_new_rounded,
+                                statusIcon,
                                 size: 21,
                                 color: statusColor,
                               ),

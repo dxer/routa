@@ -78,6 +78,8 @@ void main() {
       expect(find.text('线路'), findsAtLeastNWidgets(1));
       expect(find.text('设置'), findsAtLeastNWidgets(1));
       expect(find.text('分流'), findsNothing);
+      expect(find.byIcon(Icons.route_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.hub_outlined), findsNothing);
 
       // Activity is reached from the live activity card on Connect.
       final activityLabel = find.text('活动与日志').first;
@@ -609,6 +611,20 @@ void main() {
     // The floating VPN capsule only exposes one compact action target; its
     // read-only status area must not be tappable.
     expect(find.byType(HomeVpnSwitch), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(HomeVpnSwitch),
+        matching: find.byIcon(Icons.shield_rounded),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(HomeVpnSwitch),
+        matching: find.byIcon(Icons.power_settings_new_rounded),
+      ),
+      findsNothing,
+    );
     expect(
       tester.getSize(find.byKey(const ValueKey('home_vpn_capsule'))).width,
       lessThanOrEqualTo(300),

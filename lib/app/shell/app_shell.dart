@@ -43,7 +43,7 @@ const _navItems = <_NavItem>[
     Icons.shield_rounded,
     'connect',
   ),
-  _NavItem(Icons.hub_outlined, Icons.hub_rounded, 'proxies'),
+  _NavItem(Icons.route_outlined, Icons.route_rounded, 'proxies'),
   _NavItem(Icons.settings_outlined, Icons.settings_rounded, 'settings'),
 ];
 
@@ -525,8 +525,8 @@ class _BottomBar extends StatelessWidget {
           destinations: [
             for (final item in _navItems)
               NavigationDestination(
-                icon: Icon(item.icon, color: p.textSecondary),
-                selectedIcon: Icon(item.activeIcon, color: p.accent),
+                icon: Icon(item.icon),
+                selectedIcon: Icon(item.activeIcon),
                 label: item.label(isZh),
                 tooltip: item.label(isZh),
               ),
