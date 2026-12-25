@@ -309,10 +309,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
         const SizedBox(height: 6),
         lineCard,
       ],
+      const SizedBox(height: 12),
+      const HomeVpnSwitch(),
     ];
 
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(hPad, 6, hPad, 80),
+      padding: EdgeInsets.fromLTRB(hPad, 6, hPad, 16),
       child: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: wide ? 1040 : 760),
@@ -1212,30 +1214,6 @@ class _ActiveConnectionsCard extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 12, color: p.textSecondary),
           ),
-          if (showEntry) ...[
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    context.l10n.activity_logs_324fb4,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: p.accent,
-                    ),
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 17,
-                  color: p.accent,
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );
@@ -1369,6 +1347,7 @@ class _CurrentLineCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return RoutaCard(
+      key: const ValueKey('home_line_card'),
       padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
       child: _LineSelector(onOpenProxies: onOpenProxies),
     );

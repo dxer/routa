@@ -84,7 +84,7 @@ void main() {
       expect(find.byIcon(Icons.hub_outlined), findsNothing);
 
       // Activity is reached from the live activity card on Connect.
-      final activityLabel = find.text('活动与日志').first;
+      final activityLabel = find.text('活跃连接').first;
       await tester.ensureVisible(activityLabel);
       await tester.pump();
       await tester.tap(activityLabel);
@@ -94,7 +94,8 @@ void main() {
       await tester.tap(find.byIcon(Icons.arrow_back_rounded));
       await tester.pumpAndSettle();
 
-      // Hiding the Activity shortcut removes it from the Live activity card.
+      // Hiding the Activity shortcut leaves the active-connections card
+      // intact but non-clickable, with no Activity & Logs label on Home.
       ctx.container
           .read(appControllerProvider.notifier)
           .updateSettings(
@@ -104,6 +105,9 @@ void main() {
                 .copyWith(showActivityLogEntry: false),
           );
       await tester.pump();
+      expect(find.text('活动与日志'), findsNothing);
+      await tester.tap(find.text('活跃连接').first);
+      await tester.pumpAndSettle();
       expect(find.text('活动与日志'), findsNothing);
       ctx.container
           .read(appControllerProvider.notifier)
@@ -152,7 +156,7 @@ void main() {
       }
       await tester.tap(find.text('连接').last);
       await tester.pump();
-      final activityLabel = find.text('活动与日志').first;
+      final activityLabel = find.text('活跃连接').first;
       await tester.ensureVisible(activityLabel);
       await tester.pump();
       await tester.tap(activityLabel);
@@ -179,7 +183,7 @@ void main() {
       }
       await tester.tap(find.text('Connect').last);
       await tester.pump();
-      final activityLabelEn = find.text('Activity & logs').first;
+      final activityLabelEn = find.text('Connections').first;
       await tester.ensureVisible(activityLabelEn);
       await tester.pump();
       await tester.tap(activityLabelEn);
@@ -573,7 +577,7 @@ void main() {
     },
   );
 
-  testWidgets('Connected home fits read-only cards and floating VPN switch', (
+  testWidgets('Connected home fits read-only cards and inline VPN controls', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(360, 780);
@@ -620,7 +624,7 @@ void main() {
       const Size(36, 36),
     );
     expect(tester.widget<LatencyProbeButton>(latencyProbe).onTest, isNotNull);
-    expect(find.text('活动与日志'), findsOneWidget);
+    expect(find.text('活动与日志'), findsNothing);
     expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
     expect(find.byIcon(Icons.copy_rounded), findsOneWidget);
     // Read-only cards and the dock controls are all present.
@@ -629,7 +633,7 @@ void main() {
     expect(find.text('内存信息'), findsOneWidget);
     expect(_vpnTooltip('断开连接'), findsOneWidget);
     expect(find.text('一键省电'), findsNothing);
-    // The floating VPN capsule only exposes one compact action target; its
+    // The VPN control capsule only exposes one compact action target; its
     // read-only status area must not be tappable.
     expect(find.byType(HomeVpnSwitch), findsOneWidget);
     expect(
@@ -649,6 +653,14 @@ void main() {
     expect(
       tester.getSize(find.byKey(const ValueKey('home_vpn_capsule'))).width,
       lessThanOrEqualTo(300),
+    );
+    // VPN controls sit in normal flow directly below the current-line card.
+    expect(
+      tester.getTopLeft(find.byType(HomeVpnSwitch)).dy -
+          tester.getBottomLeft(
+            find.byKey(const ValueKey('home_line_card')),
+          ).dy,
+      lessThanOrEqualTo(20),
     );
     expect(
       find.ancestor(
@@ -919,7 +931,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('已连接时长'), findsOneWidget);
-      expect(find.text('活动与日志'), findsOneWidget);
+      expect(find.text('活动与日志'), findsNothing);
       await tester.runAsync(() => ctx.engine.dispose());
     },
   );

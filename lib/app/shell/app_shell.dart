@@ -275,7 +275,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final wide = MediaQuery.sizeOf(context).width >= 960;
     final content = SafeArea(
       top: true,
-      bottom: wide && _index != 0,
+      bottom: wide,
       child: IndexedStack(
         index: _index,
         children: [
@@ -293,34 +293,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       ),
     );
 
-    // The VPN switch floats above the bottom navigation bar instead of being
-    // merged into it; keep content outside the floating pill.
-    final stackedContent = Stack(
-      fit: StackFit.expand,
-      children: [
-        content,
-        if (_index == 0)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: wide ? 12 : 10,
-            child: SafeArea(
-              top: false,
-              bottom: wide,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: wide ? 480 : 420),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20),
-                    child: HomeVpnSwitch(),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyle,
       child: Scaffold(
@@ -335,10 +307,10 @@ class _AppShellState extends ConsumerState<AppShell> {
                     foreground: foreground,
                     version: appVersion,
                   ),
-                  Expanded(child: stackedContent),
+                  Expanded(child: content),
                 ],
               )
-            : stackedContent,
+            : content,
         bottomNavigationBar: wide
             ? null
             : _BottomBar(index: _index, onSelect: _goTo),
