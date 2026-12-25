@@ -1293,11 +1293,16 @@ class _CurrentLineCard extends StatelessWidget {
 }
 
 /// Floating VPN switch shown above the bottom navigation bar on the home tab.
+///
+/// The status area is read-only; only the compact action button on the right
+/// toggles the connection so tapping the pill or its status text cannot
+/// accidentally disconnect.
 class HomeVpnSwitch extends ConsumerWidget {
   const HomeVpnSwitch({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
     final p = context.palette;
     final controller = ref.read(appControllerProvider.notifier);
     final status = ref.watch(
@@ -1319,174 +1324,216 @@ class HomeVpnSwitch extends ConsumerWidget {
     final connected = status == EngineStatus.connected;
     final connecting = status == EngineStatus.connecting;
     final disconnecting = status == EngineStatus.disconnecting;
-    final isError = status == EngineStatus.error;
     final busy = connecting || disconnecting;
+    final hasNodes = nodeCount > 0;
 
-    final label = switch (status) {
-      EngineStatus.connected => context.l10n.disconnect_58cb3b,
-      EngineStatus.connecting => context.l10n.cancel_connection_87feaa,
-      EngineStatus.disconnecting => context.l10n.stopping_19f98f,
-      _ => context.l10n.connect_5752f8,
+    final title = switch (status) {
+      EngineStatus.connected => l.connected_863545,
+      EngineStatus.connecting => l.connecting_56d14c,
+      EngineStatus.disconnecting => l.disconnecting_539b35,
+      EngineStatus.error => l.error_f24e19,
+      EngineStatus.disconnected => l.disconnected_2bdc29,
     };
-    final subtitle = switch (status) {
-      EngineStatus.connecting => context.l10n.connecting_56d14c,
-      EngineStatus.disconnecting => context.l10n.disconnecting_539b35,
-      EngineStatus.error => context.l10n.error_f24e19,
-      EngineStatus.disconnected =>
-        nodeCount == 0
-            ? context.l10n.no_subscription_3e830d
-            : context.l10n.disconnected_2bdc29,
-      EngineStatus.connected => '',
+    final actionLabel = switch (status) {
+      EngineStatus.connected => l.disconnect_58cb3b,
+      EngineStatus.connecting => l.cancel_connection_87feaa,
+      EngineStatus.disconnecting => l.stopping_19f98f,
+      EngineStatus.error || EngineStatus.disconnected => l.connect_5752f8,
+    };
+    final subtitle = !hasNodes && !connected && !busy
+        ? l.no_subscription_3e830d
+        : null;
+    final enabled = switch (status) {
+      EngineStatus.connected || EngineStatus.connecting => true,
+      EngineStatus.disconnecting => false,
+      EngineStatus.disconnected || EngineStatus.error => hasNodes,
     };
 
-    final Color background;
-    final Color foreground;
-    if (connected) {
-      background = p.accentSoft;
-      foreground = p.accent;
-    } else if (busy) {
-      background = p.accentSoft;
-      foreground = disconnecting ? p.muted : p.accent;
-    } else if (isError) {
-      background = p.danger;
-      foreground = RoutaPalette.onColor(p.danger);
-    } else if (nodeCount == 0) {
-      background = p.surfaceAlt;
-      foreground = p.muted;
+    final statusColor = switch (status) {
+      EngineStatus.connected || EngineStatus.connecting => p.accent,
+      EngineStatus.disconnecting => p.muted,
+      EngineStatus.error => p.danger,
+      EngineStatus.disconnected => hasNodes ? p.accent : p.muted,
+    };
+    final Color actionBackground;
+    final Color actionForeground;
+    if (!enabled) {
+      actionBackground = p.surfaceAlt;
+      actionForeground = p.muted;
+    } else if (connected) {
+      actionBackground = p.danger;
+      actionForeground = RoutaPalette.onColor(p.danger);
+    } else if (connecting) {
+      actionBackground = p.accentSoft;
+      actionForeground = p.accent;
     } else {
-      background = p.accent;
-      foreground = p.accentContrast;
+      actionBackground = p.accent;
+      actionForeground = p.accentContrast;
     }
 
-    final enabled = connected
-        ? true
-        : connecting
-        ? true
-        : disconnecting
-        ? false
-        : nodeCount > 0;
-    final VoidCallback? onTap = !enabled
+    final VoidCallback? onAction = !enabled
         ? null
         : () {
             hapticSelect();
             controller.toggleConnection();
           };
+    final durationLabel = powerSaver
+        ? '${l.connected_for_bee746} · ${l.power_saver_active_6d1e7f}'
+        : l.connected_for_bee746;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
-        boxShadow: [
-          BoxShadow(
-            color: p.shadow.withValues(alpha: p.isDark ? 0.38 : 0.16),
-            blurRadius: 18,
-            offset: const Offset(0, 5),
+    return Center(
+      child: ConstrainedBox(
+        key: const ValueKey('home_vpn_capsule'),
+        constraints: const BoxConstraints(maxWidth: 300),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: [
+              BoxShadow(
+                color: p.shadow.withValues(alpha: p.isDark ? 0.38 : 0.16),
+                blurRadius: 18,
+                offset: const Offset(0, 5),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Semantics(
-        button: true,
-        enabled: enabled,
-        label: connected
-            ? '$label ${context.l10n.connected_863545}'
-            : '$label $subtitle',
-        child: Material(
-          color: background,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
+          child: Material(
+            color: p.surface,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 56),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 7,
-                ),
-                child: Row(
-                  children: [
-                    if (busy)
-                      SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: foreground,
-                        ),
-                      )
-                    else
-                      Icon(
-                        Icons.power_settings_new_rounded,
-                        size: 21,
-                        color: foreground,
-                      ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 15,
-                              height: 1.18,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.1,
-                              color: foreground,
-                            ),
-                          ),
-                          const SizedBox(height: 1),
-                          if (connected)
-                            Row(
-                              children: [
-                                Text(
-                                  context.l10n.connected_for_bee746,
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: foreground.withValues(alpha: 0.78),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      container: true,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 7, 8, 7),
+                        child: Row(
+                          children: [
+                            if (busy)
+                              SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: statusColor,
+                                ),
+                              )
+                            else
+                              Icon(
+                                Icons.power_settings_new_rounded,
+                                size: 21,
+                                color: statusColor,
+                              ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      height: 1.18,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.1,
+                                      color: p.text,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 5),
-                                _LiveDurationText(
-                                  connectedAt: connectedAt,
-                                  running: appInForeground,
-                                  color: foreground,
-                                ),
-                                if (powerSaver)
-                                  Flexible(
-                                    child: Text(
-                                      ' · ${context.l10n.power_saver_active_6d1e7f}',
+                                  const SizedBox(height: 1),
+                                  if (connected)
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            durationLabel,
+                                            maxLines: 1,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              height: 1.2,
+                                              color: p.muted,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          _LiveDurationText(
+                                            connectedAt: connectedAt,
+                                            running: appInForeground,
+                                            color: p.textSecondary,
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  else if (subtitle != null)
+                                    Text(
+                                      subtitle,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 11,
-                                        fontWeight: FontWeight.w500,
-                                        color: foreground.withValues(
-                                          alpha: 0.78,
-                                        ),
+                                        height: 1.2,
+                                        color: p.muted,
                                       ),
                                     ),
-                                  ),
-                              ],
-                            )
-                          else
-                            Text(
-                              subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: foreground.withValues(alpha: 0.8),
+                                ],
                               ),
                             ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Semantics(
+                      button: true,
+                      enabled: enabled,
+                      label: actionLabel,
+                      excludeSemantics: true,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: 76,
+                          minHeight: 44,
+                        ),
+                        child: Material(
+                          color: actionBackground,
+                          shape: const StadiumBorder(),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: onAction,
+                            customBorder: const StadiumBorder(),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              child: Center(
+                                widthFactor: 1,
+                                heightFactor: 1,
+                                child: Text(
+                                  actionLabel,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    height: 1.2,
+                                    fontWeight: FontWeight.w600,
+                                    color: actionForeground,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

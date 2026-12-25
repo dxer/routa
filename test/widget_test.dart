@@ -6,11 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
     show
         Icons,
+        InkWell,
         Scrollable,
         ScrollableState,
         SingleChildScrollView,
         Switch,
-        TextField;
+        TextField,
+        ValueKey;
 import 'package:routa/app/app.dart';
 import 'package:routa/app/state/app_controller.dart';
 import 'package:routa/app/state/app_ui_state.dart';
@@ -19,6 +21,8 @@ import 'package:routa/core/models/app_ui_state.dart';
 import 'package:routa/core/models/routing.dart';
 import 'package:routa/core/routing/rule_set_manager.dart';
 import 'package:routa/core/storage/app_repository.dart';
+import 'package:routa/features/dashboard/dashboard_page.dart'
+    show HomeVpnSwitch;
 
 Future<({EngineService engine, ProviderContainer container, Directory dir})>
 _bootstrap(
@@ -619,6 +623,26 @@ void main() {
     expect(find.text('内存信息'), findsOneWidget);
     expect(find.text('断开连接'), findsOneWidget);
     expect(find.text('一键省电'), findsNothing);
+    // The floating VPN capsule only exposes one compact action target; its
+    // read-only status area must not be tappable.
+    expect(find.byType(HomeVpnSwitch), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(const ValueKey('home_vpn_capsule'))).width,
+      lessThanOrEqualTo(300),
+    );
+    expect(
+      find.ancestor(
+        of: find.text('已连接'),
+        matching: find.byType(InkWell),
+      ),
+      findsNothing,
+    );
+    final vpnAction = find.ancestor(
+      of: find.text('断开连接'),
+      matching: find.byType(InkWell),
+    );
+    expect(vpnAction, findsOneWidget);
+    expect(tester.getSize(vpnAction).height, greaterThanOrEqualTo(44));
     // Mode names stay unchanged after the redesign, and the segmented
     // control sits above the current-line card.
     expect(find.text('自动'), findsOneWidget);
