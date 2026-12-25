@@ -650,10 +650,25 @@ void main() {
       ),
       findsNothing,
     );
+    // The VPN capsule matches the current-line card width and is taller.
     expect(
       tester.getSize(find.byKey(const ValueKey('home_vpn_capsule'))).width,
-      lessThanOrEqualTo(300),
+      closeTo(
+        tester.getSize(find.byKey(const ValueKey('home_line_card'))).width,
+        0.1,
+      ),
     );
+    expect(
+      tester.getSize(find.byKey(const ValueKey('home_vpn_capsule'))).height,
+      greaterThanOrEqualTo(72),
+    );
+    // Home content fills the available viewport height, so the VPN control
+    // lands near the bottom with only normal scroll padding below it.
+    final homeScroll = tester.getRect(
+      find.byType(SingleChildScrollView).first,
+    );
+    final vpnRect = tester.getRect(find.byType(HomeVpnSwitch));
+    expect(homeScroll.bottom - vpnRect.bottom, lessThanOrEqualTo(24));
     // VPN controls sit in normal flow directly below the current-line card.
     expect(
       tester.getTopLeft(find.byType(HomeVpnSwitch)).dy -
@@ -674,7 +689,7 @@ void main() {
       matching: find.byType(InkWell),
     );
     expect(vpnAction, findsOneWidget);
-    expect(tester.getSize(vpnAction), const Size(44, 44));
+    expect(tester.getSize(vpnAction), const Size(48, 48));
     // Mode names stay unchanged after the redesign, and the segmented
     // control sits above the current-line card.
     expect(find.text('自动'), findsOneWidget);
@@ -758,6 +773,50 @@ void main() {
   });
 
   testWidgets(
+    'Home adapts card heights on shorter screens and scrolls safely',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final ctx = await _bootstrap(tester, 'routa_home_short_screen_test_');
+      final ctrl = ctx.container.read(appControllerProvider.notifier);
+      ctrl.loadDemoData();
+      await tester.pump();
+      ctrl.debugSetConnected(
+        connectedAt: DateTime.now(),
+        latency: 120,
+        corePath: 'routa-core.exe',
+        exitIp: const {
+          'country': '美国',
+          'city': '洛杉矶',
+          'countryCode': 'US',
+          'query': '23.45.67.153',
+        },
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(tester.takeException(), isNull);
+      final scrollable = find.descendant(
+        of: find.byType(SingleChildScrollView).first,
+        matching: find.byType(Scrollable),
+      );
+      expect(
+        tester.state<ScrollableState>(scrollable).position.maxScrollExtent,
+        greaterThan(0),
+      );
+
+      await tester.runAsync(() async {
+        await ctx.engine.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pump(const Duration(milliseconds: 50));
+    },
+  );
+
+  testWidgets(
     'Node group editor uses grouped picker and saves at 1.5x text scale',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(360, 780);
@@ -812,7 +871,7 @@ void main() {
   );
 
   testWidgets(
-    'Home capsule orders duration before power saver and retry chip is compact',
+    'Home capsule orders duration before power saver and exit-IP area is plain',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(360, 780);
       tester.view.devicePixelRatio = 1.0;
@@ -830,17 +889,20 @@ void main() {
       );
       await tester.pump();
 
-      // Without a detected exit IP, the network card exposes a compact retry
-      // pill instead of an empty full-width placeholder.
+      // Without a detected exit IP, the plain text area itself re-detects
+      // when tapped; there is no capsule-styled button.
       final retry = find.text('检测出口 IP');
       expect(retry, findsOneWidget);
-      final retryInk = find.ancestor(
-        of: retry,
-        matching: find.byType(InkWell),
+      expect(
+        find.ancestor(of: retry, matching: find.byType(InkWell)),
+        findsNothing,
       );
-      expect(retryInk, findsOneWidget);
-      expect(tester.getSize(retryInk).height, greaterThanOrEqualTo(40));
-      expect(tester.getSize(retryInk).width, lessThan(200));
+      final retryArea = find.byKey(
+        const ValueKey('network_detect_exit_area'),
+      );
+      expect(retryArea, findsOneWidget);
+      expect(tester.getSize(retryArea).height, greaterThanOrEqualTo(44));
+      expect(find.byIcon(Icons.settings_rounded), findsOneWidget);
 
       ctrl.updateSettings(ctrl.state.settings.copyWith(powerSaver: true));
       await tester.pump();

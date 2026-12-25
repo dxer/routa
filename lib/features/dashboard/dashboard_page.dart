@@ -259,56 +259,93 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     final modeCard = const _ModeControlCard();
     final lineCard = _CurrentLineCard(onOpenProxies: widget.onOpenProxies);
 
-    final content = <Widget>[
+    final header = <Widget>[
       const RoutaPageBar(title: 'Routa', height: 48),
       const SizedBox(height: 8),
       ...banners,
+    ];
+
+    if (!wide) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          const verticalPadding = 6.0 + 16.0;
+          final minHeight = math.max(
+            0.0,
+            constraints.maxHeight - verticalPadding,
+          );
+          final column = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ...header,
+              if (!hasNodes) ...[
+                const _EmptyOnboardingCard(),
+                const SizedBox(height: 14),
+              ],
+              Expanded(flex: 5, child: trafficCard),
+              const SizedBox(height: 8),
+              Expanded(flex: 4, child: networkCard),
+              const SizedBox(height: 8),
+              Expanded(flex: 3, child: metrics),
+              const SizedBox(height: 8),
+              modeCard,
+              const SizedBox(height: 6),
+              lineCard,
+              const SizedBox(height: 12),
+              const HomeVpnSwitch(),
+            ],
+          );
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(hPad, 6, hPad, 16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 760,
+                  minHeight: minHeight,
+                ),
+                child: IntrinsicHeight(child: column),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    final wideContent = <Widget>[
+      ...header,
       if (!hasNodes) ...[
         const _EmptyOnboardingCard(),
         const SizedBox(height: 14),
       ],
-      if (wide)
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 6,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  trafficCard,
-                  const SizedBox(height: 8),
-                  networkCard,
-                ],
-              ),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 6,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                trafficCard,
+                const SizedBox(height: 8),
+                networkCard,
+              ],
             ),
-            const SizedBox(width: 22),
-            Expanded(
-              flex: 5,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  metrics,
-                  const SizedBox(height: 8),
-                  modeCard,
-                  const SizedBox(height: 6),
-                  lineCard,
-                ],
-              ),
+          ),
+          const SizedBox(width: 22),
+          Expanded(
+            flex: 5,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                metrics,
+                const SizedBox(height: 8),
+                modeCard,
+                const SizedBox(height: 6),
+                lineCard,
+              ],
             ),
-          ],
-        )
-      else ...[
-        trafficCard,
-        const SizedBox(height: 8),
-        networkCard,
-        const SizedBox(height: 8),
-        metrics,
-        const SizedBox(height: 8),
-        modeCard,
-        const SizedBox(height: 6),
-        lineCard,
-      ],
+          ),
+        ],
+      ),
       const SizedBox(height: 12),
       const HomeVpnSwitch(),
     ];
@@ -317,10 +354,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
       padding: EdgeInsets.fromLTRB(hPad, 6, hPad, 16),
       child: Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: wide ? 1040 : 760),
+          constraints: const BoxConstraints(maxWidth: 1040),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: content,
+            children: wideContent,
           ),
         ),
       ),
@@ -887,49 +924,58 @@ class _NetworkCardState extends ConsumerState<_NetworkCard> {
               child: Row(
                 children: [
                   Expanded(
-                    child: InkWell(
-                      canRequestFocus: false,
-                      borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
-                      onTap: checking || !connected
-                          ? null
-                          : () {
-                              hapticSelect();
-                              controller.detectExitIp();
-                            },
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (checking) ...[
-                                SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 1.6,
-                                    color: p.textSecondary,
+                    child: Semantics(
+                      button: true,
+                      enabled: connected && !checking,
+                      label: context.l10n.detect_exit_ip_b5fde7,
+                      child: Tooltip(
+                        message: context.l10n.detect_exit_ip_b5fde7,
+                        excludeFromSemantics: true,
+                        child: GestureDetector(
+                          key: const ValueKey('network_exit_ip_area'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: checking || !connected
+                              ? null
+                              : () {
+                                  hapticSelect();
+                                  controller.detectExitIp();
+                                },
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (checking) ...[
+                                    SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.6,
+                                        color: p.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  Flexible(
+                                    child: Text(
+                                      ipLine,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 19,
+                                        height: 1.15,
+                                        fontWeight: FontWeight.w600,
+                                        fontFamily: RoutaTheme.monoFont,
+                                        fontFeatures: RoutaTheme.tabular,
+                                        color: p.text,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 6),
-                              ],
-                              Flexible(
-                                child: Text(
-                                  ipLine,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 19,
-                                    height: 1.15,
-                                    fontWeight: FontWeight.w600,
-                                    fontFamily: RoutaTheme.monoFont,
-                                    fontFeatures: RoutaTheme.tabular,
-                                    color: p.text,
-                                  ),
-                                ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
@@ -985,19 +1031,15 @@ class _NetworkCardState extends ConsumerState<_NetworkCard> {
                     : Semantics(
                         button: true,
                         enabled: !checking,
-                        excludeSemantics: true,
                         label: checking
                             ? context.l10n.checking_exit_ip_7e3f1a
                             : context.l10n.detect_exit_ip_b5fde7,
-                        child: Material(
-                          color: p.accentSoft,
-                          shape: const StadiumBorder(),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            canRequestFocus: false,
-                            customBorder: const StadiumBorder(),
-                            splashColor: p.accent.withValues(alpha: 0.12),
-                            highlightColor: Colors.transparent,
+                        child: Tooltip(
+                          message: context.l10n.detect_exit_ip_b5fde7,
+                          excludeFromSemantics: true,
+                          child: GestureDetector(
+                            key: const ValueKey('network_detect_exit_area'),
+                            behavior: HitTestBehavior.opaque,
                             onTap: checking
                                 ? null
                                 : () {
@@ -1005,11 +1047,9 @@ class _NetworkCardState extends ConsumerState<_NetworkCard> {
                                     controller.detectExitIp();
                                   },
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 40),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
+                              constraints: const BoxConstraints(minHeight: 44),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -1039,7 +1079,7 @@ class _NetworkCardState extends ConsumerState<_NetworkCard> {
                                                 .detect_exit_ip_b5fde7,
                                       maxLines: 1,
                                       style: TextStyle(
-                                        fontSize: 12.5,
+                                        fontSize: 13,
                                         fontWeight: FontWeight.w500,
                                         color: p.accent,
                                       ),
@@ -1085,29 +1125,25 @@ class _MetricsRow extends StatelessWidget {
       onOpenActivity: onOpenActivity,
     );
     const memoryCard = _MemoryCard();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 300) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              activeCard,
-              const SizedBox(height: 12),
-              memoryCard,
-            ],
-          );
-        }
-        return IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: activeCard),
-              const SizedBox(width: 12),
-              const Expanded(child: _MemoryCard()),
-            ],
-          ),
-        );
-      },
+    if (MediaQuery.sizeOf(context).width < 332) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          activeCard,
+          const SizedBox(height: 12),
+          memoryCard,
+        ],
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: activeCard),
+          const SizedBox(width: 12),
+          const Expanded(child: _MemoryCard()),
+        ],
+      ),
     );
   }
 }
@@ -1456,162 +1492,153 @@ class HomeVpnSwitch extends ConsumerWidget {
             hapticSelect();
             controller.toggleConnection();
           };
-    return Center(
-      child: ConstrainedBox(
-        key: const ValueKey('home_vpn_capsule'),
-        constraints: const BoxConstraints(maxWidth: 300),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            boxShadow: [
-              BoxShadow(
-                color: p.shadow.withValues(alpha: p.isDark ? 0.38 : 0.16),
-                blurRadius: 18,
-                offset: const Offset(0, 5),
+    return DecoratedBox(
+      key: const ValueKey('home_vpn_capsule'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: [
+          BoxShadow(
+            color: p.shadow.withValues(alpha: p.isDark ? 0.38 : 0.16),
+            blurRadius: 18,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Material(
+        color: p.surface,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 72),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  container: true,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+                    child: Row(
+                      children: [
+                        if (busy)
+                          SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: statusColor,
+                            ),
+                          )
+                        else
+                          Icon(statusIcon, size: 24, color: statusColor),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 15.5,
+                                  height: 1.18,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.1,
+                                  color: p.text,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              if (connected)
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        l.connected_for_bee746,
+                                        maxLines: 1,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          height: 1.2,
+                                          color: p.muted,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      _LiveDurationText(
+                                        connectedAt: connectedAt,
+                                        running: appInForeground,
+                                        color: p.textSecondary,
+                                      ),
+                                      if (powerSaver) ...[
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          '· ${l.power_saver_active_6d1e7f}',
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            height: 1.2,
+                                            color: p.muted,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                )
+                              else if (subtitle != null)
+                                Text(
+                                  subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    height: 1.2,
+                                    color: p.muted,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Tooltip(
+                  message: actionLabel,
+                  excludeFromSemantics: true,
+                  child: Semantics(
+                    button: true,
+                    enabled: enabled,
+                    label: actionLabel,
+                    excludeSemantics: true,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints.tightFor(
+                        width: 48,
+                        height: 48,
+                      ),
+                      child: Material(
+                        color: actionBackground,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: onAction,
+                          customBorder: const CircleBorder(),
+                          child: Icon(
+                            actionIcon,
+                            size: 24,
+                            color: actionForeground,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ],
-          ),
-          child: Material(
-            color: p.surface,
-            shape: const StadiumBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 56),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      container: true,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 7, 8, 7),
-                        child: Row(
-                          children: [
-                            if (busy)
-                              SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: statusColor,
-                                ),
-                              )
-                            else
-                              Icon(
-                                statusIcon,
-                                size: 21,
-                                color: statusColor,
-                              ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      height: 1.18,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: 0.1,
-                                      color: p.text,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 1),
-                                  if (connected)
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerLeft,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            l.connected_for_bee746,
-                                            maxLines: 1,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              height: 1.2,
-                                              color: p.muted,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          _LiveDurationText(
-                                            connectedAt: connectedAt,
-                                            running: appInForeground,
-                                            color: p.textSecondary,
-                                          ),
-                                          if (powerSaver) ...[
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              '· ${l.power_saver_active_6d1e7f}',
-                                              maxLines: 1,
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                height: 1.2,
-                                                color: p.muted,
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    )
-                                  else if (subtitle != null)
-                                    Text(
-                                      subtitle,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        height: 1.2,
-                                        color: p.muted,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Tooltip(
-                      message: actionLabel,
-                      excludeFromSemantics: true,
-                      child: Semantics(
-                        button: true,
-                        enabled: enabled,
-                        label: actionLabel,
-                        excludeSemantics: true,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints.tightFor(
-                            width: 44,
-                            height: 44,
-                          ),
-                          child: Material(
-                            color: actionBackground,
-                            shape: const CircleBorder(),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: onAction,
-                              customBorder: const CircleBorder(),
-                              child: Icon(
-                                actionIcon,
-                                size: 22,
-                                color: actionForeground,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
         ),
       ),
