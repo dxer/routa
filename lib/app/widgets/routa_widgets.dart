@@ -119,16 +119,18 @@ class RoutaPageBar extends StatelessWidget {
     required this.title,
     this.actions = const [],
     this.leading,
+    this.height = 64,
   });
 
   final String title;
   final List<Widget> actions;
   final Widget? leading;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 64,
+      height: height,
       child: Row(
         children: [
           if (leading != null) ...[leading!, const SizedBox(width: 12)],

@@ -60,3 +60,4 @@ app.*.map.json
 /classes.jar
 /windows/core/*.exe
 /windows/core/*.dll
+test/failures/

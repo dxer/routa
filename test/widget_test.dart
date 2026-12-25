@@ -454,7 +454,7 @@ void main() {
     },
   );
 
-  testWidgets('Connected home shows read-only cards and fixed action dock', (
+  testWidgets('Connected home fits read-only cards and floating VPN switch', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(360, 780);
@@ -501,10 +501,15 @@ void main() {
     expect(find.text('内存信息'), findsOneWidget);
     expect(find.text('断开连接'), findsOneWidget);
     expect(find.text('一键省电'), findsNothing);
-    // Mode names stay unchanged after the redesign.
+    // Mode names stay unchanged after the redesign, and the segmented
+    // control sits above the current-line card.
     expect(find.text('自动'), findsOneWidget);
     expect(find.text('全局'), findsOneWidget);
     expect(find.text('直连'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('自动')).dy,
+      lessThan(tester.getTopLeft(find.text('自动优选')).dy),
+    );
     // Exit row uses the flag already embedded in the line, not a second globe.
     expect(find.byIcon(Icons.public_rounded), findsNothing);
     expect(find.textContaining('23.**.**.153'), findsOneWidget);
@@ -528,8 +533,8 @@ void main() {
     expect(find.textContaining('23.**.**.153'), findsOneWidget);
     expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
 
-    // The read-only area scrolls independently while the bottom action dock
-    // stays fixed above the navigation bar.
+    // Compact cards fill one 360x780 screen; the VPN switch floats above the
+    // navigation bar without requiring scroll on the connected home.
     final scrollable = find.descendant(
       of: find.byType(SingleChildScrollView).first,
       matching: find.byType(Scrollable),
@@ -537,13 +542,8 @@ void main() {
     expect(scrollable, findsWidgets);
     expect(
       tester.state<ScrollableState>(scrollable).position.maxScrollExtent,
-      greaterThan(0),
+      0,
     );
-    await tester.drag(
-      find.byType(SingleChildScrollView).first,
-      const Offset(0, -260),
-    );
-    await tester.pumpAndSettle();
     expect(find.text('断开连接'), findsOneWidget);
     expect(find.text('内存信息'), findsOneWidget);
     expect(tester.takeException(), isNull);

@@ -257,10 +257,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
       active: widget.active,
       onOpenActivity: _openActivity,
     );
+    final modeCard = const _ModeControlCard();
+    final lineCard = _CurrentLineCard(onOpenProxies: widget.onOpenProxies);
 
     final content = <Widget>[
-      const RoutaPageBar(title: 'Routa'),
-      const SizedBox(height: 10),
+      const RoutaPageBar(title: 'Routa', height: 48),
+      const SizedBox(height: 8),
       ...banners,
       if (!hasNodes) ...[
         const _EmptyOnboardingCard(),
@@ -276,26 +278,42 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   trafficCard,
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 8),
                   networkCard,
                 ],
               ),
             ),
             const SizedBox(width: 22),
-            Expanded(flex: 5, child: metrics),
+            Expanded(
+              flex: 5,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  metrics,
+                  const SizedBox(height: 8),
+                  modeCard,
+                  const SizedBox(height: 6),
+                  lineCard,
+                ],
+              ),
+            ),
           ],
         )
       else ...[
         trafficCard,
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
         networkCard,
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
         metrics,
+        const SizedBox(height: 8),
+        modeCard,
+        const SizedBox(height: 6),
+        lineCard,
       ],
     ];
 
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 28),
+      padding: EdgeInsets.fromLTRB(hPad, 6, hPad, 80),
       child: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: wide ? 1040 : 760),
@@ -551,7 +569,7 @@ class _TrafficCard extends ConsumerWidget {
     final upParts = splitSpeedParts(up);
 
     return RoutaCard(
-      padding: const EdgeInsets.fromLTRB(18, 15, 18, 14),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -559,17 +577,17 @@ class _TrafficCard extends ConsumerWidget {
             children: [
               Icon(
                 Icons.show_chart_rounded,
-                size: 18,
+                size: 16,
                 color: p.textSecondary,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   context.l10n.live_traffic_title_2f8a1c,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: p.text,
                   ),
@@ -577,17 +595,17 @@ class _TrafficCard extends ConsumerWidget {
               ),
               if (!connected)
                 Padding(
-                  padding: const EdgeInsets.only(right: 10),
+                  padding: const EdgeInsets.only(right: 8),
                   child: Text(
                     context.l10n.disconnected_2bdc29,
-                    style: TextStyle(fontSize: 12, color: p.muted),
+                    style: TextStyle(fontSize: 11.5, color: p.muted),
                   ),
                 ),
               ExcludeSemantics(
                 child: RepaintBoundary(
                   child: SizedBox(
-                    width: 64,
-                    height: 24,
+                    width: 52,
+                    height: 20,
                     child: CustomPaint(
                       painter: _TrafficSparklinePainter(
                         values: [
@@ -602,7 +620,7 @@ class _TrafficCard extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
@@ -613,10 +631,10 @@ class _TrafficCard extends ConsumerWidget {
                   unit: downParts.unit,
                   accentColor: p.textSecondary,
                   valueColor: p.text,
-                  numberSize: 27,
+                  numberSize: 22,
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 14),
               Expanded(
                 child: _SpeedStat(
                   icon: Icons.arrow_upward_rounded,
@@ -625,17 +643,17 @@ class _TrafficCard extends ConsumerWidget {
                   unit: upParts.unit,
                   accentColor: p.textSecondary,
                   valueColor: p.text,
-                  numberSize: 27,
+                  numberSize: 22,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
           Divider(
             height: 1,
             color: p.border.withValues(alpha: p.isDark ? 0.6 : 0.65),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 6),
           Row(
             children: [
               _TrafficRing(
@@ -652,17 +670,17 @@ class _TrafficCard extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 11.5,
                         color: p.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 1),
                     Text(
                       '↓ ${formatBytes(snapshot.sessionDown)}  ↑ ${formatBytes(snapshot.sessionUp)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 14.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         fontFeatures: RoutaTheme.tabular,
                         color: p.text,
@@ -691,8 +709,8 @@ class _TrafficRing extends StatelessWidget {
     return ExcludeSemantics(
       child: RepaintBoundary(
         child: SizedBox(
-          width: 44,
-          height: 44,
+          width: 32,
+          height: 32,
           child: CustomPaint(
             painter: _TrafficRingPainter(
               down: down,
@@ -731,7 +749,7 @@ class _TrafficRingPainter extends CustomPainter {
     final track = Paint()
       ..color = trackColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 5
+      ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
     canvas.drawCircle(center, radius, track);
     final total = down + up;
@@ -742,7 +760,7 @@ class _TrafficRingPainter extends CustomPainter {
       final paint = Paint()
         ..color = downColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 5
+        ..strokeWidth = 4
         ..strokeCap = StrokeCap.round;
       canvas.drawArc(rect, start, downSweep, false, paint);
       start += downSweep;
@@ -751,7 +769,7 @@ class _TrafficRingPainter extends CustomPainter {
       final paint = Paint()
         ..color = upColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 5
+        ..strokeWidth = 4
         ..strokeCap = StrokeCap.round;
       canvas.drawArc(rect, start, math.pi * 2 * (up / total), false, paint);
     }
@@ -830,7 +848,7 @@ class _NetworkCardState extends ConsumerState<_NetworkCard> {
         : '';
 
     return RoutaCard(
-      padding: const EdgeInsets.fromLTRB(16, 8, 10, 14),
+      padding: const EdgeInsets.fromLTRB(12, 4, 6, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -838,17 +856,17 @@ class _NetworkCardState extends ConsumerState<_NetworkCard> {
             children: [
               Icon(
                 Icons.explore_rounded,
-                size: 18,
+                size: 17,
                 color: p.textSecondary,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   context.l10n.network_detection_title_7b3d4e,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: p.text,
                   ),
@@ -856,11 +874,11 @@ class _NetworkCardState extends ConsumerState<_NetworkCard> {
               ),
               IconButton(
                 tooltip: context.l10n.network_check_58441d,
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () => showNetworkCheckPage(context),
                 icon: Icon(
                   Icons.settings_rounded,
-                  size: 20,
+                  size: 19,
                   color: p.textSecondary,
                 ),
               ),
@@ -909,15 +927,15 @@ class _NetworkCardState extends ConsumerState<_NetworkCard> {
                                 overflow: TextOverflow.ellipsis,
                                 style: hasExit
                                     ? TextStyle(
-                                        fontSize: 20,
-                                        height: 1.2,
+                                        fontSize: 19,
+                                        height: 1.15,
                                         fontWeight: FontWeight.w600,
                                         fontFamily: RoutaTheme.monoFont,
                                         fontFeatures: RoutaTheme.tabular,
                                         color: p.text,
                                       )
                                     : TextStyle(
-                                        fontSize: 13.5,
+                                        fontSize: 13,
                                         color: p.textSecondary,
                                       ),
                               ),
@@ -952,15 +970,12 @@ class _NetworkCardState extends ConsumerState<_NetworkCard> {
           ),
           if (hasExit && regionText.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(right: 6, top: 2),
+              padding: const EdgeInsets.only(right: 6, top: 1),
               child: Text(
                 regionText,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: p.textSecondary,
-                ),
+                style: TextStyle(fontSize: 11.5, color: p.textSecondary),
               ),
             ),
         ],
@@ -1064,7 +1079,7 @@ class _ActiveConnectionsCard extends ConsumerWidget {
           })();
 
     return RoutaCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(10),
       onTap: showEntry ? onOpenActivity : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1074,17 +1089,17 @@ class _ActiveConnectionsCard extends ConsumerWidget {
             children: [
               Icon(
                 Icons.hub_rounded,
-                size: 18,
+                size: 16,
                 color: p.textSecondary,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   context.l10n.connections_eb1cec,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w500,
                     color: p.text,
                   ),
@@ -1092,12 +1107,12 @@ class _ActiveConnectionsCard extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 6),
           Text(
             connected ? '${counts.total}' : '--',
             maxLines: 1,
             style: TextStyle(
-              fontSize: 26,
+              fontSize: 23,
               height: 1.1,
               fontWeight: FontWeight.w500,
               letterSpacing: -0.3,
@@ -1105,17 +1120,17 @@ class _ActiveConnectionsCard extends ConsumerWidget {
               color: p.text,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             connected
                 ? 'TCP ${counts.tcp} · UDP ${counts.udp}'
                 : context.l10n.disconnected_2bdc29,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12.5, color: p.textSecondary),
+            style: TextStyle(fontSize: 12, color: p.textSecondary),
           ),
           if (showEntry) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 6),
             Row(
               children: [
                 Expanded(
@@ -1124,7 +1139,7 @@ class _ActiveConnectionsCard extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w500,
                       color: p.accent,
                     ),
@@ -1174,7 +1189,7 @@ class _MemoryCard extends ConsumerWidget {
         : '--';
 
     return RoutaCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -1183,17 +1198,17 @@ class _MemoryCard extends ConsumerWidget {
             children: [
               Icon(
                 Icons.memory_rounded,
-                size: 18,
+                size: 16,
                 color: p.textSecondary,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   context.l10n.memory_info_title_9c1e2d,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w500,
                     color: p.text,
                   ),
@@ -1201,7 +1216,7 @@ class _MemoryCard extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 6),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -1212,7 +1227,7 @@ class _MemoryCard extends ConsumerWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 26,
+                    fontSize: 23,
                     height: 1.1,
                     fontWeight: FontWeight.w500,
                     letterSpacing: -0.3,
@@ -1234,12 +1249,12 @@ class _MemoryCard extends ConsumerWidget {
               ],
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 1),
           Text(
             subtitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12.5, color: p.textSecondary),
+            style: TextStyle(fontSize: 11.5, color: p.textSecondary),
           ),
         ],
       ),
@@ -1251,51 +1266,233 @@ class _MemoryCard extends ConsumerWidget {
 // Bottom fixed action dock: current line -> mode -> VPN switch
 // -----------------------------------------------------------------------------
 
-class HomeActionDock extends ConsumerWidget {
-  const HomeActionDock({
-    super.key,
-    required this.onOpenProxies,
-    this.wide = false,
-  });
+class _ModeControlCard extends StatelessWidget {
+  const _ModeControlCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return const RoutaCard(
+      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      child: _DockModeBar(),
+    );
+  }
+}
+
+class _CurrentLineCard extends StatelessWidget {
+  const _CurrentLineCard({required this.onOpenProxies});
 
   final VoidCallback onOpenProxies;
-  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    return RoutaCard(
+      padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+      child: _LineSelector(onOpenProxies: onOpenProxies),
+    );
+  }
+}
+
+/// Floating VPN switch shown above the bottom navigation bar on the home tab.
+class HomeVpnSwitch extends ConsumerWidget {
+  const HomeVpnSwitch({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    final body = Material(
-      color: p.surface,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color: p.border.withValues(alpha: p.isDark ? 0.55 : 0.75),
-            ),
+    final controller = ref.read(appControllerProvider.notifier);
+    final status = ref.watch(
+      appControllerProvider.select((s) => s.engineStatus),
+    );
+    final nodeCount = ref.watch(
+      appControllerProvider.select((s) => s.enabledNodes.length),
+    );
+    final connectedAt = ref.watch(
+      appControllerProvider.select((s) => s.connectedAt),
+    );
+    final appInForeground = ref.watch(
+      appControllerProvider.select((s) => s.appInForeground),
+    );
+    final powerSaver = ref.watch(
+      appControllerProvider.select((s) => s.settings.powerSaver),
+    );
+
+    final connected = status == EngineStatus.connected;
+    final connecting = status == EngineStatus.connecting;
+    final disconnecting = status == EngineStatus.disconnecting;
+    final isError = status == EngineStatus.error;
+    final busy = connecting || disconnecting;
+
+    final label = switch (status) {
+      EngineStatus.connected => context.l10n.disconnect_58cb3b,
+      EngineStatus.connecting => context.l10n.cancel_connection_87feaa,
+      EngineStatus.disconnecting => context.l10n.stopping_19f98f,
+      _ => context.l10n.connect_5752f8,
+    };
+    final subtitle = switch (status) {
+      EngineStatus.connecting => context.l10n.connecting_56d14c,
+      EngineStatus.disconnecting => context.l10n.disconnecting_539b35,
+      EngineStatus.error => context.l10n.error_f24e19,
+      EngineStatus.disconnected =>
+        nodeCount == 0
+            ? context.l10n.no_subscription_3e830d
+            : context.l10n.disconnected_2bdc29,
+      EngineStatus.connected => '',
+    };
+
+    final Color background;
+    final Color foreground;
+    if (connected) {
+      background = p.accentSoft;
+      foreground = p.accent;
+    } else if (busy) {
+      background = p.accentSoft;
+      foreground = disconnecting ? p.muted : p.accent;
+    } else if (isError) {
+      background = p.danger;
+      foreground = RoutaPalette.onColor(p.danger);
+    } else if (nodeCount == 0) {
+      background = p.surfaceAlt;
+      foreground = p.muted;
+    } else {
+      background = p.accent;
+      foreground = p.accentContrast;
+    }
+
+    final enabled = connected
+        ? true
+        : connecting
+        ? true
+        : disconnecting
+        ? false
+        : nodeCount > 0;
+    final VoidCallback? onTap = !enabled
+        ? null
+        : () {
+            hapticSelect();
+            controller.toggleConnection();
+          };
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: [
+          BoxShadow(
+            color: p.shadow.withValues(alpha: p.isDark ? 0.38 : 0.16),
+            blurRadius: 18,
+            offset: const Offset(0, 5),
           ),
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1040),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, wide ? 12 : 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _LineSelector(onOpenProxies: onOpenProxies),
-                  const SizedBox(height: 8),
-                  const _DockModeBar(),
-                  const SizedBox(height: 10),
-                  const _DockConnectButton(),
-                ],
+        ],
+      ),
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: connected
+            ? '$label ${context.l10n.connected_863545}'
+            : '$label $subtitle',
+        child: Material(
+          color: background,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 7,
+                ),
+                child: Row(
+                  children: [
+                    if (busy)
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: foreground,
+                        ),
+                      )
+                    else
+                      Icon(
+                        Icons.power_settings_new_rounded,
+                        size: 21,
+                        color: foreground,
+                      ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              height: 1.18,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.1,
+                              color: foreground,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          if (connected)
+                            Row(
+                              children: [
+                                Text(
+                                  context.l10n.connected_for_bee746,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: foreground.withValues(alpha: 0.78),
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                _LiveDurationText(
+                                  connectedAt: connectedAt,
+                                  running: appInForeground,
+                                  color: foreground,
+                                ),
+                                if (powerSaver)
+                                  Flexible(
+                                    child: Text(
+                                      ' · ${context.l10n.power_saver_active_6d1e7f}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                        color: foreground.withValues(
+                                          alpha: 0.78,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            )
+                          else
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: foreground.withValues(alpha: 0.8),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
     );
-    return wide ? SafeArea(top: false, child: body) : body;
   }
 }
 
@@ -1360,10 +1557,9 @@ class _LineSelector extends ConsumerWidget {
         : latencyColor(context, latency);
 
     return Material(
-      color: p.surfaceAlt,
-      borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
-      clipBehavior: Clip.antiAlias,
+      color: Colors.transparent,
       child: InkWell(
+        borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
         onTap: () {
           if (nodeCount == 0) {
             showAddSubscriptionSheet(context);
@@ -1374,7 +1570,7 @@ class _LineSelector extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+            padding: const EdgeInsets.fromLTRB(6, 2, 2, 2),
             child: Row(
               children: [
                 _LineAvatar(node: node, connected: connected && !directMode),
@@ -1503,194 +1699,13 @@ class _DockModeBar extends ConsumerWidget {
     return RoutaSegmented<ProxyMode>(
       value: mode,
       onChanged: controller.setProxyMode,
-      height: 42,
+      height: 40,
       fontSize: 13,
       options: [
         (ProxyMode.rule, context.l10n.auto_214d40),
         (ProxyMode.global, context.l10n.global_5075eb),
         (ProxyMode.direct, context.l10n.direct_70d485),
       ],
-    );
-  }
-}
-
-class _DockConnectButton extends ConsumerWidget {
-  const _DockConnectButton();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final p = context.palette;
-    final controller = ref.read(appControllerProvider.notifier);
-    final status = ref.watch(
-      appControllerProvider.select((s) => s.engineStatus),
-    );
-    final nodeCount = ref.watch(
-      appControllerProvider.select((s) => s.enabledNodes.length),
-    );
-    final connectedAt = ref.watch(
-      appControllerProvider.select((s) => s.connectedAt),
-    );
-    final appInForeground = ref.watch(
-      appControllerProvider.select((s) => s.appInForeground),
-    );
-    final powerSaver = ref.watch(
-      appControllerProvider.select((s) => s.settings.powerSaver),
-    );
-
-    final connected = status == EngineStatus.connected;
-    final connecting = status == EngineStatus.connecting;
-    final disconnecting = status == EngineStatus.disconnecting;
-    final isError = status == EngineStatus.error;
-    final busy = connecting || disconnecting;
-
-    final label = switch (status) {
-      EngineStatus.connected => context.l10n.disconnect_58cb3b,
-      EngineStatus.connecting => context.l10n.cancel_connection_87feaa,
-      EngineStatus.disconnecting => context.l10n.stopping_19f98f,
-      _ => context.l10n.connect_5752f8,
-    };
-    final subtitle = switch (status) {
-      EngineStatus.connecting => context.l10n.connecting_56d14c,
-      EngineStatus.disconnecting => context.l10n.disconnecting_539b35,
-      EngineStatus.error => context.l10n.error_f24e19,
-      EngineStatus.disconnected =>
-        nodeCount == 0
-            ? context.l10n.no_subscription_3e830d
-            : context.l10n.disconnected_2bdc29,
-      EngineStatus.connected => '',
-    };
-
-    final Color background;
-    final Color foreground;
-    if (connected) {
-      background = p.accentSoft;
-      foreground = p.accent;
-    } else if (busy) {
-      background = p.accentSoft;
-      foreground = disconnecting ? p.muted : p.accent;
-    } else if (isError) {
-      background = p.danger;
-      foreground = RoutaPalette.onColor(p.danger);
-    } else if (nodeCount == 0) {
-      background = p.surfaceAlt;
-      foreground = p.muted;
-    } else {
-      background = p.accent;
-      foreground = p.accentContrast;
-    }
-
-    final enabled = connected
-        ? true
-        : connecting
-        ? true
-        : disconnecting
-        ? false
-        : nodeCount > 0;
-    final VoidCallback? onTap = !enabled
-        ? null
-        : () {
-            hapticSelect();
-            controller.toggleConnection();
-          };
-
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: connected ? '$label ${context.l10n.connected_863545}' : '$label $subtitle',
-      child: Material(
-        color: background,
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 58),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  if (busy)
-                    SizedBox(
-                      width: 19,
-                      height: 19,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: foreground,
-                      ),
-                    )
-                  else
-                    Icon(
-                      Icons.power_settings_new_rounded,
-                      size: 22,
-                      color: foreground,
-                    ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15.5,
-                            height: 1.2,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.1,
-                            color: foreground,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        if (connected)
-                          Row(
-                            children: [
-                              Text(
-                                context.l10n.connected_for_bee746,
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: foreground.withValues(alpha: 0.78),
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              _LiveDurationText(
-                                connectedAt: connectedAt,
-                                running: appInForeground,
-                                color: foreground,
-                              ),
-                              if (powerSaver)
-                                Text(
-                                  ' · ${context.l10n.power_saver_active_6d1e7f}',
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: foreground.withValues(alpha: 0.78),
-                                  ),
-                                ),
-                            ],
-                          )
-                        else
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: foreground.withValues(alpha: 0.8),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -1985,7 +2000,7 @@ class _SpeedStat extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 12,
                   color: accentColor,
                   fontWeight: FontWeight.w500,
                 ),
