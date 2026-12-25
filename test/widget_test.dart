@@ -243,6 +243,47 @@ void main() {
   });
 
   testWidgets(
+    'Manual node editor uses roomy responsive fields on a narrow phone',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final ctx = await _bootstrap(tester, 'routa_node_editor_test_');
+      await tester.tap(find.text('线路').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('添加'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('手动添加节点'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('手动添加节点'), findsOneWidget);
+      final portField = find.byWidgetPredicate(
+        (w) => w is TextField && w.controller?.text == '443',
+      );
+      expect(portField, findsOneWidget);
+      expect(tester.getSize(portField).width, greaterThanOrEqualTo(100));
+      expect(tester.takeException(), isNull);
+
+      // Expanding TLS options must stay full-width and overflow-free.
+      await tester.tap(find.text('TLS'));
+      await tester.pumpAndSettle();
+      expect(find.text('SNI'), findsOneWidget);
+      expect(find.text('跳过校验'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // JSON mode still fits and keeps the name field.
+      await tester.tap(find.text('JSON'));
+      await tester.pumpAndSettle();
+      expect(find.text('表单模式'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.runAsync(() => ctx.engine.dispose());
+    },
+  );
+
+  testWidgets(
     'Add subscription opens as a full editor page on a narrow phone',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(360, 780);

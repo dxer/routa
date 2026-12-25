@@ -468,13 +468,127 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
     Navigator.of(context).pop();
   }
 
+  Widget _buildEndpointFields(BuildContext context, TextStyle monoStyle) {
+    final typeField = DropdownButtonFormField<String>(
+      initialValue: _type,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: context.l10n.type_31e4b0),
+      items: [
+        for (final t in _nodeTypes)
+          DropdownMenuItem(
+            value: t,
+            child: Text(
+              t.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13.5),
+            ),
+          ),
+      ],
+      onChanged: (v) {
+        if (v == null) return;
+        setState(() {
+          _type = v;
+          if (_tlsMandatory) _tls = true;
+          if (v == 'wireguard' && _portCtrl.text.trim() == '443') {
+            _portCtrl.text = '51820';
+          }
+        });
+      },
+    );
+    final portField = TextField(
+      controller: _portCtrl,
+      keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.next,
+      style: monoStyle,
+      decoration: InputDecoration(labelText: context.l10n.port_9c2863),
+    );
+    final serverField = TextField(
+      controller: _serverCtrl,
+      keyboardType: TextInputType.url,
+      textInputAction: TextInputAction.next,
+      autocorrect: false,
+      enableSuggestions: false,
+      style: monoStyle,
+      decoration: InputDecoration(
+        labelText: context.l10n.server_08d0e9,
+        hintText: 'example.com',
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 460) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 3, child: typeField),
+              const SizedBox(width: 12),
+              SizedBox(width: 112, child: portField),
+              const SizedBox(width: 12),
+              Expanded(flex: 4, child: serverField),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: typeField),
+                const SizedBox(width: 12),
+                SizedBox(width: 108, child: portField),
+              ],
+            ),
+            const SizedBox(height: 12),
+            serverField,
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildSwitchTile(
+    BuildContext context, {
+    required String title,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+  }) {
+    final p = context.palette;
+    return Material(
+      color: p.surfaceAlt,
+      borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
+      clipBehavior: Clip.antiAlias,
+      child: SwitchListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        visualDensity: VisualDensity.standard,
+        title: Text(
+          title,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: p.text,
+          ),
+        ),
+        value: value,
+        onChanged: onChanged,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final monoStyle = TextStyle(
+      fontFamily: RoutaTheme.monoFont,
+      fontSize: 13.5,
+    );
+    const gap = SizedBox(height: 12);
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 2, 20, 18 + bottomInset),
+      padding: EdgeInsets.fromLTRB(20, 4, 20, 18 + bottomInset),
       child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -483,194 +597,225 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    _editing ? (context.l10n.edit_node_6b35b5) : (context.l10n.add_node_manually_a7d8f6),
-                    style: context.texts.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+                    _editing
+                        ? context.l10n.edit_node_6b35b5
+                        : context.l10n.add_node_manually_a7d8f6,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.texts.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 TextButton(
                   onPressed: _toggleJsonMode,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    foregroundColor: p.accent,
+                  ),
                   child: Text(
-                    _jsonMode ? (context.l10n.form_ae37a4) : 'JSON',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: p.accent),
+                    _jsonMode ? context.l10n.form_ae37a4 : 'JSON',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
-                IconButton(onPressed: () => Navigator.of(context).pop(), icon: Icon(Icons.close_rounded, color: p.muted)),
+                IconButton(
+                  tooltip: context.l10n.close_3d24bb,
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: Icon(Icons.close_rounded, color: p.muted),
+                ),
               ],
             ),
-            const SizedBox(height: 8),
+            gap,
             TextField(
               controller: _nameCtrl,
-              decoration: InputDecoration(labelText: context.l10n.node_name_311d55, hintText: context.l10n.e_g_japan_iplc_01_b13695),
+              textInputAction: TextInputAction.next,
+              style: const TextStyle(fontSize: 14.5),
+              decoration: InputDecoration(
+                labelText: context.l10n.node_name_311d55,
+                hintText: context.l10n.e_g_japan_iplc_01_b13695,
+              ),
             ),
             if (_jsonMode) ...[
-              const SizedBox(height: 10),
+              gap,
               Text(
                 context.l10n.raw_sing_box_outbound_json_14851f,
-                style: TextStyle(fontSize: 11.5, color: p.muted),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.35,
+                  color: p.textSecondary,
+                ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               TextField(
                 controller: _jsonCtrl,
-                maxLines: 12,
-                minLines: 8,
-                style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12, height: 1.4),
-                decoration: const InputDecoration(hintText: '{"type":"vless","server":"...","server_port":443,...}'),
+                maxLines: 18,
+                minLines: 10,
+                keyboardType: TextInputType.multiline,
+                style: monoStyle.copyWith(fontSize: 13, height: 1.45),
+                decoration: const InputDecoration(
+                  alignLabelWithHint: true,
+                  hintText:
+                      '{"type":"vless","server":"...","server_port":443,...}',
+                ),
               ),
             ] else ...[
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    flex: 5,
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _type,
-                      isExpanded: true,
-                      decoration: InputDecoration(labelText: context.l10n.type_31e4b0),
-                      items: [
-                        for (final t in _nodeTypes)
-                          DropdownMenuItem(value: t, child: Text(t.toUpperCase(), style: const TextStyle(fontSize: 12.5))),
-                      ],
-                      onChanged: (v) {
-                        if (v == null) return;
-                        setState(() {
-                          _type = v;
-                          if (_tlsMandatory) _tls = true;
-                          if (v == 'wireguard' && _portCtrl.text.trim() == '443') _portCtrl.text = '51820';
-                        });
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 4,
-                    child: TextField(
-                      controller: _serverCtrl,
-                      style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12.5),
-                      decoration: InputDecoration(labelText: context.l10n.server_08d0e9, hintText: 'example.com'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 72,
-                    child: TextField(
-                      controller: _portCtrl,
-                      keyboardType: TextInputType.number,
-                      style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12.5),
-                      decoration: const InputDecoration(labelText: 'Port'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
+              gap,
+              _buildEndpointFields(context, monoStyle),
+              gap,
               TextField(
                 controller: _credCtrl,
-                style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12.5),
+                textInputAction: TextInputAction.next,
+                style: monoStyle,
                 decoration: InputDecoration(labelText: _credLabel),
               ),
               if (_needsExtra) ...[
-                const SizedBox(height: 10),
+                gap,
                 TextField(
                   controller: _extraCtrl,
-                  style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12.5),
+                  textInputAction: TextInputAction.next,
+                  style: monoStyle,
                   decoration: InputDecoration(labelText: _extraLabel),
                 ),
               ],
               if (_type == 'wireguard') ...[
-                const SizedBox(height: 10),
+                gap,
                 TextField(
                   controller: _addressCtrl,
-                  style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12.5),
+                  textInputAction: TextInputAction.next,
+                  style: monoStyle,
                   decoration: InputDecoration(
                     labelText: context.l10n.local_address_3fbb2d,
                     hintText: '172.16.0.2/32',
                   ),
                 ),
               ],
-              if (_supportsTransport || !_tlsMandatory) ...[
-                const SizedBox(height: 10),
-                if (_supportsTransport)
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 118,
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _transport,
-                          isExpanded: true,
-                          decoration: InputDecoration(labelText: context.l10n.transport_abb6f3),
-                          items: [
-                            for (final t in const ['tcp', 'ws', 'grpc', 'xhttp', 'httpupgrade', 'http'])
-                              DropdownMenuItem(
-                                value: t,
-                                child: Text(t == 'http' ? 'H2' : t.toUpperCase(), style: const TextStyle(fontSize: 12)),
-                              ),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) setState(() => _transport = v);
-                          },
+              if (_supportsTransport) ...[
+                gap,
+                DropdownButtonFormField<String>(
+                  initialValue: _transport,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: context.l10n.transport_abb6f3,
+                  ),
+                  items: [
+                    for (final t in const [
+                      'tcp',
+                      'ws',
+                      'grpc',
+                      'xhttp',
+                      'httpupgrade',
+                      'http',
+                    ])
+                      DropdownMenuItem(
+                        value: t,
+                        child: Text(
+                          t == 'http' ? 'H2' : t.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13.5),
                         ),
                       ),
-                      if (_transport != 'tcp') ...[
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _pathCtrl,
-                            style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
-                            decoration: InputDecoration(labelText: _transport == 'grpc' ? 'Service Name' : 'Path', hintText: '/'),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                if (_supportsTransport && _transport != 'tcp' && _transport != 'grpc') ...[
-                  const SizedBox(height: 10),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setState(() => _transport = v);
+                  },
+                ),
+                if (_transport != 'tcp') ...[
+                  gap,
                   TextField(
-                    controller: _hostCtrl,
-                    style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
-                    decoration: const InputDecoration(labelText: 'Host', hintText: 'cdn.example.com'),
+                    controller: _pathCtrl,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    style: monoStyle,
+                    decoration: InputDecoration(
+                      labelText: _transport == 'grpc'
+                          ? 'Service Name'
+                          : 'Path',
+                      hintText: '/',
+                    ),
                   ),
                 ],
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        title: Text('TLS', style: TextStyle(fontSize: 13, color: p.text)),
-                        value: _tls || _tlsMandatory,
-                        onChanged: _tlsMandatory ? null : (v) => setState(() => _tls = v),
-                      ),
+                if (_transport != 'tcp' && _transport != 'grpc') ...[
+                  gap,
+                  TextField(
+                    controller: _hostCtrl,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    style: monoStyle,
+                    decoration: const InputDecoration(
+                      labelText: 'Host',
+                      hintText: 'cdn.example.com',
                     ),
-                    if (_tls || _tlsMandatory) ...[
-                      Expanded(
-                        flex: 2,
-                        child: TextField(
-                          controller: _sniCtrl,
-                          style: TextStyle(fontFamily: RoutaTheme.monoFont, fontSize: 12),
-                          decoration: const InputDecoration(labelText: 'SNI', hintText: 'example.com'),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      SizedBox(
-                        width: 76,
-                        child: SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          dense: true,
-                          title: Text(context.l10n.insecure_021c57, style: TextStyle(fontSize: 11.5, color: p.textSecondary)),
-                          value: _insecure,
-                          onChanged: (v) => setState(() => _insecure = v),
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
+                ],
+              ],
+              gap,
+              _buildSwitchTile(
+                context,
+                title: 'TLS',
+                value: _tls || _tlsMandatory,
+                onChanged: _tlsMandatory
+                    ? null
+                    : (v) => setState(() => _tls = v),
+              ),
+              if (_tls || _tlsMandatory) ...[
+                gap,
+                TextField(
+                  controller: _sniCtrl,
+                  textInputAction: TextInputAction.next,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  style: monoStyle,
+                  decoration: const InputDecoration(
+                    labelText: 'SNI',
+                    hintText: 'example.com',
+                  ),
+                ),
+                gap,
+                _buildSwitchTile(
+                  context,
+                  title: context.l10n.insecure_021c57,
+                  value: _insecure,
+                  onChanged: (v) => setState(() => _insecure = v),
                 ),
               ],
             ],
             if (_error != null) ...[
-              const SizedBox(height: 8),
-              Text(_error!, style: TextStyle(color: p.danger, fontSize: 12.5)),
+              gap,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: p.danger.withValues(alpha: p.isDark ? 0.16 : 0.08),
+                  borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 18,
+                      color: p.danger,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _error!,
+                        style: TextStyle(
+                          color: p.danger,
+                          fontSize: 13,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -679,9 +824,11 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
                   variant: RoutaButtonVariant.ghost,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 RoutaButton(
-                  label: _editing ? (context.l10n.save_7921fb) : (context.l10n.add_node_d81739),
+                  label: _editing
+                      ? context.l10n.save_7921fb
+                      : context.l10n.add_node_d81739,
                   icon: Icons.check_rounded,
                   onPressed: _save,
                 ),
