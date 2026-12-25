@@ -47,7 +47,10 @@ class AdvancedConnectionPage extends ConsumerWidget {
 
     void openDelayUrls() {
       Navigator.of(context).push<void>(
-        MaterialPageRoute(builder: (_) => const DelayTestUrlsPage()),
+        MaterialPageRoute(
+          builder: (_) => const DelayTestUrlsPage(),
+          settings: const RouteSettings(name: 'settings/delay-test-urls'),
+        ),
       );
     }
 

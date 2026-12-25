@@ -14,10 +14,12 @@ import '../../features/proxies/proxies_page.dart';
 import '../../features/settings/settings_page.dart';
 import '../l10n.dart';
 import '../state/app_controller.dart';
+import '../state/app_ui_state.dart';
 import '../theme/routa_theme.dart';
 import '../widgets/import_helpers.dart';
 import '../widgets/routa_widgets.dart';
 import '../widgets/update_dialog.dart';
+import 'app_route_restoration.dart';
 
 class _NavItem {
   const _NavItem(this.icon, this.activeIcon, this.id);
@@ -55,6 +57,7 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   int _index = 0;
   final Set<int> _visited = {0};
+  List<String> _restoreRoutes = const [];
   StreamSubscription<String>? _deepLinkSub;
   StreamSubscription<String>? _actionSub;
   Timer? _updateTimer;
@@ -62,12 +65,39 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
+    final store = ref.read(appUiStateProvider);
+    _index = store.state.tab.clamp(0, 2);
+    _visited.add(_index);
+    _restoreRoutes = List<String>.of(store.state.routes);
     _deepLinkSub = AndroidVpnChannel.deepLinkEvents().listen(_onDeepLink);
     _actionSub = AndroidVpnChannel.actionEvents().listen(_onAction);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      ref.read(appControllerProvider.notifier).setActiveTab(_index);
+      _restoreNavigation();
       unawaited(ref.read(updateControllerProvider.notifier).initialize());
       _syncUpdateTimer(ref.read(appControllerProvider).appInForeground);
+    });
+  }
+
+  void _restoreNavigation() {
+    final routes = _restoreRoutes;
+    _restoreRoutes = const [];
+    for (final name in routes) {
+      final page = buildRestorablePage(name);
+      if (page == null) continue;
+      unawaited(
+        Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => page,
+            settings: RouteSettings(name: name),
+          ),
+        ),
+      );
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(appNavigationObserverProvider).markReady();
     });
   }
 
@@ -133,6 +163,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   void _goTo(int index) {
     if (index == _index) return;
     hapticSelect();
+    ref.read(appUiStateProvider).setTab(index);
     final controller = ref.read(appControllerProvider.notifier);
     controller.setActiveTab(index);
     if (index == 1) {

@@ -91,7 +91,7 @@ class AppSettings {
     this.tunStrictRoute = true,
     this.systemProxy = true,
     this.autoConnect = false,
-    this.backgroundReleaseUi = false,
+    this.powerSaver = false,
     this.minimizeToTray = true,
     this.launchAtStartup = false,
     this.remoteDnsId = 'cloudflare',
@@ -143,7 +143,7 @@ class AppSettings {
   final bool tunStrictRoute;
   final bool systemProxy;
   final bool autoConnect;
-  final bool backgroundReleaseUi;
+  final bool powerSaver;
   final bool minimizeToTray;
   final bool launchAtStartup;
   final String remoteDnsId;
@@ -195,7 +195,7 @@ class AppSettings {
     bool? tunStrictRoute,
     bool? systemProxy,
     bool? autoConnect,
-    bool? backgroundReleaseUi,
+    bool? powerSaver,
     bool? minimizeToTray,
     bool? launchAtStartup,
     String? remoteDnsId,
@@ -248,7 +248,7 @@ class AppSettings {
       tunStrictRoute: tunStrictRoute ?? this.tunStrictRoute,
       systemProxy: systemProxy ?? this.systemProxy,
       autoConnect: autoConnect ?? this.autoConnect,
-      backgroundReleaseUi: backgroundReleaseUi ?? this.backgroundReleaseUi,
+      powerSaver: powerSaver ?? this.powerSaver,
       minimizeToTray: minimizeToTray ?? this.minimizeToTray,
       launchAtStartup: launchAtStartup ?? this.launchAtStartup,
       remoteDnsId: remoteDnsId ?? this.remoteDnsId,
@@ -307,7 +307,7 @@ class AppSettings {
     'tunStrictRoute': tunStrictRoute,
     'systemProxy': systemProxy,
     'autoConnect': autoConnect,
-    'backgroundReleaseUi': backgroundReleaseUi,
+    'powerSaver': powerSaver,
     'minimizeToTray': minimizeToTray,
     'launchAtStartup': launchAtStartup,
     'remoteDnsId': remoteDnsId,
@@ -388,7 +388,9 @@ class AppSettings {
       tunStrictRoute: json['tunStrictRoute'] as bool? ?? true,
       systemProxy: json['systemProxy'] as bool? ?? true,
       autoConnect: json['autoConnect'] as bool? ?? false,
-      backgroundReleaseUi: json['backgroundReleaseUi'] as bool? ?? false,
+      powerSaver: json['powerSaver'] as bool? ??
+          json['backgroundReleaseUi'] as bool? ??
+          false,
       minimizeToTray: json['minimizeToTray'] as bool? ?? true,
       launchAtStartup: json['launchAtStartup'] as bool? ?? false,
       remoteDnsId: json['remoteDnsId'] as String? ?? 'cloudflare',

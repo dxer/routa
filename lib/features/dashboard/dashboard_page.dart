@@ -107,12 +107,18 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
   }
 
   Future<void> _openActivity() async {
-    await Navigator.of(context)
-        .push<void>(MaterialPageRoute(builder: (_) => const ActivityPage()));
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => const ActivityPage(),
+        settings: const RouteSettings(name: 'activity'),
+      ),
+    );
     if (!mounted) return;
-    final controller = ref.read(appControllerProvider.notifier);
-    if (ref.read(appControllerProvider).logLevel != 'warn') {
-      controller.setLogLevel('warn');
+    if (ref.read(appControllerProvider).settings.powerSaver) {
+      final controller = ref.read(appControllerProvider.notifier);
+      if (ref.read(appControllerProvider).logLevel != 'warn') {
+        controller.setLogLevel('warn');
+      }
     }
   }
 

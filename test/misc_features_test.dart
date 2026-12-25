@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:routa/app/state/app_controller.dart';
 import 'package:routa/core/engine/engine_service.dart';
 import 'package:routa/core/models/app_settings.dart';
+import 'package:routa/core/models/app_ui_state.dart';
 import 'package:routa/core/routing/rule_set_manager.dart';
 import 'package:routa/core/storage/app_repository.dart';
 import 'package:routa/app/theme/routa_theme.dart';
@@ -36,6 +37,33 @@ _setup() async {
 }
 
 void main() {
+  test('UI navigation state persists through ui_state.json', () async {
+    final dir = Directory.systemTemp.createTempSync('routa_ui_state_test_');
+    addTearDown(() {
+      try {
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    final repo = await AppRepository.load(overrideDataDir: dir.path);
+    expect(repo.loadUiState().tab, 0);
+    expect(repo.loadUiState().settingsCategory, 0);
+    expect(repo.loadUiState().routes, isEmpty);
+
+    await repo.saveUiState(const AppUiState(
+      tab: 2,
+      settingsCategory: 1,
+      routes: ['settings/dns', 'activity'],
+    ));
+    final reloaded = await AppRepository.load(overrideDataDir: dir.path);
+    final state = reloaded.loadUiState();
+    expect(state.tab, 2);
+    expect(state.settingsCategory, 1);
+    expect(state.routes, ['settings/dns', 'activity']);
+
+    await File(reloaded.uiStatePath).writeAsString('not-json');
+    expect(reloaded.loadUiState().tab, 0);
+  });
+
   group('Dynamic color settings', () {
     test('light accents harmonize surfaces while dark stays neutral', () {
       final obsidian = RoutaPalette.light(RoutaPalette.obsidian);
@@ -76,17 +104,24 @@ void main() {
       expect(AppSettings.fromJson(const {}).showActivityLogEntry, isTrue);
     });
 
-    test('strict DNS and background UI release persist through JSON', () {
+    test('strict DNS and power saver persist, and legacy release option migrates', () {
       const defaults = AppSettings();
       expect(defaults.strictDns, isFalse);
-      expect(defaults.backgroundReleaseUi, isFalse);
-      const custom = AppSettings(strictDns: true, backgroundReleaseUi: true);
+      expect(defaults.powerSaver, isFalse);
+      const custom = AppSettings(strictDns: true, powerSaver: true);
       final restored = AppSettings.fromJson(custom.toJson());
       expect(restored.strictDns, isTrue);
-      expect(restored.backgroundReleaseUi, isTrue);
+      expect(restored.powerSaver, isTrue);
       final legacy = AppSettings.fromJson(const {});
       expect(legacy.strictDns, isFalse);
-      expect(legacy.backgroundReleaseUi, isFalse);
+      expect(legacy.powerSaver, isFalse);
+      final migrated = AppSettings.fromJson(const {'backgroundReleaseUi': true});
+      expect(migrated.powerSaver, isTrue);
+      final explicitOff = AppSettings.fromJson(const {
+        'powerSaver': false,
+        'backgroundReleaseUi': true,
+      });
+      expect(explicitOff.powerSaver, isFalse);
     });
 
     test('latency test URLs support multiple entries and legacy migration', () {

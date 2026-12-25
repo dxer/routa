@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../models/app_settings.dart';
+import '../models/app_ui_state.dart';
 import '../models/routing.dart';
 import '../models/subscription.dart';
 import '../routing/catalogs.dart';
@@ -73,6 +74,7 @@ class AppRepository {
   String get backupsDir => '${dataDir.path}${Platform.pathSeparator}backups';
   String get coreDir => '${dataDir.path}${Platform.pathSeparator}core';
   String get runtimeConfigPath => '$runtimeDir${Platform.pathSeparator}config.json';
+  String get uiStatePath => '${dataDir.path}${Platform.pathSeparator}ui_state.json';
   String get clashSecretPath => '$runtimeDir${Platform.pathSeparator}clash_secret';
   String get systemProxyMarkerPath => '$runtimeDir${Platform.pathSeparator}system_proxy.marker';
 
@@ -157,6 +159,42 @@ class AppRepository {
       customGroups: customGroups,
       customRuleSets: customRuleSets,
     );
+  }
+
+  AppUiState loadUiState() {
+    try {
+      final file = File(uiStatePath);
+      if (!file.existsSync()) return const AppUiState();
+      final raw = jsonDecode(file.readAsStringSync());
+      if (raw is! Map) return const AppUiState();
+      return AppUiState.fromJson(Map<String, dynamic>.from(raw));
+    } catch (_) {
+      return const AppUiState();
+    }
+  }
+
+  Future<void> _uiSaveQueue = Future.value();
+
+  Future<void> saveUiState(AppUiState state) {
+    _uiSaveQueue = _uiSaveQueue.then((_) async {
+      final tmp = File('$uiStatePath.tmp');
+      await tmp.writeAsString(jsonEncode(state.toJson()), flush: true);
+      try {
+        await tmp.rename(uiStatePath);
+      } catch (_) {
+        // Windows rename over an existing file can fail; replace explicitly.
+        final target = File(uiStatePath);
+        if (await target.exists()) {
+          try {
+            await target.delete();
+          } catch (_) {}
+        }
+        await tmp.rename(uiStatePath);
+      }
+    }).catchError((Object e, StackTrace _) {
+      stderr.writeln('Routa ui state save failed: $e');
+    });
+    return _uiSaveQueue;
   }
 
   Future<void> _saveQueue = Future.value();

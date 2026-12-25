@@ -56,11 +56,13 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     final visible = TickerMode.valuesOf(context).enabled;
     if (!visible && _wasVisible) {
       // Leaving the Activity page (or backgrounding) resets verbose log
-      // streaming back to the battery-friendly Warn level and unfreezes the
-      // connection list so stale entries never linger.
-      final controller = ref.read(appControllerProvider.notifier);
-      if (ref.read(appControllerProvider).logLevel != 'warn') {
-        controller.setLogLevel('warn');
+      // streaming back to the battery-friendly Warn level in power-saver mode
+      // and unfreezes the connection list so stale entries never linger.
+      if (ref.read(appControllerProvider).settings.powerSaver) {
+        final controller = ref.read(appControllerProvider.notifier);
+        if (ref.read(appControllerProvider).logLevel != 'warn') {
+          controller.setLogLevel('warn');
+        }
       }
       _paused = false;
       _frozenConnections = const [];

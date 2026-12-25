@@ -174,7 +174,10 @@ class _UpdatesAboutPageState extends ConsumerState<UpdatesAboutPage> {
                 title: context.l10n.privacy_policy_09b498,
                 subtitle: context.l10n.no_telemetry_local_only_data_permiss_769d76,
                 onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(builder: (_) => const PrivacyPage()),
+                  MaterialPageRoute(
+                    builder: (_) => const PrivacyPage(),
+                    settings: const RouteSettings(name: 'settings/privacy'),
+                  ),
                 ),
               ),
             ],

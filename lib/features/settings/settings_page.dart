@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/l10n.dart';
+import '../../app/shell/app_route_restoration.dart';
 import '../../app/state/app_controller.dart';
+import '../../app/state/app_ui_state.dart';
 import '../../app/theme/routa_theme.dart';
 import '../../app/widgets/routa_widgets.dart';
 import '../../core/engine/android_vpn_channel.dart';
@@ -42,6 +44,16 @@ class SettingsPage extends ConsumerStatefulWidget {
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
   int _category = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _category = ref
+        .read(appUiStateProvider)
+        .state
+        .settingsCategory
+        .clamp(0, 3);
+  }
 
   String _perAppSummary(AppSettings s) {
     switch (s.perAppMode) {
@@ -87,7 +99,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   String _automationSummary(AppSettings s) {
     final parts = <String>[
       if (s.autoConnect) context.l10n.launch_455902,
-      if (Platform.isAndroid && s.backgroundReleaseUi) context.l10n.low_memory_9a3165,
+      if (s.powerSaver) context.l10n.power_saver_active_6d1e7f,
     ];
     return parts.isEmpty ? context.l10n.off_4b212d : parts.join(' · ');
   }
@@ -352,6 +364,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                   onTap: () {
                                     if (selected == i) return;
                                     hapticSelect();
+                                    ref
+                                        .read(appUiStateProvider)
+                                        .setSettingsCategory(i);
                                     setState(() => _category = i);
                                   },
                                 ),
@@ -446,7 +461,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
 
     void push(Widget page) {
-      Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
+      final name = restorableRouteNameForPage(page);
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => page,
+          settings: name == null ? null : RouteSettings(name: name),
+        ),
+      );
     }
 
     final categories = [

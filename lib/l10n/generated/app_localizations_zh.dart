@@ -2105,6 +2105,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get automation_8d960c => '自动化';
 
   @override
+  String get power_saver_section_5e2a1c => '省电';
+
+  @override
+  String get power_saver_title_3a9c1d => '一键省电';
+
+  @override
+  String get power_saver_subtitle_8f4b2e =>
+      '开启后暂停后台实时监控与自动刷新、降低轮询频率；Android 已连接时退到后台还会释放界面进程以省内存。不会断开连接或降低代理速度，重进 App 会重新加载界面';
+
+  @override
+  String get power_saver_active_6d1e7f => '省电中';
+
+  @override
   String get auto_check_for_updates_9f2fd1 => '自动检查更新';
 
   @override

@@ -2194,6 +2194,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get automation_8d960c => 'Automation';
 
   @override
+  String get power_saver_section_5e2a1c => 'Battery';
+
+  @override
+  String get power_saver_title_3a9c1d => 'One-tap power saver';
+
+  @override
+  String get power_saver_subtitle_8f4b2e =>
+      'Pauses background live monitoring, auto-refresh and slows polling; on Android it also releases the UI process after backgrounding while connected to free memory. It never disconnects the VPN or slows the proxy; reopening reloads the UI.';
+
+  @override
+  String get power_saver_active_6d1e7f => 'Power saver on';
+
+  @override
   String get auto_check_for_updates_9f2fd1 => 'Auto check for updates';
 
   @override

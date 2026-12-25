@@ -105,6 +105,7 @@ class EngineService {
 
   bool _monitoringDesired = false;
   bool _fastConnectionsPoll = false;
+  bool _powerSaver = false;
   String _logLevel = 'warn';
   StreamSubscription<TrafficSample>? _trafficSub;
   StreamSubscription<LogEntry>? _logSub;
@@ -121,6 +122,7 @@ class EngineService {
     final stored = repo.loadStore().settings;
     _clashPort = stored.clashApiPort;
     _mixedPort = stored.mixedPort;
+    _powerSaver = stored.powerSaver;
     _clashSecret = _loadOrCreateClashSecret();
     if (Platform.isAndroid) {
       _androidStatusSub = AndroidVpnChannel.statusEvents().listen(
@@ -770,32 +772,61 @@ class EngineService {
     unawaited(old?.cancel());
   }
 
-  Duration get _connectionsPollInterval => _fastConnectionsPoll
-      ? const Duration(milliseconds: 2500)
-      : const Duration(seconds: 8);
+  Duration get _connectionsPollInterval {
+    if (_powerSaver) {
+      return _fastConnectionsPoll
+          ? const Duration(seconds: 5)
+          : const Duration(seconds: 15);
+    }
+    return _fastConnectionsPoll
+        ? const Duration(milliseconds: 2500)
+        : const Duration(seconds: 8);
+  }
+
+  void _rescheduleConnectionsPoll() {
+    _connectionsTimer?.cancel();
+    _connectionsTimer = null;
+    if (!_monitoringDesired || _info.status != EngineStatus.connected) return;
+    _pollConnections();
+    _connectionsTimer = Timer.periodic(
+      _connectionsPollInterval,
+      (_) => _pollConnections(),
+    );
+  }
+
+  /// Controls the optional battery saver. When disabled the UI receives full
+  /// real-time logs/connections regardless of the active tab; when enabled
+  /// polling slows down and the verbose log stream is only kept on the
+  /// activity page.
+  void setPowerSaver(bool enabled) {
+    if (_powerSaver == enabled) return;
+    _powerSaver = enabled;
+    if (_info.status != EngineStatus.connected || !_monitoringDesired) return;
+    _rescheduleConnectionsPoll();
+    if (enabled) {
+      if (!_fastConnectionsPoll) _stopLogStream();
+    } else if (_logSub == null) {
+      _restartLogStream();
+    }
+  }
 
   /// The activity page needs near-real-time connections and live core logs;
   /// the home card only shows a count, so it polls slower and keeps `/logs`
-  /// closed to cut wakeups and memory churn.
+  /// closed in power-saver mode to cut wakeups and memory churn.
   void setActivityPolling(bool fast) {
     if (_fastConnectionsPoll == fast) return;
     _fastConnectionsPoll = fast;
     if (_monitoringDesired && _info.status == EngineStatus.connected) {
       if (fast) {
         if (_logSub == null) _restartLogStream();
-      } else {
+      } else if (_powerSaver) {
         _stopLogStream();
       }
     }
     if (_monitoringDesired &&
         _info.status == EngineStatus.connected &&
         _connectionsTimer != null) {
-      _connectionsTimer!.cancel();
-      _connectionsTimer = Timer.periodic(
-        _connectionsPollInterval,
-        (_) => _pollConnections(),
-      );
-      unawaited(_pollConnections());
+      _rescheduleConnectionsPoll();
     }
   }
 
@@ -821,17 +852,12 @@ class EngineService {
       onError: (_) {},
       onDone: _onTrafficDone,
     );
-    if (_fastConnectionsPoll) {
-      _restartLogStream();
+    if (_fastConnectionsPoll || !_powerSaver) {
+      if (_logSub == null) _restartLogStream();
     } else {
       _stopLogStream();
     }
-    _connectionsTimer?.cancel();
-    _pollConnections();
-    _connectionsTimer = Timer.periodic(
-      _connectionsPollInterval,
-      (_) => _pollConnections(),
-    );
+    _rescheduleConnectionsPoll();
   }
 
   void _onTrafficDone() {

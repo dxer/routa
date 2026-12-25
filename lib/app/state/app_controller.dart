@@ -615,6 +615,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
 
     final store = repo.loadStore();
     final info = engine.info;
+    engine.setPowerSaver(store.settings.powerSaver);
     final statusMap = <String, String>{
       for (final entry in RuleSetCatalog.entries)
         entry.id: ruleSets.isAvailable(entry.id) ? 'ok' : 'idle',
@@ -668,14 +669,14 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   Future<void> _afterInit() async {
     _startupTimersArmed = true;
     _prefetchTimer = Timer(const Duration(milliseconds: 1500), () {
-      if (!state.appInForeground) {
+      if (state.settings.powerSaver && !state.appInForeground) {
         _prefetchPending = true;
         return;
       }
       unawaited(_prefetchMissingRuleSets());
     });
     _startupSubCheckTimer = Timer(const Duration(seconds: 3), () {
-      if (!state.appInForeground) {
+      if (state.settings.powerSaver && !state.appInForeground) {
         _subCheckPending = true;
         return;
       }
@@ -824,13 +825,19 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   /// tab or while the Activity page is open. Other tabs drop all monitoring
   /// sockets and timers instead of polling in the background of the UI.
   void _syncMonitoringDesired() {
-    _engine.setMonitoringDesired(
-      state.appInForeground && (_activeTabIndex == 0 || _activityPageOpen),
-    );
+    // Power saver is opt-in: when disabled, live telemetry keeps running in
+    // every tab and while backgrounded so returning never loses continuity.
+    final desired = !state.settings.powerSaver ||
+        (state.appInForeground &&
+            (_activeTabIndex == 0 || _activityPageOpen));
+    _engine.setMonitoringDesired(desired);
   }
 
   void setActiveTab(int index) {
-    if (_activeTabIndex == index) return;
+    if (_activeTabIndex == index) {
+      _syncMonitoringDesired();
+      return;
+    }
     _activeTabIndex = index;
     _syncMonitoringDesired();
     if (index == 0 &&
@@ -847,6 +854,19 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     _syncMonitoringDesired();
   }
 
+  void _ensureAutoUpdateTimer() {
+    final shouldRun = state.appInForeground || !state.settings.powerSaver;
+    if (!shouldRun) {
+      _autoUpdateTimer?.cancel();
+      _autoUpdateTimer = null;
+      return;
+    }
+    _autoUpdateTimer ??= Timer.periodic(const Duration(hours: 6), (_) {
+      if (state.settings.powerSaver && !state.appInForeground) return;
+      unawaited(checkAutoUpdateSubscriptions());
+    });
+  }
+
   void setForeground(bool foreground) {
     if (state.appInForeground == foreground) return;
     state = state.copyWith(appInForeground: foreground);
@@ -859,9 +879,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
           unawaited(_syncSessionTraffic());
         }
       }
-      _autoUpdateTimer ??= Timer.periodic(const Duration(hours: 6), (_) {
-        if (state.appInForeground) unawaited(checkAutoUpdateSubscriptions());
-      });
+      _ensureAutoUpdateTimer();
       if (_prefetchPending) {
         _prefetchPending = false;
         unawaited(_prefetchMissingRuleSets());
@@ -873,7 +891,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
           !(_startupSubCheckTimer?.isActive ?? false)) {
         unawaited(checkAutoUpdateSubscriptions());
       }
-    } else {
+    } else if (state.settings.powerSaver) {
       _autoUpdateTimer?.cancel();
       _autoUpdateTimer = null;
     }
@@ -1406,11 +1424,13 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     if (mapEquals(prev.toJson(), next.toJson())) return;
     state = state.copyWith(settings: next);
     _persist();
-    if (Platform.isAndroid &&
-        prev.backgroundReleaseUi != next.backgroundReleaseUi) {
-      unawaited(
-        AndroidVpnChannel.setBackgroundRelease(next.backgroundReleaseUi),
-      );
+    if (prev.powerSaver != next.powerSaver) {
+      _engine.setPowerSaver(next.powerSaver);
+      if (Platform.isAndroid) {
+        unawaited(AndroidVpnChannel.setBackgroundRelease(next.powerSaver));
+      }
+      _syncMonitoringDesired();
+      _ensureAutoUpdateTimer();
     }
     if (!prev.useRuleSets && next.useRuleSets) {
       unawaited(_prefetchMissingRuleSets());

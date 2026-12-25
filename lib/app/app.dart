@@ -14,6 +14,7 @@ import '../core/l10n.dart';
 import '../core/engine/engine_service.dart';
 import '../core/engine/windows_startup.dart';
 import '../core/models/app_settings.dart';
+import 'shell/app_route_restoration.dart';
 import 'shell/app_shell.dart';
 import 'state/app_controller.dart';
 import 'theme/routa_theme.dart';
@@ -51,7 +52,7 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
       if (Platform.isAndroid) {
         unawaited(
           AndroidVpnChannel.setBackgroundRelease(
-            ref.read(appControllerProvider).settings.backgroundReleaseUi,
+            ref.read(appControllerProvider).settings.powerSaver,
           ),
         );
       }
@@ -363,6 +364,7 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
       'dark' => ThemeMode.dark,
       _ => ThemeMode.system,
     };
+    final navigationObserver = ref.watch(appNavigationObserverProvider);
     return MaterialApp(
       title: 'Routa',
       debugShowCheckedModeBanner: false,
@@ -372,6 +374,7 @@ class _RoutaAppState extends ConsumerState<RoutaApp>
       locale: language.locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
+      navigatorObservers: [navigationObserver],
       home: const AppShell(),
     );
   }

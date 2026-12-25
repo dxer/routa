@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,26 +32,22 @@ class AutomationPage extends ConsumerWidget {
               ),
             ],
           ),
-          if (Platform.isAndroid) ...[
-            const SizedBox(height: 20),
-            SectionHeader(title: context.l10n.background_162438),
-            SettingsGroup(
-              children: [
-                SettingRow(
-                  icon: Icons.memory_rounded,
-                  title: context.l10n.release_ui_in_background_3b681c,
-                  subtitle: context.l10n.while_connected_exit_the_ui_process_89f7ce,
-                  trailing: Switch(
-                    value: settings.backgroundReleaseUi,
-                    onChanged: (v) => updateSettings(
-                      ref,
-                      settings.copyWith(backgroundReleaseUi: v),
-                    ),
-                  ),
+          const SizedBox(height: 20),
+          SectionHeader(title: context.l10n.power_saver_section_5e2a1c),
+          SettingsGroup(
+            children: [
+              SettingRow(
+                icon: Icons.battery_saver_rounded,
+                title: context.l10n.power_saver_title_3a9c1d,
+                subtitle: context.l10n.power_saver_subtitle_8f4b2e,
+                trailing: Switch(
+                  value: settings.powerSaver,
+                  onChanged: (v) =>
+                      updateSettings(ref, settings.copyWith(powerSaver: v)),
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ],
       ),
     );

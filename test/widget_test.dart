@@ -4,20 +4,43 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
-    show Icons, Scrollable, ScrollableState, SingleChildScrollView, TextField;
+    show
+        Icons,
+        Scrollable,
+        ScrollableState,
+        SingleChildScrollView,
+        Switch,
+        TextField;
 import 'package:routa/app/app.dart';
 import 'package:routa/app/state/app_controller.dart';
+import 'package:routa/app/state/app_ui_state.dart';
 import 'package:routa/core/engine/engine_service.dart';
+import 'package:routa/core/models/app_ui_state.dart';
 import 'package:routa/core/models/routing.dart';
 import 'package:routa/core/routing/rule_set_manager.dart';
 import 'package:routa/core/storage/app_repository.dart';
 
 Future<({EngineService engine, ProviderContainer container, Directory dir})>
-_bootstrap(WidgetTester tester, String prefix) async {
-  final repo = await tester.runAsync(() => AppRepository.load());
+_bootstrap(
+  WidgetTester tester,
+  String prefix, {
+  AppUiState? uiState,
+}) async {
   final tempDir = Directory.systemTemp.createTempSync(prefix);
-  addTearDown(() {
-    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+  final repo = await tester.runAsync(
+    () => AppRepository.load(overrideDataDir: tempDir.path),
+  );
+  if (uiState != null) {
+    await tester.runAsync(() => repo!.saveUiState(uiState));
+  }
+  addTearDown(() async {
+    for (var i = 0; i < 4; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      try {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+        return;
+      } catch (_) {}
+    }
   });
   final ruleSets = RuleSetManager(tempDir);
   final engine = EngineService(repo: repo!, ruleSets: ruleSets);
@@ -241,6 +264,76 @@ void main() {
 
     await tester.runAsync(() => ctx.engine.dispose());
   });
+
+  testWidgets(
+    'Power saver switch defaults off and persists when toggled',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final ctx = await _bootstrap(tester, 'routa_power_saver_test_');
+      expect(
+        ctx.container.read(appControllerProvider).settings.powerSaver,
+        isFalse,
+      );
+
+      await tester.tap(find.text('设置').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('自动化'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('一键省电'));
+      await tester.pump();
+      expect(find.text('后台释放界面进程'), findsNothing);
+      final switches = find.byType(Switch);
+      expect(switches, findsAtLeastNWidgets(2));
+      await tester.tap(switches.last);
+      await tester.pumpAndSettle();
+      expect(
+        ctx.container.read(appControllerProvider).settings.powerSaver,
+        isTrue,
+      );
+
+      await tester.tap(switches.last);
+      await tester.pumpAndSettle();
+      expect(
+        ctx.container.read(appControllerProvider).settings.powerSaver,
+        isFalse,
+      );
+
+      await tester.runAsync(() => ctx.engine.dispose());
+    },
+  );
+
+  testWidgets(
+    'Restores last tab, settings category and stable secondary page',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final ctx = await _bootstrap(
+        tester,
+        'routa_nav_restore_test_',
+        uiState: const AppUiState(
+          tab: 2,
+          settingsCategory: 1,
+          routes: ['settings/dns'],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('DNS 防泄露'), findsAtLeastNWidgets(1));
+      expect(find.byIcon(Icons.arrow_back_rounded), findsAtLeastNWidgets(1));
+      final ui = ctx.container.read(appUiStateProvider).state;
+      expect(ui.tab, 2);
+      expect(ui.settingsCategory, 1);
+      expect(ui.routes, ['settings/dns']);
+
+      await tester.runAsync(() => ctx.engine.dispose());
+    },
+  );
 
   testWidgets(
     'Manual node editor uses roomy responsive fields on a narrow phone',

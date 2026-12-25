@@ -3862,6 +3862,30 @@ abstract class AppLocalizations {
   /// **'自动化'**
   String get automation_8d960c;
 
+  /// No description provided for @power_saver_section_5e2a1c.
+  ///
+  /// In zh, this message translates to:
+  /// **'省电'**
+  String get power_saver_section_5e2a1c;
+
+  /// No description provided for @power_saver_title_3a9c1d.
+  ///
+  /// In zh, this message translates to:
+  /// **'一键省电'**
+  String get power_saver_title_3a9c1d;
+
+  /// No description provided for @power_saver_subtitle_8f4b2e.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后暂停后台实时监控与自动刷新、降低轮询频率；Android 已连接时退到后台还会释放界面进程以省内存。不会断开连接或降低代理速度，重进 App 会重新加载界面'**
+  String get power_saver_subtitle_8f4b2e;
+
+  /// No description provided for @power_saver_active_6d1e7f.
+  ///
+  /// In zh, this message translates to:
+  /// **'省电中'**
+  String get power_saver_active_6d1e7f;
+
   /// No description provided for @auto_check_for_updates_9f2fd1.
   ///
   /// In zh, this message translates to:
