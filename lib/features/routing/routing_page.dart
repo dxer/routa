@@ -204,7 +204,7 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                     builder: (context, constraints) {
                       final cols = constraints.maxWidth >= 900
                           ? 3
-                          : (constraints.maxWidth >= 330 ? 2 : 1);
+                          : (constraints.maxWidth >= 400 ? 2 : 1);
                       const spacing = 12.0;
                       final itemW =
                           (constraints.maxWidth - spacing * (cols - 1)) / cols;
@@ -231,9 +231,16 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                                     ref,
                                     current: scene.target,
                                   );
-                                  if (picked != null) {
+                                  if (picked != null && context.mounted) {
+                                    final latestScene = ref
+                                        .read(appControllerProvider)
+                                        .scenes
+                                        .firstWhere(
+                                          (s) => s.id == scene.id,
+                                          orElse: () => scene,
+                                        );
                                     controller.updateScene(
-                                      scene.copyWith(target: picked),
+                                      latestScene.copyWith(target: picked),
                                     );
                                   }
                                 },
@@ -250,15 +257,14 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                       onPressed: () => showRuleEditorSheet(context, ref),
                       style: TextButton.styleFrom(
                         foregroundColor: p.accent,
-                        visualDensity: VisualDensity.compact,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
+                          horizontal: 10,
+                          vertical: 6,
                         ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        minimumSize: const Size(0, 40),
+                        tapTargetSize: MaterialTapTargetSize.padded,
                       ),
-                      icon: const Icon(Icons.add_rounded, size: 16),
+                      icon: const Icon(Icons.add_rounded, size: 17),
                       label: Text(
                         context.l10n.add_22e278,
                         style: const TextStyle(
@@ -365,8 +371,18 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
                                 controller.toggleCustomRule(rule.id),
                             onEdit: () =>
                                 showRuleEditorSheet(context, ref, rule: rule),
-                            onDelete: () =>
-                                controller.deleteCustomRule(rule.id),
+                            onDelete: () async {
+                              final ok = await showConfirmDialog(
+                                context,
+                                title: context.l10n.delete_7a8c3e,
+                                message: context.l10n.confirm_delete_custom_rule,
+                                confirmLabel: context.l10n.delete_7a8c3e,
+                                danger: true,
+                              );
+                              if (ok && context.mounted) {
+                                controller.deleteCustomRule(rule.id);
+                              }
+                            },
                           ),
                         );
                       },
@@ -459,16 +475,19 @@ class _InspectorCard extends StatelessWidget {
                     hintText: context.l10n.inspect_domain_or_ip_0c18c2,
                     icon: Icons.travel_explore_rounded,
                     onSurface: true,
-                    suffixIcon: controller.text.isEmpty
-                        ? null
-                        : IconButton(
-                            icon: Icon(
-                              Icons.close_rounded,
-                              size: 17,
-                              color: p.muted,
+                    suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: controller,
+                      builder: (_, value, _) => value.text.isEmpty
+                          ? const SizedBox.shrink()
+                          : IconButton(
+                              icon: Icon(
+                                Icons.close_rounded,
+                                size: 17,
+                                color: p.muted,
+                              ),
+                              onPressed: onClear,
                             ),
-                            onPressed: onClear,
-                          ),
+                    ),
                   ),
                 ),
               ),
@@ -799,7 +818,7 @@ class _RuleTile extends StatelessWidget {
             ReorderableDragStartListener(
               index: index,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
                 child: Icon(
                   Icons.drag_indicator_rounded,
                   size: 18,
@@ -811,7 +830,7 @@ class _RuleTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
               onTap: onToggle,
               child: Padding(
-                padding: const EdgeInsets.all(4),
+                padding: const EdgeInsets.all(9),
                 child: Icon(
                   rule.enabled
                       ? Icons.check_circle_rounded
@@ -1045,10 +1064,9 @@ class _RuleSetsSheet extends ConsumerWidget {
         entries.where((e) => state.ruleSetStatus[e.id] == 'ok').length +
         custom.where((c) => state.ruleSetStatus[c.id] == 'ok').length;
     final busy = state.ruleSetStatus.values.any((s) => s == 'downloading');
-    final height = MediaQuery.of(context).size.height * 0.78;
 
     return SizedBox(
-      height: height,
+      height: double.infinity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1289,7 +1307,7 @@ class _CustomRuleSetDialogState extends State<_CustomRuleSetDialog> {
         onPressed: _submit,
       ),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
           TextField(
             controller: _nameCtrl,

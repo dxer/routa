@@ -43,7 +43,7 @@ class _DnsPageState extends ConsumerState<DnsPage> {
       initial: current,
       hint: remote
           ? 'https://1.1.1.1/dns-query'
-          : '223.5.5.5 或 udp://223.5.5.5',
+          : '223.5.5.5',
       validate: (v) {
         if (v.isEmpty) return context.l10n.enter_a_dns_address_28a100;
         if (!SingboxConfigCompiler.isValidCustomDns(v)) {
@@ -53,9 +53,10 @@ class _DnsPageState extends ConsumerState<DnsPage> {
       },
     );
     if (value == null || !mounted) return;
+    final latest = ref.read(appControllerProvider).settings;
     final next = remote
-        ? settings.copyWith(remoteDnsId: 'custom', remoteDnsCustom: value)
-        : settings.copyWith(directDnsId: 'custom', directDnsCustom: value);
+        ? latest.copyWith(remoteDnsId: 'custom', remoteDnsCustom: value)
+        : latest.copyWith(directDnsId: 'custom', directDnsCustom: value);
     updateSettings(ref, next);
   }
 
@@ -96,14 +97,15 @@ class _DnsPageState extends ConsumerState<DnsPage> {
         );
         return;
       }
-      var next = settings;
-      if (remoteBest != null && settings.remoteDnsId != 'custom') {
+      final latest = ref.read(appControllerProvider).settings;
+      var next = latest;
+      if (remoteBest != null && latest.remoteDnsId != 'custom') {
         next = next.copyWith(remoteDnsId: remoteBest.$1);
       }
-      if (directBest != null && settings.directDnsId != 'custom') {
+      if (directBest != null && latest.directDnsId != 'custom') {
         next = next.copyWith(directDnsId: directBest.$1);
       }
-      if (next.toJson().toString() != settings.toJson().toString()) {
+      if (next.toJson().toString() != latest.toJson().toString()) {
         updateSettings(ref, next);
       }
       final parts = <String>[];

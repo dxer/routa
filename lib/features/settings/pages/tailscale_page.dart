@@ -21,7 +21,8 @@ class TailscalePage extends ConsumerWidget {
       required String label,
       required String current,
       required String? hint,
-      required AppSettings Function(String value) apply,
+      required AppSettings Function(AppSettings latest, String value) apply,
+      String? Function(String value)? validate,
       bool allowEmpty = false,
     }) async {
       final value = await showSettingsTextPage(
@@ -30,12 +31,14 @@ class TailscalePage extends ConsumerWidget {
         label: label,
         initial: current,
         hint: hint,
-        validate: (v) =>
-            !allowEmpty && v.isEmpty ? context.l10n.cannot_be_empty_fedf41 : null,
+        validate: validate ??
+            (v) => !allowEmpty && v.isEmpty
+                ? context.l10n.cannot_be_empty_fedf41
+                : null,
       );
       if (value == null || !context.mounted) return;
-      final next = apply(value.trim());
-      updateSettings(ref, next);
+      final latest = ref.read(appControllerProvider).settings;
+      updateSettings(ref, apply(latest, value.trim()));
     }
 
     final rows = <Widget>[
@@ -62,7 +65,7 @@ class TailscalePage extends ConsumerWidget {
             current: settings.tailscaleAuthKey,
             hint: 'tskey-auth-…',
             allowEmpty: true,
-            apply: (v) => settings.copyWith(tailscaleAuthKey: v),
+            apply: (latest, v) => latest.copyWith(tailscaleAuthKey: v),
           ),
           trailing: Icon(
             Icons.chevron_right_rounded,
@@ -83,7 +86,8 @@ class TailscalePage extends ConsumerWidget {
             current: settings.tailscaleControlUrl,
             hint: 'https://controlplane.tailscale.com',
             allowEmpty: true,
-            apply: (v) => settings.copyWith(tailscaleControlUrl: v),
+            validate: (v) => validateHttpUrl(v, allowEmpty: true),
+            apply: (latest, v) => latest.copyWith(tailscaleControlUrl: v),
           ),
           trailing: Icon(
             Icons.chevron_right_rounded,
@@ -104,7 +108,7 @@ class TailscalePage extends ConsumerWidget {
             current: settings.tailscaleHostname,
             hint: 'routa-phone',
             allowEmpty: true,
-            apply: (v) => settings.copyWith(tailscaleHostname: v),
+            apply: (latest, v) => latest.copyWith(tailscaleHostname: v),
           ),
           trailing: Icon(
             Icons.chevron_right_rounded,
@@ -125,7 +129,7 @@ class TailscalePage extends ConsumerWidget {
             current: settings.tailscaleExitNode,
             hint: 'exit-node-name',
             allowEmpty: true,
-            apply: (v) => settings.copyWith(tailscaleExitNode: v),
+            apply: (latest, v) => latest.copyWith(tailscaleExitNode: v),
           ),
           trailing: Icon(
             Icons.chevron_right_rounded,

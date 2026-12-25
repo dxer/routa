@@ -7,25 +7,29 @@ import 'package:material_ui/material_ui.dart'
     show
         Icons,
         InkWell,
+        Material,
         Scrollable,
         ScrollableState,
         SingleChildScrollView,
         Switch,
         TextField,
+        Theme,
         Tooltip,
         ValueKey;
 import 'package:routa/app/app.dart';
 import 'package:routa/app/state/app_controller.dart';
 import 'package:routa/app/state/app_ui_state.dart';
+import 'package:routa/app/theme/routa_theme.dart' show RoutaPalette;
 import 'package:routa/app/widgets/routa_widgets.dart'
     show LatencyProbeButton;
+import 'package:routa/features/proxies/proxies_page.dart' show ProxiesPage;
 import 'package:routa/core/engine/engine_service.dart';
 import 'package:routa/core/models/app_ui_state.dart';
 import 'package:routa/core/models/routing.dart';
 import 'package:routa/core/routing/rule_set_manager.dart';
 import 'package:routa/core/storage/app_repository.dart';
 import 'package:routa/features/dashboard/dashboard_page.dart'
-    show HomeVpnSwitch;
+    show DashboardPage, HomeVpnSwitch;
 
 Finder _vpnTooltip(String message) =>
     find.byWidgetPredicate((w) => w is Tooltip && w.message == message);
@@ -225,7 +229,7 @@ void main() {
     await openAndBack('高级连接');
     await openAndBack('Tailscale');
     await openAndBack('外观与语言');
-    await openAndBack('自动化');
+    await openAndBack('启动与省电');
     await openAndBack('更新与关于');
     await openAndBack('备份与同步');
     await openAndBack('分流与规则');
@@ -261,10 +265,10 @@ void main() {
     await tester.tap(find.text('连接与网络').first);
     await tester.pumpAndSettle();
     expect(find.text('DNS'), findsAtLeastNWidgets(1));
+    expect(find.text('分流与规则'), findsAtLeastNWidgets(1));
 
     await tester.tap(find.text('高级').first);
     await tester.pumpAndSettle();
-    expect(find.text('分流与规则'), findsAtLeastNWidgets(1));
     expect(find.text('诊断与内核'), findsAtLeastNWidgets(1));
 
     await tester.tap(find.text('数据与更新').first);
@@ -297,7 +301,7 @@ void main() {
 
       await tester.tap(find.text('设置').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('自动化'));
+      await tester.tap(find.text('启动与省电'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('一键省电'));
       await tester.pump();
@@ -621,7 +625,7 @@ void main() {
       tester.getSize(
         find.descendant(of: latencyProbe, matching: find.byType(InkWell)),
       ),
-      const Size(36, 36),
+      const Size(40, 40),
     );
     expect(tester.widget<LatencyProbeButton>(latencyProbe).onTest, isNotNull);
     expect(find.text('活动与日志'), findsNothing);
@@ -663,12 +667,10 @@ void main() {
       greaterThanOrEqualTo(72),
     );
     // Home content fills the available viewport height, so the VPN control
-    // lands near the bottom with only normal scroll padding below it.
-    final homeScroll = tester.getRect(
-      find.byType(SingleChildScrollView).first,
-    );
+    // lands near the bottom with only normal bottom padding below it.
+    final homeRect = tester.getRect(find.byType(DashboardPage));
     final vpnRect = tester.getRect(find.byType(HomeVpnSwitch));
-    expect(homeScroll.bottom - vpnRect.bottom, lessThanOrEqualTo(24));
+    expect(homeRect.bottom - vpnRect.bottom, lessThanOrEqualTo(24));
     // VPN controls sit in normal flow directly below the current-line card.
     expect(
       tester.getTopLeft(find.byType(HomeVpnSwitch)).dy -
@@ -692,11 +694,11 @@ void main() {
     expect(tester.getSize(vpnAction), const Size(48, 48));
     // Mode names stay unchanged after the redesign, and the segmented
     // control sits above the current-line card.
-    expect(find.text('自动'), findsOneWidget);
+    expect(find.text('规则'), findsOneWidget);
     expect(find.text('全局'), findsOneWidget);
     expect(find.text('直连'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('自动')).dy,
+      tester.getTopLeft(find.text('规则')).dy,
       lessThan(tester.getTopLeft(find.text('选择订阅或节点组')).dy),
     );
     // Exit row uses the flag already embedded in the line, not a second globe.
@@ -722,16 +724,14 @@ void main() {
     expect(find.textContaining('23.**.**.153'), findsOneWidget);
     expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
 
-    // Compact cards fill one 360x780 screen; the VPN switch floats above the
-    // navigation bar without requiring scroll on the connected home.
-    final scrollable = find.descendant(
-      of: find.byType(SingleChildScrollView).first,
-      matching: find.byType(Scrollable),
-    );
-    expect(scrollable, findsWidgets);
+    // Compact cards fill one 360x780 screen directly without needing a
+    // scroll wrapper on the connected home.
     expect(
-      tester.state<ScrollableState>(scrollable).position.maxScrollExtent,
-      0,
+      find.descendant(
+        of: find.byType(DashboardPage),
+        matching: find.byType(SingleChildScrollView),
+      ),
+      findsNothing,
     );
     expect(_vpnTooltip('断开连接'), findsOneWidget);
     expect(find.text('内存信息'), findsOneWidget);
@@ -831,7 +831,11 @@ void main() {
       ctrl.loadDemoData();
       await tester.pump();
       await tester.pump(const Duration(seconds: 4));
-      final node = ctx.container.read(appControllerProvider).enabledNodes.first;
+      final state = ctx.container.read(appControllerProvider);
+      final sub = state.subscriptions.firstWhere(
+        (e) => e.enabled && e.nodes.isNotEmpty,
+      );
+      final node = sub.nodes.first;
 
       await tester.tap(find.text('线路').last);
       await tester.pumpAndSettle();
@@ -846,11 +850,19 @@ void main() {
       expect(find.text('节点组类型'), findsOneWidget);
       expect(find.text('动态成员'), findsOneWidget);
       expect(find.text('从所有订阅勾选节点'), findsOneWidget);
+      // Subscriptions start collapsed by default inside the group editor.
+      expect(find.text(node.name), findsNothing);
       expect(find.text('全选'), findsAtLeastNWidgets(1));
       expect(tester.takeException(), isNull);
 
       await tester.enterText(find.byType(TextField).first, 'AI 节点组');
       await tester.pump();
+      final subHeader = find.text(sub.name);
+      await tester.ensureVisible(subHeader);
+      await tester.pump();
+      await tester.tap(subHeader);
+      await tester.pumpAndSettle();
+
       final nodeRow = find.text(node.name);
       await tester.ensureVisible(nodeRow);
       await tester.pump();
@@ -994,6 +1006,90 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('已连接时长'), findsOneWidget);
       expect(find.text('活动与日志'), findsNothing);
+      await tester.runAsync(() => ctx.engine.dispose());
+    },
+  );
+
+  testWidgets(
+    'Proxies highlights active node only inside the selected scope',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final ctx = await _bootstrap(tester, 'routa_proxies_scope_highlight_');
+      final ctrl = ctx.container.read(appControllerProvider.notifier);
+      ctrl.loadDemoData();
+      await tester.pump();
+
+      final s = ctx.container.read(appControllerProvider);
+      final sub = s.subscriptions.firstWhere((e) => e.enabled && e.nodes.isNotEmpty);
+      final node = sub.nodes.first;
+      ctrl.addCustomGroup(
+        CustomNodeGroup(
+          id: 'grp-scope-test',
+          name: '测试节点组',
+          kind: NodeGroupKind.selector,
+          nodeTags: [node.tag],
+        ),
+      );
+      await tester.pump();
+      await ctrl.selectTarget(node.tag, scope: 'grp:grp-scope-test');
+      await tester.pump();
+
+      await tester.tap(find.text('线路').last);
+      await tester.pumpAndSettle();
+
+      // Expand both the subscription and the custom group.
+      await tester.tap(find.text(sub.name));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('测试节点组'));
+      await tester.pump();
+      await tester.tap(find.text('测试节点组'));
+      await tester.pumpAndSettle();
+
+      final p = Theme.of(
+        tester.element(find.byType(ProxiesPage)),
+      ).extension<RoutaPalette>()!;
+      int highlightedCount() {
+        final materials = tester.widgetList<Material>(
+          find.ancestor(
+            of: find.text(node.name),
+            matching: find.byType(Material),
+          ),
+        );
+        return materials.where((m) => m.color == p.accentSoft).length;
+      }
+
+      // Only the row inside the selected custom group should be highlighted.
+      expect(find.text(node.name), findsNWidgets(2));
+      expect(highlightedCount(), 1);
+      expect(
+        tester.widget<Material>(
+          find.ancestor(
+            of: find.text(node.name).last,
+            matching: find.byType(Material),
+          ).first,
+        ).color,
+        p.accentSoft,
+      );
+
+      // Switching via the subscription row moves the highlight to the sub only.
+      await tester.ensureVisible(find.text(node.name).first);
+      await tester.pump();
+      await tester.tap(find.text(node.name).first);
+      await tester.pumpAndSettle();
+      expect(highlightedCount(), 1);
+      expect(
+        tester.widget<Material>(
+          find.ancestor(
+            of: find.text(node.name).first,
+            matching: find.byType(Material),
+          ).first,
+        ).color,
+        p.accentSoft,
+      );
       await tester.runAsync(() => ctx.engine.dispose());
     },
   );

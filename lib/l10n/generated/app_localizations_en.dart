@@ -2223,7 +2223,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get auto_214d40 => 'Auto';
+  String get auto_214d40 => 'Rule';
 
   @override
   String get auto_select_ee3d97 => 'Auto select';
@@ -2232,7 +2232,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auto_select_urltest_533009 => 'Auto select (URLTest)';
 
   @override
-  String get automation_8d960c => 'Automation';
+  String get automation_8d960c => 'Startup & power';
 
   @override
   String get power_saver_section_5e2a1c => 'Battery';
@@ -2481,7 +2481,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter a valid http(s) subscription URL';
 
   @override
-  String get to_333f36 => 'TO';
+  String get to_333f36 => 'Timeout';
 
   @override
   String get timeout_6b9cb8 => 'Timeout';
@@ -3004,4 +3004,40 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return '$arg0 subscriptions · $arg1 nodes · $arg2 custom rules';
   }
+
+  @override
+  String get same_signature_update_hint =>
+      'Android in-place updates require the same signing key';
+
+  @override
+  String get notifications_disabled_title => 'Notifications disabled';
+
+  @override
+  String get notifications_disabled_subtitle =>
+      'Tap to open system settings to show live speed and actions';
+
+  @override
+  String get system_notification_settings => 'System notification settings';
+
+  @override
+  String get power_saver_subtitle_desktop =>
+      'Pause live telemetry and logs outside Connect/Activity and in background';
+
+  @override
+  String get confirm_close_all_connections => 'Close all active connections?';
+
+  @override
+  String get confirm_clear_history => 'Clear all connection history?';
+
+  @override
+  String get confirm_clear_logs => 'Clear all logs?';
+
+  @override
+  String get confirm_delete_custom_rule => 'Delete this custom rule?';
+
+  @override
+  String get core_redetected => 'Core re-detected';
+
+  @override
+  String get export_diagnostic_logs_title => 'Export diagnostic logs';
 }

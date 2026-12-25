@@ -36,7 +36,7 @@ Future<Uint8List?> _loadAppIcon(String packageName) {
 }
 
 class _AppIcon extends StatelessWidget {
-  const _AppIcon({required this.packageName});
+  const _AppIcon({super.key, required this.packageName});
   final String packageName;
 
   @override
@@ -134,11 +134,6 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
   @override
   void dispose() {
     _searchCtrl.dispose();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final cache = PaintingBinding.instance.imageCache;
-      cache.clear();
-      cache.clearLiveImages();
-    });
     super.dispose();
   }
 
@@ -456,7 +451,10 @@ class _PerAppProxyPageState extends ConsumerState<PerAppProxyPage> {
                                 ),
                                 child: Row(
                                   children: [
-                                    _AppIcon(packageName: app.packageName),
+                                    _AppIcon(
+                                      key: ValueKey(app.packageName),
+                                      packageName: app.packageName,
+                                    ),
                                     const SizedBox(width: 14),
                                     Expanded(
                                       child: Column(

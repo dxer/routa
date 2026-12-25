@@ -156,6 +156,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
       autoUpdateMinutes: result.autoUpdateMinutes,
     );
     if (urlChanged || fetchChanged) {
+      if (!mounted) return;
       await _updateSingle(sub, controller);
     }
   }
@@ -199,6 +200,9 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
     final activeNodeTag = ref.watch(
       appControllerProvider.select((s) => s.activeNodeTag),
     );
+    final selectedScope = ref.watch(
+      appControllerProvider.select((s) => s.settings.selectedScope.trim()),
+    );
     // Only watch full latency map when filtering or sorting by latency;
     // individual node rows watch their own entry so bulk tests stay smooth.
     final latenciesForFilterOrSort =
@@ -217,6 +221,42 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
     for (final s in subs) {
       if (!s.enabled) _expanded.remove('sub:${s.id}');
     }
+
+    // Resolve the single active scope (either one subscription or one custom
+    // group) so a node appearing in both a subscription and a group is only
+    // highlighted inside the group the user actually picked.
+    String? resolveActiveScope() {
+      final tag = activeNodeTag;
+      if (tag == null) return null;
+      if (selectedScope.startsWith('sub:')) {
+        final id = selectedScope.substring(4);
+        for (final s in subs) {
+          if (s.enabled && s.id == id && s.nodes.any((n) => n.tag == tag)) {
+            return selectedScope;
+          }
+        }
+      } else if (selectedScope.startsWith('grp:')) {
+        final id = selectedScope.substring(4);
+        for (final g in customGroups) {
+          if (g.id == id && g.resolveMembers(enabledNodes).contains(tag)) {
+            return selectedScope;
+          }
+        }
+      }
+      for (final s in subs) {
+        if (s.enabled && s.nodes.any((n) => n.tag == tag)) {
+          return 'sub:${s.id}';
+        }
+      }
+      for (final g in customGroups) {
+        if (g.resolveMembers(enabledNodes).contains(tag)) {
+          return 'grp:${g.id}';
+        }
+      }
+      return null;
+    }
+
+    final activeScope = resolveActiveScope();
 
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 960;
@@ -578,13 +618,16 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                 onShowNode: (node) => showNodeDetailSheet(
                                   context,
                                   node,
+                                  scope: 'sub:${sub.id}',
                                   onEdit: () => showNodeEditorSheet(
                                     context,
                                     ref,
                                     node: node,
                                   ),
                                 ),
-                                activeNodeTag: activeNodeTag,
+                                activeNodeTag: activeScope == 'sub:${sub.id}'
+                                    ? activeNodeTag
+                                    : null,
                               ),
                             );
                           },
@@ -620,12 +663,8 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                 _expanded.contains(key) ||
                                 (q.isNotEmpty && filteredNodes.isNotEmpty);
                             final groupScope = 'grp:${group.id}';
-                            final groupActiveTag = activeNodeTag != null &&
-                                    groupNodes.any(
-                                      (n) => n.tag == activeNodeTag,
-                                    )
-                                ? activeNodeTag
-                                : null;
+                            final groupActiveTag =
+                                activeScope == groupScope ? activeNodeTag : null;
 
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 10),
@@ -678,6 +717,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                 onShowNode: (node) => showNodeDetailSheet(
                                   context,
                                   node,
+                                  scope: groupScope,
                                   onEdit: () => showNodeEditorSheet(
                                     context,
                                     ref,
@@ -960,6 +1000,7 @@ class _GroupSectionCard extends StatelessWidget {
                             ),
                     ),
                     PopupMenuButton<String>(
+                      tooltip: context.l10n.edit_group_57d305,
                       icon: Icon(
                         Icons.more_vert_rounded,
                         size: 18,
@@ -1368,22 +1409,33 @@ class _TrafficStrip extends StatelessWidget {
         const SizedBox(height: 4),
         Row(
           children: [
-            Text(
-              '${formatBytes(traffic.used)} / ${formatBytes(traffic.total)}',
-              style: TextStyle(
-                fontSize: 10.5,
-                color: p.muted,
-                fontFamily: RoutaTheme.monoFont,
-                fontFeatures: RoutaTheme.tabular,
+            Flexible(
+              child: Text(
+                '${formatBytes(traffic.used)} / ${formatBytes(traffic.total)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: p.muted,
+                  fontFamily: RoutaTheme.monoFont,
+                  fontFeatures: RoutaTheme.tabular,
+                ),
               ),
             ),
-            const Spacer(),
-            Text(
-              expireText,
-              style: TextStyle(
-                fontSize: 10.5,
-                color: traffic.expired ? p.danger : p.muted,
-                fontFeatures: RoutaTheme.tabular,
+            const SizedBox(width: 8),
+            Flexible(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  expireText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: traffic.expired ? p.danger : p.muted,
+                    fontFeatures: RoutaTheme.tabular,
+                  ),
+                ),
               ),
             ),
           ],
@@ -1664,7 +1716,9 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
       720 => context.l10n.every_12_h_2430f3,
       1440 => context.l10n.every_24_h_9410bf,
       4320 => context.l10n.every_3_days_6952a0,
-      _ => context.l10n.every_arg0_h_128e9c(l10nArg(minutes ~/ 60)),
+      _ => minutes < 60
+          ? '$minutes min'
+          : context.l10n.every_arg0_h_128e9c(l10nArg(minutes ~/ 60)),
     };
   }
 
@@ -1682,14 +1736,24 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
     }
     return RoutaSubpageScaffold(
       title: context.l10n.edit_subscription_f6de46,
-      bottom: RoutaButton(
-        label: context.l10n.save_78ee9d,
-        icon: Icons.check_rounded,
-        expand: true,
-        onPressed: _submit,
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_error != null) ...[
+            Text(_error!, style: TextStyle(fontSize: 12.5, color: p.danger)),
+            const SizedBox(height: 8),
+          ],
+          RoutaButton(
+            label: context.l10n.save_78ee9d,
+            icon: Icons.check_rounded,
+            expand: true,
+            onPressed: _submit,
+          ),
+        ],
       ),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
           TextField(
             controller: _nameCtrl,
@@ -1748,10 +1812,6 @@ class _SubscriptionEditorDialogState extends State<_SubscriptionEditorDialog> {
               ),
             ),
           ),
-          if (_error != null) ...[
-            const SizedBox(height: 10),
-            Text(_error!, style: TextStyle(fontSize: 12.5, color: p.danger)),
-          ],
           const SizedBox(height: 12),
           Text(
             context.l10n.changing_url_or_fetch_settings_re_fe_4616b7,

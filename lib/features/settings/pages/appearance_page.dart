@@ -53,6 +53,10 @@ class _AppearancePageState extends ConsumerState<AppearancePage> {
               FutureBuilder<int?>(
                 future: _sdk,
                 builder: (context, snapshot) {
+                  if (Platform.isAndroid &&
+                      snapshot.connectionState != ConnectionState.done) {
+                    return const SizedBox.shrink();
+                  }
                   final supportsDynamic =
                       Platform.isAndroid && (snapshot.data ?? 0) >= 31;
                   final useDynamic = supportsDynamic && settings.dynamicColor;
@@ -79,41 +83,46 @@ class _AppearancePageState extends ConsumerState<AppearancePage> {
                           bottom: Padding(
                             padding: const EdgeInsets.only(top: 4, left: 2),
                             child: Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
+                              spacing: 4,
+                              runSpacing: 4,
                               children: [
                                 for (final option in RoutaPalette.accentOptions)
-                                  Tooltip(
-                                    message: option.label(context.isZh),
-                                    child: InkWell(
-                                      customBorder: const CircleBorder(),
-                                      onTap: () => updateSettings(
-                                        ref,
-                                        settings.copyWith(accent: option.key),
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(4),
-                                        child: Container(
-                                          width: 32,
-                                          height: 32,
-                                          decoration: BoxDecoration(
-                                            color: option.color,
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color:
-                                                  settings.accent == option.key
-                                                  ? p.text
-                                                  : Colors.transparent,
-                                              width: 2,
+                                  Semantics(
+                                    selected: settings.accent == option.key,
+                                    button: true,
+                                    label: option.label(context.isZh),
+                                    child: Tooltip(
+                                      message: option.label(context.isZh),
+                                      child: InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: () => updateSettings(
+                                          ref,
+                                          settings.copyWith(accent: option.key),
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(8),
+                                          child: Container(
+                                            width: 32,
+                                            height: 32,
+                                            decoration: BoxDecoration(
+                                              color: option.color,
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color:
+                                                    settings.accent == option.key
+                                                    ? p.text
+                                                    : Colors.transparent,
+                                                width: 2,
+                                              ),
                                             ),
+                                            child: settings.accent == option.key
+                                                ? Icon(
+                                                    Icons.check_rounded,
+                                                    size: 17,
+                                                    color: RoutaPalette.onColor(option.color),
+                                                  )
+                                                : null,
                                           ),
-                                          child: settings.accent == option.key
-                                              ? Icon(
-                                                  Icons.check_rounded,
-                                                  size: 17,
-                                                  color: RoutaPalette.onColor(option.color),
-                                                )
-                                              : null,
                                         ),
                                       ),
                                     ),
@@ -142,7 +151,7 @@ class _AppearancePageState extends ConsumerState<AppearancePage> {
                     for (final language in AppLanguage.values)
                       (
                         language.code,
-                        language.code == 'zh' ? '简体中文' : language.nativeName,
+                        language.nativeName,
                       ),
                   ],
                   onChanged: controller.setLanguage,

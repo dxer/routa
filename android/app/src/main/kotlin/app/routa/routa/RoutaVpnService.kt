@@ -207,6 +207,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     private var trafficRetryAttempt: Int = 0
     private var trafficRetryRunnable: Runnable? = null
     private var trafficNotifyRunnable: Runnable? = null
+    private var trafficStartRunnable: Runnable? = null
     private var lastTrafficNotifyMs: Long = 0L
 
     @Volatile
@@ -283,19 +284,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             ACTION_UPDATE_NODE -> {
                 val nodeName = intent.getStringExtra(EXTRA_NODE_NAME) ?: ""
                 RoutaVpnState.activeNodeName = nodeName
-                val current = RoutaVpnState.readVpnOptions(this)
-                RoutaVpnState.saveVpnOptions(
-                    this,
-                    current.perAppMode,
-                    current.perAppList,
-                    nodeName,
-                    current.language,
-                    current.proxyMode,
-                    current.notifyShowSpeed,
-                    current.notifyShowNode,
-                    current.clashApiPort,
-                    current.clashApiSecret,
-                )
+                RoutaVpnState.updateVpnOptions(this) { it.copy(nodeName = nodeName) }
                 if (RoutaVpnState.status == "connected") {
                     RoutaVpnState.update("connected")
                     mainHandler.post { onConnectedUi() }
@@ -377,7 +366,9 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 val perAppList = intent?.getStringArrayListExtra(EXTRA_PER_APP_LIST)
                     ?: opts.perAppList
                 RoutaVpnState.activeNodeName = nodeName
-                startForegroundCompat()
+                if (!startForegroundSafe()) {
+                    return START_NOT_STICKY
+                }
                 startVpnInternal(cfgPath, nodeName, perAppMode, perAppList)
                 return START_STICKY
             }
@@ -411,7 +402,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     private fun reloadVpnInternal(configPath: String, nodeName: String, perAppMode: String, perAppList: List<String>) {
         val existingServer = commandServer
         if (existingServer == null) {
-            startForegroundCompat()
+            if (!startForegroundSafe()) return
             startVpnInternal(configPath, nodeName, perAppMode, perAppList)
             return
         }
@@ -503,25 +494,18 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             "global" -> "direct"
             else -> "rule"
         }
-        RoutaVpnState.saveVpnOptions(
-            this,
-            current.perAppMode,
-            current.perAppList,
-            current.nodeName,
-            current.language,
-            nextMode,
-            current.notifyShowSpeed,
-            current.notifyShowNode,
-            current.clashApiPort,
-            current.clashApiSecret,
-        )
-        mainHandler.post { refreshNotification() }
 
-        // Apply the route switch once inside `:vpn` so even a swiped-away UI
-        // switches immediately and we never trigger duplicate hot reloads.
-        // Only ask the UI to recompile if returning to `rule` with no snapshot.
+        // Only persist `proxyMode` in `:vpn` when we can actually patch the
+        // running config. If returning to `rule` without a saved snapshot, ask
+        // the UI to recompile; if the UI process was killed by power saver,
+        // notification and core stay consistent on the current mode.
         val snapMissing =
             nextMode == "rule" && !RoutaVpnState.ruleRouteSnapshotFile(this).exists()
+        if (!snapMissing) {
+            RoutaVpnState.updateVpnOptions(this) { it.copy(proxyMode = nextMode) }
+            mainHandler.post { refreshNotification() }
+        }
+
         val intent = Intent(RoutaVpnState.ACTION_MODE_CHANGED).apply {
             setPackage(packageName)
             putExtra(RoutaVpnState.EXTRA_PROXY_MODE, nextMode)
@@ -1304,11 +1288,27 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             } else {
                 builder.setShowWhen(false)
             }
-            builder.setStyle(NotificationCompat.BigTextStyle().bigText("$content\n$modeLabel"))
+            if (content != modeLabel) {
+                builder.setStyle(NotificationCompat.BigTextStyle().bigText("$content\n$modeLabel"))
+            } else {
+                builder.setStyle(NotificationCompat.BigTextStyle().bigText(content))
+            }
         } else {
             builder.setShowWhen(false)
         }
         return builder.build()
+    }
+
+    private fun startForegroundSafe(): Boolean {
+        return try {
+            startForegroundCompat()
+            true
+        } catch (t: Throwable) {
+            Log.e(TAG, "Unable to enter foreground service", t)
+            RoutaVpnState.update("error", t.message ?: t.toString())
+            stopSelf()
+            false
+        }
     }
 
     private fun startForegroundCompat() {
@@ -1506,6 +1506,8 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     private fun stopTrafficMonitor(refresh: Boolean = false) {
         trafficGeneration++
         trafficConnecting = false
+        trafficStartRunnable?.let { mainHandler.removeCallbacks(it) }
+        trafficStartRunnable = null
         trafficNotifyRunnable?.let { mainHandler.removeCallbacks(it) }
         trafficNotifyRunnable = null
         trafficRetryRunnable?.let { mainHandler.removeCallbacks(it) }
@@ -1564,7 +1566,13 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     private fun onConnectedUi() {
         refreshNotification()
         // Give the core a moment to publish the Clash API before connecting.
-        mainHandler.postDelayed({ startTrafficMonitorIfNeeded() }, 700L)
+        trafficStartRunnable?.let { mainHandler.removeCallbacks(it) }
+        val runnable = Runnable {
+            trafficStartRunnable = null
+            startTrafficMonitorIfNeeded()
+        }
+        trafficStartRunnable = runnable
+        mainHandler.postDelayed(runnable, 700L)
     }
 
     private fun RoutePrefix.toIpPrefix(): IpPrefix {

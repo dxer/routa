@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,12 +23,13 @@ import '../state/app_ui_state.dart';
 Widget? buildRestorablePage(String name) {
   return switch (name) {
     'activity' => const ActivityPage(),
-    'settings/per-app' => const PerAppProxyPage(),
+    'settings/per-app' => Platform.isAndroid ? const PerAppProxyPage() : null,
     'settings/dns' => const DnsPage(),
     'settings/advanced-connection' => const AdvancedConnectionPage(),
     'settings/tailscale' => const TailscalePage(),
     'settings/appearance' => const AppearancePage(),
-    'settings/notifications' => const NotificationsPage(),
+    'settings/notifications' =>
+      Platform.isAndroid ? const NotificationsPage() : null,
     'settings/automation' => const AutomationPage(),
     'settings/backup-sync' => const BackupSyncPage(),
     'settings/updates-about' => const UpdatesAboutPage(),

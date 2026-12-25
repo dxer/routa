@@ -100,6 +100,17 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
   }
 
   void _loadFromOutbound(Map<String, dynamic> out) {
+    // Reset all fields first so keys removed in JSON mode do not linger.
+    _tls = false;
+    _insecure = false;
+    _sniCtrl.clear();
+    _transport = 'tcp';
+    _pathCtrl.clear();
+    _hostCtrl.clear();
+    _credCtrl.clear();
+    _extraCtrl.clear();
+    _addressCtrl.clear();
+
     _type = _nodeTypes.contains(out['type']) ? out['type'].toString() : 'vless';
     final tls = out['tls'];
     if (tls is Map) {
@@ -377,30 +388,40 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
     }
   }
 
-  void _syncFormFromJson() {
+  bool _syncFormFromJson() {
     try {
       final decoded = jsonDecode(_jsonCtrl.text);
-      if (decoded is Map) {
-        final map = Map<String, dynamic>.from(decoded);
-        final type = map['type'].toString();
-        _type = _nodeTypes.contains(type) ? type : _type;
-        _originalType = _type;
-        _originalOutbound = _deepCopyMap(map);
-        if (map['server'] != null) _serverCtrl.text = map['server'].toString();
-        if (map['server_port'] != null) _portCtrl.text = map['server_port'].toString();
-        if ((map['tag'] ?? '').toString().isNotEmpty && _nameCtrl.text.trim().isEmpty) {
-          _nameCtrl.text = map['tag'].toString();
-        }
-        _loadFromOutbound(map);
+      if (decoded is! Map) {
+        _error = context.l10n.invalid_json_arg0_2d098b(l10nArg('not an object'));
+        return false;
       }
-    } catch (_) {}
+      final map = Map<String, dynamic>.from(decoded);
+      final rawType = map['type']?.toString().trim().toLowerCase() ?? '';
+      if (rawType.isNotEmpty && !_nodeTypes.contains(rawType)) {
+        _error = context.l10n.unsupported_type_7fa2f2;
+        return false;
+      }
+      _type = rawType.isNotEmpty ? rawType : _type;
+      _originalType = _type;
+      _originalOutbound = _deepCopyMap(map);
+      _serverCtrl.text = (map['server'] ?? '').toString();
+      _portCtrl.text = map['server_port']?.toString() ?? '443';
+      if ((map['tag'] ?? '').toString().isNotEmpty && _nameCtrl.text.trim().isEmpty) {
+        _nameCtrl.text = map['tag'].toString();
+      }
+      _loadFromOutbound(map);
+      return true;
+    } catch (e) {
+      _error = context.l10n.invalid_json_arg0_2d098b(l10nArg(e));
+      return false;
+    }
   }
 
   void _toggleJsonMode() {
     setState(() {
       _error = null;
       if (_jsonMode) {
-        _syncFormFromJson();
+        if (!_syncFormFromJson()) return;
       } else {
         _syncJsonFromForm();
       }
@@ -579,54 +600,57 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final monoStyle = TextStyle(
       fontFamily: RoutaTheme.monoFont,
       fontSize: 13.5,
     );
     const gap = SizedBox(height: 12);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 4, 20, 18 + bottomInset),
-      child: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 8, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _editing
+                      ? context.l10n.edit_node_6b35b5
+                      : context.l10n.add_node_manually_a7d8f6,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.texts.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: _toggleJsonMode,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  foregroundColor: p.accent,
+                ),
+                child: Text(
+                  _jsonMode ? context.l10n.form_ae37a4 : 'JSON',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              IconButton(
+                tooltip: context.l10n.close_3d24bb,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: Icon(Icons.close_rounded, color: p.muted),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Text(
-                    _editing
-                        ? context.l10n.edit_node_6b35b5
-                        : context.l10n.add_node_manually_a7d8f6,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.texts.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _toggleJsonMode,
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    foregroundColor: p.accent,
-                  ),
-                  child: Text(
-                    _jsonMode ? context.l10n.form_ae37a4 : 'JSON',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-                IconButton(
-                  tooltip: context.l10n.close_3d24bb,
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(Icons.close_rounded, color: p.muted),
-                ),
-              ],
-            ),
-            gap,
             TextField(
               controller: _nameCtrl,
               textInputAction: TextInputAction.next,
@@ -781,62 +805,76 @@ class _NodeEditorSheetState extends ConsumerState<_NodeEditorSheet> {
                 ),
               ],
             ],
-            if (_error != null) ...[
-              gap,
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: p.danger.withValues(alpha: p.isDark ? 0.16 : 0.08),
-                  borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.error_outline_rounded,
-                      size: 18,
-                      color: p.danger,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _error!,
-                        style: TextStyle(
-                          color: p.danger,
-                          fontSize: 13,
-                          height: 1.35,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                RoutaButton(
-                  label: context.l10n.cancel_029402,
-                  variant: RoutaButtonVariant.ghost,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-                const SizedBox(width: 10),
-                RoutaButton(
-                  label: _editing
-                      ? context.l10n.save_7921fb
-                      : context.l10n.add_node_d81739,
-                  icon: Icons.check_rounded,
-                  onPressed: _save,
-                ),
               ],
             ),
-          ],
+          ),
         ),
-      ),
+        Container(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+          decoration: BoxDecoration(
+            color: p.surface,
+            border: Border(top: BorderSide(color: p.border)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_error != null) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.danger.withValues(alpha: p.isDark ? 0.16 : 0.08),
+                    borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.error_outline_rounded,
+                        size: 18,
+                        color: p.danger,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: TextStyle(
+                            color: p.danger,
+                            fontSize: 12.5,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  RoutaButton(
+                    label: context.l10n.cancel_029402,
+                    variant: RoutaButtonVariant.ghost,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                  const SizedBox(width: 10),
+                  RoutaButton(
+                    label: _editing
+                        ? context.l10n.save_7921fb
+                        : context.l10n.add_node_d81739,
+                    icon: Icons.check_rounded,
+                    onPressed: _save,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

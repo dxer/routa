@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,21 +16,27 @@ import 'routa_widgets.dart';
 
 /// Long-press detail drawer for a single node: protocol/TLS parameters,
 /// outbound JSON preview, latency test, copy link and set-as-exit actions.
-Future<void> showNodeDetailSheet(BuildContext context, ProxyNode node, {VoidCallback? onEdit}) {
+Future<void> showNodeDetailSheet(
+  BuildContext context,
+  ProxyNode node, {
+  VoidCallback? onEdit,
+  String? scope,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => _NodeDetailSheet(node: node, onEdit: onEdit),
+    builder: (_) => _NodeDetailSheet(node: node, onEdit: onEdit, scope: scope),
   );
 }
 
 class _NodeDetailSheet extends ConsumerWidget {
-  const _NodeDetailSheet({required this.node, this.onEdit});
+  const _NodeDetailSheet({required this.node, this.onEdit, this.scope});
 
   final ProxyNode node;
   final VoidCallback? onEdit;
+  final String? scope;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,14 +56,15 @@ class _NodeDetailSheet extends ConsumerWidget {
         : '—';
     final transportLabel = transport is Map ? (transport['type']?.toString() ?? '—') : '—';
     final sni = tls is Map ? (tls['server_name']?.toString() ?? node.server) : node.server;
-    final json = _pretty(outbound);
+    final json = prettyJson(outbound);
     final isManual = state.subscriptions.any(
       (s) => s.kind == SubscriptionKind.manual && s.nodes.any((n) => n.tag == node.tag),
     );
 
-    void copy(String text, String label) {
-      Clipboard.setData(ClipboardData(text: text));
+    Future<void> copy(String text, String label) async {
+      await Clipboard.setData(ClipboardData(text: text));
       hapticSelect();
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.copied_arg0_f87cbb(l10nArg(label)))),
       );
@@ -166,7 +175,7 @@ class _NodeDetailSheet extends ConsumerWidget {
                       expand: true,
                       onPressed: () {
                         hapticSelect();
-                        controller.selectTarget(node.tag);
+                        controller.selectTarget(node.tag, scope: scope);
                         Navigator.of(context).pop();
                       },
                     ),
@@ -258,55 +267,85 @@ class _NodeDetailSheet extends ConsumerWidget {
   }
 
   void _showQrDialog(BuildContext context, bool isZh) {
-    final data = (node.rawLink != null && node.rawLink!.isNotEmpty) ? node.rawLink! : prettyJson(node.outbound);
+    final data = (node.rawLink != null && node.rawLink!.isNotEmpty)
+        ? node.rawLink!
+        : jsonEncode(node.outbound);
     showDialog<void>(
       context: context,
       builder: (ctx) {
         final p = ctx.palette;
         return AlertDialog(
-          title: Text(context.l10n.share_node_9006dd, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  // QR needs an opaque white quiet zone for reliable scanning.
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
+          title: Text(ctx.l10n.share_node_9006dd, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    // QR needs an opaque white quiet zone for reliable scanning.
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
+                  ),
+                  child: QrImageView(
+                    data: data,
+                    size: 220,
+                    backgroundColor: Colors.white,
+                    errorStateBuilder: (ctx, error) => SizedBox(
+                      width: 220,
+                      height: 120,
+                      child: Center(
+                        child: Text(
+                          ctx.l10n.error_f24e19,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12.5, color: p.danger),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                child: QrImageView(
-                  data: data,
-                  size: 220,
-                  backgroundColor: Colors.white,
+                const SizedBox(height: 10),
+                Text(
+                  node.name,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.text),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                node.name,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.text),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                context.l10n.scan_from_routa_home_to_import_d9dc69,
-                style: TextStyle(fontSize: 11.5, color: p.muted),
-              ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  ctx.l10n.scan_from_routa_home_to_import_d9dc69,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11.5, color: p.muted),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: data));
-                if (ctx.mounted) Navigator.of(ctx).pop();
+                hapticSelect();
+                if (ctx.mounted) {
+                  Navigator.of(ctx).pop();
+                }
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        context.l10n.copied_arg0_f87cbb(
+                          l10nArg(context.l10n.qr_code_d1dfac),
+                        ),
+                      ),
+                    ),
+                  );
+                }
               },
-              child: Text(context.l10n.copy_51c518),
+              child: Text(ctx.l10n.copy_51c518),
             ),
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: Text(context.l10n.close_3d24bb),
+              child: Text(ctx.l10n.close_3d24bb),
             ),
           ],
         );
@@ -314,49 +353,6 @@ class _NodeDetailSheet extends ConsumerWidget {
     );
   }
 
-  static String _pretty(Map<String, dynamic> map) {
-    final buf = StringBuffer();
-    _write(buf, map, 0);
-    return buf.toString();
-  }
-
-  static void _write(StringBuffer buf, Object? value, int depth) {
-    final pad = '  ' * depth;
-    if (value is Map) {
-      buf.writeln('{');
-      final entries = value.entries.toList();
-      for (var i = 0; i < entries.length; i++) {
-        buf.write('$pad  "${entries[i].key}": ');
-        final v = entries[i].value;
-        if (v is Map || v is List) {
-          _write(buf, v, depth + 1);
-        } else {
-          buf.writeln('${_scalar(v)}${i == entries.length - 1 ? '' : ','}');
-        }
-      }
-      buf.write('$pad}');
-    } else if (value is List) {
-      buf.writeln('[');
-      for (var i = 0; i < value.length; i++) {
-        buf.write('$pad  ');
-        final v = value[i];
-        if (v is Map || v is List) {
-          _write(buf, v, depth + 1);
-        } else {
-          buf.writeln('${_scalar(v)}${i == value.length - 1 ? '' : ','}');
-        }
-      }
-      buf.write('$pad]');
-    } else {
-      buf.write(_scalar(value));
-    }
-  }
-
-  static String _scalar(Object? v) {
-    if (v == null) return 'null';
-    if (v is String) return '"${v.replaceAll('"', '\\"')}"';
-    return v.toString();
-  }
 }
 
 class _InfoRow extends StatelessWidget {

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,7 +41,9 @@ class AutomationPage extends ConsumerWidget {
               SettingRow(
                 icon: Icons.battery_saver_rounded,
                 title: context.l10n.power_saver_title_3a9c1d,
-                subtitle: context.l10n.power_saver_subtitle_8f4b2e,
+                subtitle: Platform.isAndroid
+                    ? context.l10n.power_saver_subtitle_8f4b2e
+                    : context.l10n.power_saver_subtitle_desktop,
                 trailing: Switch(
                   value: settings.powerSaver,
                   onChanged: (v) =>

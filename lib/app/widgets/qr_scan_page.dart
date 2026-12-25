@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -32,11 +33,13 @@ class _QrScanPageState extends State<QrScanPage> {
   }
 
   void _onDetect(BarcodeCapture capture) {
-    if (_handled) return;
+    if (_handled || !mounted) return;
     for (final barcode in capture.barcodes) {
       final value = barcode.rawValue?.trim();
       if (value != null && value.isNotEmpty) {
         _handled = true;
+        HapticFeedback.lightImpact();
+        _controller.stop();
         Navigator.of(context).pop(value);
         return;
       }
@@ -56,10 +59,12 @@ class _QrScanPageState extends State<QrScanPage> {
           ValueListenableBuilder<MobileScannerState>(
             valueListenable: _controller,
             builder: (context, state, _) {
+              final canToggle = state.isRunning &&
+                  state.torchState != TorchState.unavailable;
               final on = state.torchState == TorchState.on;
               return IconButton(
                 tooltip: context.l10n.flashlight_639cac,
-                onPressed: () => _controller.toggleTorch(),
+                onPressed: canToggle ? () => _controller.toggleTorch() : null,
                 icon: Icon(on ? Icons.flash_on_rounded : Icons.flash_off_rounded),
               );
             },
@@ -90,7 +95,13 @@ class _QrScanPageState extends State<QrScanPage> {
                       Text(
                         error.errorDetails?.message ?? '',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.white38, fontSize: 11),
+                        style: const TextStyle(color: Colors.white60, fontSize: 11.5),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton.tonalIcon(
+                        onPressed: () => _controller.start(),
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: Text(context.l10n.retry_303964),
                       ),
                     ],
                   ),
@@ -112,7 +123,7 @@ class _QrScanPageState extends State<QrScanPage> {
           Positioned(
             left: 24,
             right: 24,
-            bottom: 48,
+            bottom: 24 + MediaQuery.paddingOf(context).bottom,
             child: Text(
               context.l10n.point_at_a_subscription_or_node_qr_c_aea5b4,
               textAlign: TextAlign.center,

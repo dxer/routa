@@ -112,9 +112,11 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
   }
 
   Future<void> _exportBackup() async {
-    final ctrl = ref.read(appControllerProvider.notifier);
-    final content = ctrl.buildBackupJson();
+    if (_busy != null) return;
+    setState(() => _busy = 'export');
     try {
+      final ctrl = ref.read(appControllerProvider.notifier);
+      final content = ctrl.buildBackupJson();
       final saved = await LocalDialog.saveTextFile(
         suggestedName: 'routa-backup.json',
         content: content,
@@ -126,32 +128,43 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     } catch (e) {
       if (!mounted) return;
       _toast(L10n.current.export_failed_arg0_1d063b(l10nArg(e)));
+    } finally {
+      if (mounted) setState(() => _busy = null);
     }
   }
 
   Future<void> _importBackup() async {
+    if (_busy != null) return;
     if (!LocalDialog.supportsFilePicker) {
       await _openPasteBackup();
       return;
     }
-    final text = await LocalDialog.pickTextFileContent(
-      title: L10n.current.select_backup_7c4f23,
-    );
-    if (!mounted || text == null) return;
-    if (text.trim().isEmpty) {
-      _toast(L10n.current.the_selected_file_is_empty_23576a);
-      return;
-    }
-    final ok = await showConfirmDialog(
-      context,
-      title: L10n.current.restore_backup_0b7086,
-      message: L10n.current.current_configuration_will_be_replac_70e61c,
-      confirmLabel: L10n.current.restore_649524,
-      danger: true,
-    );
-    if (ok) {
-      await ref.read(appControllerProvider.notifier).importBackup(text);
-      _reloadSnapshots();
+    setState(() => _busy = 'import');
+    try {
+      final text = await LocalDialog.pickTextFileContent(
+        title: L10n.current.select_backup_7c4f23,
+      );
+      if (!mounted || text == null) return;
+      if (text.trim().isEmpty) {
+        _toast(L10n.current.the_selected_file_is_empty_23576a);
+        return;
+      }
+      final ok = await showConfirmDialog(
+        context,
+        title: L10n.current.restore_backup_0b7086,
+        message: L10n.current.current_configuration_will_be_replac_70e61c,
+        confirmLabel: L10n.current.restore_649524,
+        danger: true,
+      );
+      if (ok && mounted) {
+        await ref.read(appControllerProvider.notifier).importBackup(text);
+        if (mounted) _reloadSnapshots();
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _toast(L10n.current.invalid_backup_arg0_da7274(l10nArg(e)));
+    } finally {
+      if (mounted) setState(() => _busy = null);
     }
   }
 
@@ -177,7 +190,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       validate: (v) => validateHttpUrl(v, allowEmpty: true),
     );
     if (value == null || !mounted) return;
-    _update(settings.copyWith(webDavUrl: value.trim()));
+    _update(ref.read(appControllerProvider).settings.copyWith(webDavUrl: value.trim()));
   }
 
   Future<void> _editWebDavUsername(AppSettings settings) async {
@@ -188,7 +201,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       initial: settings.webDavUsername,
     );
     if (value == null || !mounted) return;
-    _update(settings.copyWith(webDavUsername: value.trim()));
+    _update(ref.read(appControllerProvider).settings.copyWith(webDavUsername: value.trim()));
   }
 
   Future<void> _editWebDavPassword(AppSettings settings) async {
@@ -198,9 +211,10 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       label: L10n.current.password_stored_locally_only_2a4b62,
       initial: settings.webDavPassword,
       obscureText: true,
+      trimResult: false,
     );
     if (result == null || !mounted) return;
-    _update(settings.copyWith(webDavPassword: result));
+    _update(ref.read(appControllerProvider).settings.copyWith(webDavPassword: result));
   }
 
   WebDavConfig _webDavConfig(AppSettings settings) => WebDavConfig(
@@ -242,6 +256,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
     return _runWebDav('upload', (client, settings) async {
       final ctrl = ref.read(appControllerProvider.notifier);
       await client.upload(ctrl.buildBackupJson());
+      if (!mounted) return;
       ctrl.updateSettings(
         ref
             .read(appControllerProvider)
@@ -256,18 +271,18 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
   Future<void> _restoreWebDav() {
     return _runWebDav('restore', (client, settings) async {
       final remote = await client.download();
+      if (!mounted) return;
       if (remote == null) {
         _toast(L10n.current.no_backup_file_exists_on_the_server_a12e72);
         return;
       }
       final summary = BackupService.summarize(remote);
       if (summary == null) throw BackupException('invalid_backup');
-      if (!mounted) return;
       final ok = await _confirmRemoteRestore(summary);
       if (ok != true || !mounted) return;
       final ctrl = ref.read(appControllerProvider.notifier);
       final restored = await ctrl.importBackup(remote);
-      if (restored) {
+      if (restored && mounted) {
         ctrl.updateSettings(
           ref
               .read(appControllerProvider)
@@ -297,8 +312,10 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       final ctrl = ref.read(appControllerProvider.notifier);
       final localPayload = ctrl.buildBackupJson();
       final remote = await client.download();
+      if (!mounted) return;
       if (remote == null) {
         await client.upload(localPayload);
+        if (!mounted) return;
         ctrl.updateSettings(
           ref
               .read(appControllerProvider)
@@ -337,6 +354,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
           );
         } else {
           await client.upload(localPayload);
+          if (!mounted) return;
           ctrl.updateSettings(
             ref
                 .read(appControllerProvider)
@@ -362,7 +380,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
       if (!mounted || choice == null || choice == _SyncChoice.cancel) return;
       if (choice == _SyncChoice.restoreRemote) {
         final restored = await ctrl.importBackup(remote);
-        if (restored) {
+        if (restored && mounted) {
           ctrl.updateSettings(
             ref
                 .read(appControllerProvider)
@@ -375,6 +393,7 @@ class _BackupSyncPageState extends ConsumerState<BackupSyncPage> {
         }
       } else {
         await client.upload(localPayload);
+        if (!mounted) return;
         ctrl.updateSettings(
           ref
               .read(appControllerProvider)
@@ -1243,9 +1262,8 @@ class _LanImportSheetState extends State<_LanImportSheet> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, 18 + bottomInset),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1275,12 +1293,22 @@ class _LanImportSheetState extends State<_LanImportSheet> {
                 icon: Icons.qr_code_scanner_rounded,
                 expand: true,
                 onPressed: () async {
+                  final navigator = Navigator.of(context);
                   final scanned = await scanQrCode(context);
-                  if (scanned != null &&
-                      scanned.trim().isNotEmpty &&
-                      context.mounted) {
-                    Navigator.of(context).pop(scanned.trim());
+                  if (!mounted || scanned == null) return;
+                  final trimmed = scanned.trim();
+                  if (trimmed.isEmpty) return;
+                  final uri = Uri.tryParse(trimmed);
+                  if (uri == null ||
+                      (uri.scheme != 'http' && uri.scheme != 'https') ||
+                      uri.host.isEmpty) {
+                    setState(() {
+                      _ctrl.text = trimmed;
+                      _error = L10n.current.enter_a_valid_http_s_url_38cf78;
+                    });
+                    return;
                   }
+                  navigator.pop(trimmed);
                 },
               ),
               const SizedBox(height: 12),

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -120,6 +122,16 @@ class _UpdatesAboutPageState extends ConsumerState<UpdatesAboutPage> {
               ),
             ],
           ),
+          if (Platform.isAndroid) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Text(
+                context.l10n.same_signature_update_hint,
+                style: TextStyle(fontSize: 12, color: p.muted),
+              ),
+            ),
+          ],
           const SizedBox(height: 20),
           SectionHeader(title: context.l10n.about_11b2a4),
           RoutaCard(
@@ -142,11 +154,13 @@ class _UpdatesAboutPageState extends ConsumerState<UpdatesAboutPage> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          RoutaPill(
-                            label: 'v${appVersionName ?? '1.0.0'}',
-                            color: p.accent,
-                            mono: true,
-                            fontSize: 10.5,
+                          Flexible(
+                            child: RoutaPill(
+                              label: 'v${appVersionName ?? '1.0.0'}',
+                              color: p.accent,
+                              mono: true,
+                              fontSize: 10.5,
+                            ),
                           ),
                         ],
                       ),

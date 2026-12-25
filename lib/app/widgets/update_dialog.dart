@@ -12,16 +12,18 @@ Future<void> showUpdateDialog(BuildContext context) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final controller = container.read(updateControllerProvider.notifier);
   final offered = container.read(updateControllerProvider).available?.version;
-  await showDialog<void>(
+  final dismissed = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
     builder: (_) => const _UpdateDialog(),
   );
   final st = container.read(updateControllerProvider);
-  if (offered != null &&
+  if (dismissed == true &&
+      offered != null &&
       st.available?.version == offered &&
       !st.downloading &&
-      !st.verifying) {
+      !st.verifying &&
+      st.downloadedPath == null) {
     controller.dismissUpdate();
   }
 }
@@ -40,8 +42,11 @@ class _UpdateDialog extends ConsumerWidget {
     final android = Platform.isAndroid;
 
     void close() {
-      controller.dismissUpdate();
-      Navigator.of(context).pop();
+      if (state.downloadedPath == null) {
+        Navigator.of(context).pop(true);
+      } else {
+        Navigator.of(context).pop(false);
+      }
     }
 
     final notes = info?.notes.trim() ?? '';
@@ -56,7 +61,7 @@ class _UpdateDialog extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+            padding: const EdgeInsets.all(20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -128,41 +133,56 @@ class _UpdateDialog extends ConsumerWidget {
                       children: [
                         Icon(Icons.swap_vert_rounded, size: 16, color: p.muted),
                         const SizedBox(width: 8),
-                        Text(
-                          'v${state.currentVersion!.name}',
-                          style: TextStyle(
-                            fontFamily: RoutaTheme.monoFont,
-                            fontFeatures: RoutaTheme.tabular,
-                            fontSize: 12.5,
-                            color: p.textSecondary,
+                        Flexible(
+                          child: Text(
+                            'v${state.currentVersion!.name}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: RoutaTheme.monoFont,
+                              fontFeatures: RoutaTheme.tabular,
+                              fontSize: 12.5,
+                              color: p.textSecondary,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Icon(
                           Icons.arrow_forward_rounded,
                           size: 14,
                           color: p.muted,
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'v${info.version}',
-                          style: TextStyle(
-                            fontFamily: RoutaTheme.monoFont,
-                            fontFeatures: RoutaTheme.tabular,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: p.accent,
-                          ),
-                        ),
-                        if (info.sizeBytes != null) ...[
-                          const Spacer(),
-                          Text(
-                            formatBytes(info.sizeBytes!),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'v${info.version}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontFamily: RoutaTheme.monoFont,
                               fontFeatures: RoutaTheme.tabular,
-                              fontSize: 11.5,
-                              color: p.muted,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: p.accent,
+                            ),
+                          ),
+                        ),
+                        if (info.sizeBytes != null) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                formatBytes(info.sizeBytes!),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: RoutaTheme.monoFont,
+                                  fontFeatures: RoutaTheme.tabular,
+                                  fontSize: 11.5,
+                                  color: p.muted,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -217,20 +237,29 @@ class _UpdateDialog extends ConsumerWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Text(
-                        context.l10n.downloading_ada843,
-                        style: TextStyle(fontSize: 12, color: p.textSecondary),
+                      Flexible(
+                        child: Text(
+                          context.l10n.downloading_ada843,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: p.textSecondary),
+                        ),
                       ),
-                      const Spacer(),
-                      Text(
-                        state.total != null && state.total! > 0
-                            ? '${formatBytes(state.received)} / ${formatBytes(state.total!)} · ${(state.received * 100 / state.total!).clamp(0, 100).round()}%'
-                            : formatBytes(state.received),
-                        style: TextStyle(
-                          fontFamily: RoutaTheme.monoFont,
-                          fontFeatures: RoutaTheme.tabular,
-                          fontSize: 11.5,
-                          color: p.muted,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          state.total != null && state.total! > 0
+                              ? '${formatBytes(state.received)} / ${formatBytes(state.total!)} · ${(state.received * 100 / state.total!).clamp(0, 100).round()}%'
+                              : formatBytes(state.received),
+                          textAlign: TextAlign.end,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: RoutaTheme.monoFont,
+                            fontFeatures: RoutaTheme.tabular,
+                            fontSize: 11.5,
+                            color: p.muted,
+                          ),
                         ),
                       ),
                     ],
@@ -249,11 +278,15 @@ class _UpdateDialog extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 9),
-                      Text(
-                        context.l10n.verifying_package_eea0ec,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: p.textSecondary,
+                      Expanded(
+                        child: Text(
+                          context.l10n.verifying_package_eea0ec,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: p.textSecondary,
+                          ),
                         ),
                       ),
                     ],

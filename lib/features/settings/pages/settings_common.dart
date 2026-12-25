@@ -84,6 +84,7 @@ Future<String?> showSettingsTextPage({
   int maxLines = 1,
   TextInputType? keyboardType,
   bool obscureText = false,
+  bool trimResult = true,
 }) {
   return Navigator.of(context).push<String>(
     MaterialPageRoute(
@@ -97,6 +98,7 @@ Future<String?> showSettingsTextPage({
         maxLines: maxLines,
         keyboardType: keyboardType,
         obscureText: obscureText,
+        trimResult: trimResult,
       ),
     ),
   );
@@ -113,6 +115,7 @@ class _SettingsTextPage extends StatefulWidget {
     this.maxLines = 1,
     this.keyboardType,
     this.obscureText = false,
+    this.trimResult = true,
   });
 
   final String title;
@@ -124,6 +127,7 @@ class _SettingsTextPage extends StatefulWidget {
   final int maxLines;
   final TextInputType? keyboardType;
   final bool obscureText;
+  final bool trimResult;
 
   @override
   State<_SettingsTextPage> createState() => _SettingsTextPageState();
@@ -146,7 +150,7 @@ class _SettingsTextPageState extends State<_SettingsTextPage> {
   }
 
   void _save() {
-    final value = _ctrl.text.trim();
+    final value = widget.trimResult ? _ctrl.text.trim() : _ctrl.text;
     final error = widget.validate?.call(value);
     if (error != null && error.isNotEmpty) {
       setState(() => _error = error);

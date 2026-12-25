@@ -53,13 +53,17 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
     if (_mode == 0) {
       final url = _urlCtrl.text.trim();
       if (url.isEmpty) {
-        setState(() => _busy = false);
+        setState(() {
+          _busy = false;
+          _headersError = context.l10n.cannot_be_empty_fedf41;
+        });
         return;
       }
       final parsed = SubscriptionFetcher.parseHeaders(_headersCtrl.text);
       if (parsed.badLine != null) {
         setState(() {
           _busy = false;
+          _advanced = true;
           _headersError = context.l10n.header_line_arg0_must_be_key_value_573757(l10nArg(parsed.badLine));
         });
         return;
@@ -98,29 +102,38 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final importing = ref.watch(appControllerProvider.select((s) => s.importing));
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 18 + bottomInset),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 8, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  context.l10n.add_subscription_6c35d6,
+                  style: context.texts.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: context.l10n.close_3d24bb,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: Icon(Icons.close_rounded, color: p.muted),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(20, 2, 20, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Text(context.l10n.add_subscription_6c35d6, style: context.texts.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
-                ),
-                IconButton(
-                  tooltip: context.l10n.close_3d24bb,
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(Icons.close_rounded, color: p.muted),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _ModeTabs(
+                _ModeTabs(
               mode: _mode,
               onChanged: (i) => setState(() => _mode = i),
               labels: [context.l10n.url_a78d26, context.l10n.paste_file_9f4016],
@@ -172,7 +185,7 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
                     hintText: 'X-Token: ...\nReferer: https://...',
                   ),
                 ),
-                if (_headersError != null) ...[
+                if (_headersError != null && !_advanced) ...[
                   const SizedBox(height: 6),
                   Text(_headersError!, style: TextStyle(fontSize: 12, color: p.danger)),
                 ],
@@ -214,26 +227,34 @@ class _AddSubscriptionSheetState extends ConsumerState<_AddSubscriptionSheet> {
               context.l10n.base64_sing_box_clash_provider_vless_0e3edf,
               style: TextStyle(fontSize: 11.5, color: p.muted),
             ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                RoutaButton(
-                  label: context.l10n.cancel_029402,
-                  variant: RoutaButtonVariant.ghost,
-                  onPressed: _busy ? null : () => Navigator.of(context).pop(),
-                ),
-                const SizedBox(width: 8),
-                RoutaButton(
-                  label: context.l10n.import_2b96bb,
-                  busy: _busy || importing,
-                  onPressed: _busy ? null : _submit,
-                ),
               ],
             ),
-          ],
+          ),
         ),
-      ),
+        Container(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+          decoration: BoxDecoration(
+            color: p.surface,
+            border: Border(top: BorderSide(color: p.border)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              RoutaButton(
+                label: context.l10n.cancel_029402,
+                variant: RoutaButtonVariant.ghost,
+                onPressed: _busy ? null : () => Navigator.of(context).pop(),
+              ),
+              const SizedBox(width: 8),
+              RoutaButton(
+                label: context.l10n.import_2b96bb,
+                busy: _busy || importing,
+                onPressed: _busy ? null : _submit,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

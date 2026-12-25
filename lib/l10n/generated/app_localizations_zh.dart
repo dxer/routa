@@ -2126,7 +2126,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get auto_214d40 => '自动';
+  String get auto_214d40 => '规则';
 
   @override
   String get auto_select_ee3d97 => '自动优选';
@@ -2135,7 +2135,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get auto_select_urltest_533009 => '自动优选 (URLTest)';
 
   @override
-  String get automation_8d960c => '自动化';
+  String get automation_8d960c => '启动与省电';
 
   @override
   String get power_saver_section_5e2a1c => '省电';
@@ -2882,4 +2882,37 @@ class AppLocalizationsZh extends AppLocalizations {
   ) {
     return '$arg0 个订阅 · $arg1 个节点 · $arg2 条自定义规则';
   }
+
+  @override
+  String get same_signature_update_hint => 'Android 覆盖更新需使用与当前安装包相同的签名';
+
+  @override
+  String get notifications_disabled_title => '通知权限已关闭';
+
+  @override
+  String get notifications_disabled_subtitle => '点此前往系统设置开启，以显示实时速率与快捷操作';
+
+  @override
+  String get system_notification_settings => '系统通知设置';
+
+  @override
+  String get power_saver_subtitle_desktop => '非连接/活动页和后台时停止实时遥测与日志流，降低轮询频率';
+
+  @override
+  String get confirm_close_all_connections => '确认关闭当前所有活跃连接？';
+
+  @override
+  String get confirm_clear_history => '确认清空所有连接历史记录？';
+
+  @override
+  String get confirm_clear_logs => '确认清空所有日志？';
+
+  @override
+  String get confirm_delete_custom_rule => '确认删除这条自定义规则？';
+
+  @override
+  String get core_redetected => '已重新检测内核';
+
+  @override
+  String get export_diagnostic_logs_title => '导出诊断日志';
 }

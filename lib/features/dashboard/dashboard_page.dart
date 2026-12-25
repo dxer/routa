@@ -45,6 +45,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _checkClipboard();
       _syncMemorySampler(forceRefresh: true);
     });
@@ -268,41 +269,80 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     if (!wide) {
       return LayoutBuilder(
         builder: (context, constraints) {
-          const verticalPadding = 6.0 + 16.0;
-          final minHeight = math.max(
-            0.0,
-            constraints.maxHeight - verticalPadding,
-          );
-          final column = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ...header,
-              if (!hasNodes) ...[
-                const _EmptyOnboardingCard(),
-                const SizedBox(height: 14),
-              ],
-              Expanded(flex: 5, child: trafficCard),
-              const SizedBox(height: 8),
-              Expanded(flex: 4, child: networkCard),
-              const SizedBox(height: 8),
-              Expanded(flex: 3, child: metrics),
-              const SizedBox(height: 8),
-              modeCard,
-              const SizedBox(height: 6),
-              lineCard,
-              const SizedBox(height: 12),
-              const HomeVpnSwitch(),
-            ],
-          );
+          final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+          final fillScreen =
+              constraints.maxHeight >= 660 &&
+              textScale < 1.3 &&
+              hasNodes &&
+              banners.isEmpty;
+          final spacious = fillScreen && constraints.maxHeight >= 760;
+          final cardGap = spacious ? 10.0 : 8.0;
+          if (fillScreen) {
+            return SizedBox(
+              height: constraints.maxHeight,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(hPad, 6, hPad, 16),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ...header,
+                        Expanded(
+                          child: _TrafficCard(
+                            active: widget.active,
+                            expandChart: true,
+                            spacious: spacious,
+                          ),
+                        ),
+                        SizedBox(height: cardGap),
+                        _NetworkCard(spacious: spacious),
+                        SizedBox(height: cardGap),
+                        _MetricsRow(
+                          active: widget.active,
+                          onOpenActivity: _openActivity,
+                          spacious: spacious,
+                        ),
+                        SizedBox(height: cardGap),
+                        modeCard,
+                        const SizedBox(height: 6),
+                        lineCard,
+                        const SizedBox(height: 12),
+                        const HomeVpnSwitch(),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }
           return SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(hPad, 6, hPad, 16),
             child: Center(
               child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: 760,
-                  minHeight: minHeight,
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...header,
+                    if (!hasNodes) ...[
+                      const _EmptyOnboardingCard(),
+                      const SizedBox(height: 14),
+                    ],
+                    trafficCard,
+                    const SizedBox(height: 8),
+                    networkCard,
+                    const SizedBox(height: 8),
+                    metrics,
+                    const SizedBox(height: 8),
+                    modeCard,
+                    const SizedBox(height: 6),
+                    lineCard,
+                    const SizedBox(height: 12),
+                    const HomeVpnSwitch(),
+                  ],
                 ),
-                child: IntrinsicHeight(child: column),
               ),
             ),
           );
@@ -571,9 +611,15 @@ class _EmptyOnboardingCard extends ConsumerWidget {
 // -----------------------------------------------------------------------------
 
 class _TrafficCard extends ConsumerWidget {
-  const _TrafficCard({required this.active});
+  const _TrafficCard({
+    required this.active,
+    this.expandChart = false,
+    this.spacious = false,
+  });
 
   final bool active;
+  final bool expandChart;
+  final bool spacious;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -606,8 +652,34 @@ class _TrafficCard extends ConsumerWidget {
     final downParts = splitSpeedParts(down);
     final upParts = splitSpeedParts(up);
 
+    final chartWidget = ExcludeSemantics(
+      child: RepaintBoundary(
+        child: Container(
+          decoration: BoxDecoration(
+            color: p.surfaceAlt.withValues(alpha: p.isDark ? 0.45 : 0.65),
+            borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: CustomPaint(
+            painter: _TrafficSparklinePainter(
+              values: [
+                for (final point in snapshot.traffic)
+                  (point.down + point.up).toDouble(),
+              ],
+              color: p.accent,
+            ),
+          ),
+        ),
+      ),
+    );
+
     return RoutaCard(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+      padding: EdgeInsets.fromLTRB(
+        14,
+        spacious ? 14 : 10,
+        14,
+        spacious ? 12 : 10,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -632,33 +704,13 @@ class _TrafficCard extends ConsumerWidget {
                 ),
               ),
               if (!connected)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Text(
-                    context.l10n.disconnected_2bdc29,
-                    style: TextStyle(fontSize: 11.5, color: p.muted),
-                  ),
+                Text(
+                  context.l10n.disconnected_2bdc29,
+                  style: TextStyle(fontSize: 11.5, color: p.muted),
                 ),
-              ExcludeSemantics(
-                child: RepaintBoundary(
-                  child: SizedBox(
-                    width: 52,
-                    height: 20,
-                    child: CustomPaint(
-                      painter: _TrafficSparklinePainter(
-                        values: [
-                          for (final point in snapshot.traffic)
-                            (point.down + point.up).toDouble(),
-                        ],
-                        color: p.accent,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: spacious ? 12 : 8),
           Row(
             children: [
               Expanded(
@@ -669,7 +721,7 @@ class _TrafficCard extends ConsumerWidget {
                   unit: downParts.unit,
                   accentColor: p.textSecondary,
                   valueColor: p.text,
-                  numberSize: 22,
+                  numberSize: spacious ? 25 : 22,
                 ),
               ),
               const SizedBox(width: 14),
@@ -681,17 +733,27 @@ class _TrafficCard extends ConsumerWidget {
                   unit: upParts.unit,
                   accentColor: p.textSecondary,
                   valueColor: p.text,
-                  numberSize: 22,
+                  numberSize: spacious ? 25 : 22,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: spacious ? 12 : 8),
+          if (expandChart)
+            Expanded(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: chartWidget,
+              ),
+            )
+          else
+            SizedBox(height: 54, child: chartWidget),
+          SizedBox(height: spacious ? 12 : 8),
           Divider(
             height: 1,
             color: p.border.withValues(alpha: p.isDark ? 0.6 : 0.65),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: spacious ? 10 : 6),
           Row(
             children: [
               _TrafficRing(
@@ -824,7 +886,9 @@ class _TrafficRingPainter extends CustomPainter {
 }
 
 class _NetworkCard extends ConsumerStatefulWidget {
-  const _NetworkCard();
+  const _NetworkCard({this.spacious = false});
+
+  final bool spacious;
 
   @override
   ConsumerState<_NetworkCard> createState() => _NetworkCardState();
@@ -877,12 +941,19 @@ class _NetworkCardState extends ConsumerState<_NetworkCard> {
     final city = exit?['city']?.toString() ?? '';
     final isp = exit?['isp']?.toString() ?? '';
     final countryCode = exit?['countryCode']?.toString();
-    final regionText = hasExit
-        ? '${_flagEmoji(countryCode)} ${[country, city, isp].where((e) => e.isNotEmpty).join(' · ')}'
+    final regionParts = [country, city, isp].where((e) => e.isNotEmpty).join(' · ');
+    final flag = _flagEmoji(countryCode);
+    final regionText = hasExit && (flag.isNotEmpty || regionParts.isNotEmpty)
+        ? [if (flag.isNotEmpty) flag, if (regionParts.isNotEmpty) regionParts].join(' ')
         : '';
 
     return RoutaCard(
-      padding: const EdgeInsets.fromLTRB(12, 4, 6, 6),
+      padding: EdgeInsets.fromLTRB(
+        14,
+        widget.spacious ? 6 : 4,
+        6,
+        widget.spacious ? 12 : 8,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -964,7 +1035,7 @@ class _NetworkCardState extends ConsumerState<_NetworkCard> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontSize: 19,
+                                        fontSize: widget.spacious ? 21 : 19,
                                         height: 1.15,
                                         fontWeight: FontWeight.w600,
                                         fontFamily: RoutaTheme.monoFont,
@@ -1113,19 +1184,23 @@ class _MetricsRow extends StatelessWidget {
   const _MetricsRow({
     required this.active,
     required this.onOpenActivity,
+    this.spacious = false,
   });
 
   final bool active;
   final VoidCallback onOpenActivity;
+  final bool spacious;
 
   @override
   Widget build(BuildContext context) {
     final activeCard = _ActiveConnectionsCard(
       active: active,
       onOpenActivity: onOpenActivity,
+      spacious: spacious,
     );
-    const memoryCard = _MemoryCard();
-    if (MediaQuery.sizeOf(context).width < 332) {
+    final memoryCard = _MemoryCard(spacious: spacious);
+    if (MediaQuery.sizeOf(context).width < 332 ||
+        MediaQuery.textScalerOf(context).scale(1.0) >= 1.3) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1141,7 +1216,7 @@ class _MetricsRow extends StatelessWidget {
         children: [
           Expanded(child: activeCard),
           const SizedBox(width: 12),
-          const Expanded(child: _MemoryCard()),
+          Expanded(child: memoryCard),
         ],
       ),
     );
@@ -1152,10 +1227,12 @@ class _ActiveConnectionsCard extends ConsumerWidget {
   const _ActiveConnectionsCard({
     required this.active,
     required this.onOpenActivity,
+    this.spacious = false,
   });
 
   final bool active;
   final VoidCallback onOpenActivity;
+  final bool spacious;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1200,11 +1277,11 @@ class _ActiveConnectionsCard extends ConsumerWidget {
           })();
 
     return RoutaCard(
-      padding: const EdgeInsets.all(10),
+      padding: EdgeInsets.all(spacious ? 14 : 11),
       onTap: showEntry ? onOpenActivity : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
             children: [
@@ -1228,27 +1305,33 @@ class _ActiveConnectionsCard extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            connected ? '${counts.total}' : '--',
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 23,
-              height: 1.1,
-              fontWeight: FontWeight.w500,
-              letterSpacing: -0.3,
-              fontFeatures: RoutaTheme.tabular,
-              color: p.text,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            connected
-                ? 'TCP ${counts.tcp} · UDP ${counts.udp}'
-                : context.l10n.disconnected_2bdc29,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: p.textSecondary),
+          SizedBox(height: spacious ? 14 : 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                connected ? '${counts.total}' : '--',
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: spacious ? 26 : 23,
+                  height: 1.1,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: -0.3,
+                  fontFeatures: RoutaTheme.tabular,
+                  color: p.text,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                connected
+                    ? 'TCP ${counts.tcp} · UDP ${counts.udp}'
+                    : context.l10n.disconnected_2bdc29,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: p.textSecondary),
+              ),
+            ],
           ),
         ],
       ),
@@ -1257,7 +1340,9 @@ class _ActiveConnectionsCard extends ConsumerWidget {
 }
 
 class _MemoryCard extends ConsumerWidget {
-  const _MemoryCard();
+  const _MemoryCard({this.spacious = false});
+
+  final bool spacious;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1286,10 +1371,10 @@ class _MemoryCard extends ConsumerWidget {
         : '--';
 
     return RoutaCard(
-      padding: const EdgeInsets.all(10),
+      padding: EdgeInsets.all(spacious ? 14 : 11),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
             children: [
@@ -1313,45 +1398,51 @@ class _MemoryCard extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+          SizedBox(height: spacious ? 14 : 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Flexible(
-                child: Text(
-                  primary?.number ?? '--',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 23,
-                    height: 1.1,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: -0.3,
-                    fontFeatures: RoutaTheme.tabular,
-                    color: p.text,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Flexible(
+                    child: Text(
+                      primary?.number ?? '--',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: spacious ? 26 : 23,
+                        height: 1.1,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: -0.3,
+                        fontFeatures: RoutaTheme.tabular,
+                        color: p.text,
+                      ),
+                    ),
                   ),
-                ),
+                  if (primary != null) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      primary.unit,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: p.textSecondary,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              if (primary != null) ...[
-                const SizedBox(width: 4),
-                Text(
-                  primary.unit,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: p.textSecondary,
-                  ),
-                ),
-              ],
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: p.textSecondary),
+              ),
             ],
-          ),
-          const SizedBox(height: 1),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11.5, color: p.textSecondary),
           ),
         ],
       ),
@@ -2005,11 +2096,16 @@ class _TrafficSparklinePainter extends CustomPainter {
       if (v > maxValue) maxValue = v;
     }
     if (recent.length < 2 || maxValue <= 0) {
+      final baselineY = size.height >= 40 ? size.height - 10 : midY;
       final line = Paint()
         ..color = color.withValues(alpha: 0.28)
         ..strokeWidth = 1.4
         ..strokeCap = StrokeCap.round;
-      canvas.drawLine(Offset(0, midY), Offset(size.width, midY), line);
+      canvas.drawLine(
+        Offset(6, baselineY),
+        Offset(size.width - 6, baselineY),
+        line,
+      );
       return;
     }
     const minScale = 16 * 1024.0;

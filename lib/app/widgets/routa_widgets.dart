@@ -65,26 +65,34 @@ class RoutaCard extends StatelessWidget {
     final p = context.palette;
     final radius = borderRadius ?? BorderRadius.circular(RoutaTheme.radiusLg);
     if (gradient != null) {
-      final decorated = Container(
-        padding: padding,
-        clipBehavior: clipBehavior,
-        decoration: BoxDecoration(
-          gradient: gradient,
-          borderRadius: radius,
-          border: border,
-        ),
-        child: child,
-      );
-      if (onTap == null) return decorated;
+      if (onTap == null) {
+        return Container(
+          padding: padding,
+          clipBehavior: clipBehavior,
+          decoration: BoxDecoration(
+            gradient: gradient,
+            borderRadius: radius,
+            border: border,
+          ),
+          child: child,
+        );
+      }
       return Material(
         color: Colors.transparent,
         borderRadius: radius,
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onTap,
-          hoverColor: p.accent.withValues(alpha: p.isDark ? 0.06 : 0.03),
-          child: decorated,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: gradient,
+            borderRadius: radius,
+            border: border,
+          ),
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            hoverColor: p.accent.withValues(alpha: p.isDark ? 0.06 : 0.03),
+            child: Padding(padding: padding, child: child),
+          ),
         ),
       );
     }
@@ -183,61 +191,79 @@ class RoutaSubpageScaffold extends StatelessWidget {
     return Scaffold(
       backgroundColor: p.bg,
       resizeToAvoidBottomInset: resizeToAvoidBottomInset,
-      body: SafeArea(
-        bottom: bottom == null,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 8, 8, 4),
-                  child: Row(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SafeArea(
+              bottom: bottom == null,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: maxWidth),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      IconButton(
-                        tooltip: MaterialLocalizations.of(context)
-                            .backButtonTooltip,
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: Icon(Icons.arrow_back_rounded, color: p.text),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.texts.headlineSmall?.copyWith(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w600,
-                          ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 8, 8, 4),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              tooltip: MaterialLocalizations.of(context)
+                                  .backButtonTooltip,
+                              onPressed: () =>
+                                  Navigator.of(context).maybePop(),
+                              icon: Icon(
+                                Icons.arrow_back_rounded,
+                                color: p.text,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.texts.headlineSmall?.copyWith(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            if (actions.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: actions,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
-                      if (actions.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        Row(mainAxisSize: MainAxisSize.min, children: actions),
-                      ],
+                      Expanded(child: child),
                     ],
                   ),
                 ),
-                Expanded(child: child),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
-      bottomNavigationBar: bottom == null
-          ? null
-          : ColoredBox(
+          if (bottom != null)
+            ColoredBox(
               color: p.surface,
               child: SafeArea(
                 top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                  child: bottom,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxWidth),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                      child: bottom,
+                    ),
+                  ),
                 ),
               ),
             ),
+        ],
+      ),
     );
   }
 }
@@ -740,7 +766,7 @@ class RoutaButton extends StatelessWidget {
     );
     final style = ButtonStyle(
       shape: const WidgetStatePropertyAll(StadiumBorder()),
-      minimumSize: WidgetStatePropertyAll(Size(0, compact ? 40 : 48)),
+      minimumSize: WidgetStatePropertyAll(Size(0, compact ? 44 : 48)),
       padding: WidgetStatePropertyAll(
         EdgeInsets.symmetric(
           horizontal: compact ? 16 : 24,
@@ -817,7 +843,7 @@ class LatencyProbeButton extends StatefulWidget {
     super.key,
     required this.tooltip,
     required this.onTest,
-    this.size = 36,
+    this.size = 40,
   });
 
   final String tooltip;

@@ -266,6 +266,26 @@ class AndroidVpnChannel {
   /// When enabled, the Android UI process is released shortly after the app
   /// goes to the background while VPN is connected; the `:vpn` process and
   /// tunnel keep running.
+  static Future<bool> areNotificationsEnabled() async {
+    if (!isSupported) return true;
+    try {
+      return await _method.invokeMethod<bool>('areNotificationsEnabled') ??
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<bool> openNotificationSettings() async {
+    if (!isSupported) return false;
+    try {
+      return await _method.invokeMethod<bool>('openNotificationSettings') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> setBackgroundRelease(bool enabled) async {
     if (!isSupported) return;
     try {
@@ -277,11 +297,7 @@ class AndroidVpnChannel {
 
   static Future<String?> pickTextFile() async {
     if (!isSupported) return null;
-    try {
-      return await _method.invokeMethod<String>('pickTextFile');
-    } catch (_) {
-      return null;
-    }
+    return _method.invokeMethod<String>('pickTextFile');
   }
 
   static Future<String?> saveTextFile({
@@ -289,14 +305,10 @@ class AndroidVpnChannel {
     required String content,
   }) async {
     if (!isSupported) return null;
-    try {
-      return await _method.invokeMethod<String>('saveTextFile', {
-        'suggestedName': suggestedName,
-        'content': content,
-      });
-    } catch (_) {
-      return null;
-    }
+    return _method.invokeMethod<String>('saveTextFile', {
+      'suggestedName': suggestedName,
+      'content': content,
+    });
   }
 
   static Future<AndroidVpnStatus> getStatus() async {

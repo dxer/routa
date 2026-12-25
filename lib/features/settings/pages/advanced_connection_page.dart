@@ -40,9 +40,11 @@ class AdvancedConnectionPage extends ConsumerWidget {
           return null;
         },
       );
-      if (value == null) return;
+      if (value == null || !context.mounted) return;
       final parsed = int.tryParse(value.trim());
-      if (parsed != null) update(settings.copyWith(tunMtu: parsed));
+      if (parsed != null) {
+        update(ref.read(appControllerProvider).settings.copyWith(tunMtu: parsed));
+      }
     }
 
     void openDelayUrls() {
@@ -67,7 +69,7 @@ class AdvancedConnectionPage extends ConsumerWidget {
         SettingRow(
           icon: Icons.gpp_maybe_outlined,
           title: context.l10n.strict_route_cd6e67,
-          subtitle: context.l10n.prevent_apps_from_bypassing_the_vpn_46d686,
+          subtitle: '${context.l10n.prevent_apps_from_bypassing_the_vpn_46d686} · ${context.l10n.restarts_the_vpn_connection_when_cha_76cf87}',
           trailing: Switch(
             value: settings.tunStrictRoute,
             onChanged: (v) => update(settings.copyWith(tunStrictRoute: v)),
@@ -185,7 +187,9 @@ class AdvancedConnectionPage extends ConsumerWidget {
                   min: 1024,
                   max: 65535,
                   mustDifferFrom: settings.clashApiPort,
-                  onSaved: (v) => update(settings.copyWith(mixedPort: v)),
+                  onSaved: (v) => update(
+                    ref.read(appControllerProvider).settings.copyWith(mixedPort: v),
+                  ),
                 ),
                 trailing: MonoValue('${settings.mixedPort}'),
               ),
@@ -199,7 +203,9 @@ class AdvancedConnectionPage extends ConsumerWidget {
                   min: 1024,
                   max: 65535,
                   mustDifferFrom: settings.mixedPort,
-                  onSaved: (v) => update(settings.copyWith(clashApiPort: v)),
+                  onSaved: (v) => update(
+                    ref.read(appControllerProvider).settings.copyWith(clashApiPort: v),
+                  ),
                 ),
                 trailing: MonoValue('${settings.clashApiPort}'),
               ),
@@ -291,14 +297,18 @@ class DelayTestUrlsPage extends ConsumerWidget {
         keyboardType: TextInputType.url,
         validate: (v) => validateHttpUrl(v),
       );
-      if (value == null) return;
+      if (value == null || !context.mounted) return;
       final url = value.trim();
-      final exists = urls.contains(url);
-      final next = List<String>.of(urls);
+      final latest = ref.read(appControllerProvider).settings;
+      final latestUrls = latest.delayTestUrls.contains(latest.delayTestUrl)
+          ? latest.delayTestUrls
+          : <String>[latest.delayTestUrl, ...latest.delayTestUrls];
+      final exists = latestUrls.contains(url);
+      final next = List<String>.of(latestUrls);
       if (!exists) next.add(url);
       updateSettings(
         ref,
-        settings.copyWith(delayTestUrls: next, delayTestUrl: url),
+        latest.copyWith(delayTestUrls: next, delayTestUrl: url),
       );
       if (context.mounted) {
         showSettingsSnack(

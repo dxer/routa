@@ -94,6 +94,12 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
       );
       _refreshRuleSetAvailability();
       _persist();
+      _engine.setPowerSaver(sanitized.powerSaver);
+      if (Platform.isAndroid) {
+        unawaited(AndroidVpnChannel.setBackgroundRelease(sanitized.powerSaver));
+      }
+      _syncMonitoringDesired();
+      _ensureAutoUpdateTimer();
       _notify(_l10n.configuration_restored_from_backup_b59ed4);
       unawaited(_prefetchMissingRuleSets());
       return true;

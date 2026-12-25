@@ -35,24 +35,26 @@ Future<bool> showConfirmDialog(
       ),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
-        child: Text(
-          message,
-          style: ctx.texts.bodyMedium?.copyWith(
-            color: p.textSecondary,
-            height: 1.55,
+        child: SingleChildScrollView(
+          child: Text(
+            message,
+            style: ctx.texts.bodyMedium?.copyWith(
+              color: p.textSecondary,
+              height: 1.55,
+            ),
           ),
         ),
       ),
       actions: [
         RoutaButton(
-          label: context.l10n.cancel_029402,
+          label: ctx.l10n.cancel_029402,
           variant: RoutaButtonVariant.ghost,
           compact: true,
           onPressed: () => Navigator.of(ctx).pop(false),
         ),
         const SizedBox(width: 6),
         RoutaButton(
-          label: confirmLabel ?? (context.l10n.confirm_c9299f),
+          label: confirmLabel ?? (ctx.l10n.confirm_c9299f),
           variant: danger
               ? RoutaButtonVariant.danger
               : RoutaButtonVariant.primary,
@@ -242,7 +244,6 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
     final nodes = state.enabledNodes;
     final regions = state.availableRegions;
     final q = _query.trim().toLowerCase();
-    final height = MediaQuery.of(context).size.height * 0.72;
 
     Widget option(
       RouteTarget target,
@@ -428,7 +429,7 @@ class _TargetPickerSheetState extends ConsumerState<_TargetPickerSheet> {
     }
 
     return SizedBox(
-      height: height,
+      height: double.infinity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -539,9 +540,11 @@ class _PickerTile extends StatelessWidget {
                         style: context.texts.bodySmall?.copyWith(
                           color: p.muted,
                           fontSize: 11.5,
-                          fontFamily: subtitle == subtitle.toUpperCase()
-                              ? RoutaTheme.monoFont
-                              : null,
+                          fontFamily:
+                              subtitle != subtitle.toLowerCase() &&
+                                      subtitle == subtitle.toUpperCase()
+                                  ? RoutaTheme.monoFont
+                                  : null,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -719,6 +722,11 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
                 Switch(
                   value: _enabled,
                   onChanged: (v) => setState(() => _enabled = v),
+                ),
+                IconButton(
+                  tooltip: context.l10n.close_3d24bb,
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: Icon(Icons.close_rounded, color: p.muted),
                 ),
               ],
             ),
@@ -923,38 +931,56 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
               },
             ),
           );
+    final stacked = MediaQuery.sizeOf(context).width < 380 ||
+        MediaQuery.textScalerOf(context).scale(1.0) >= 1.25;
+    final valueField = TextField(
+      controller: draft.ctrl,
+      autofocus: autofocus,
+      style: TextStyle(
+        fontFamily: RoutaTheme.monoFont,
+        fontSize: 13,
+      ),
+      decoration: InputDecoration(
+        labelText: context.l10n.value_0d4e9b,
+        hintText: MatchKindLabels.placeholder(draft.kind, isZh),
+        errorText: draft.error,
+      ),
+    );
+    final removeBtn = IconButton(
+      tooltip: context.l10n.rule_remove_condition_9b1e6f,
+      onPressed: () => _removeCondition(index),
+      icon: Icon(
+        Icons.delete_outline_rounded,
+        size: 20,
+        color: p.danger,
+      ),
+    );
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: kindControl),
+              const SizedBox(width: 4),
+              removeBtn,
+            ],
+          ),
+          const SizedBox(height: 8),
+          valueField,
+        ],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         kindControl,
         const SizedBox(width: 8),
-        Expanded(
-          child: TextField(
-            controller: draft.ctrl,
-            autofocus: autofocus,
-            style: TextStyle(
-              fontFamily: RoutaTheme.monoFont,
-              fontSize: 13,
-            ),
-            decoration: InputDecoration(
-              labelText: context.l10n.value_0d4e9b,
-              hintText: MatchKindLabels.placeholder(draft.kind, isZh),
-              errorText: draft.error,
-            ),
-          ),
-        ),
+        Expanded(child: valueField),
         const SizedBox(width: 2),
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: IconButton(
-            tooltip: context.l10n.rule_remove_condition_9b1e6f,
-            onPressed: () => _removeCondition(index),
-            icon: Icon(
-              Icons.delete_outline_rounded,
-              size: 20,
-              color: p.danger,
-            ),
-          ),
+          child: removeBtn,
         ),
       ],
     );
@@ -1280,11 +1306,15 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
             const SizedBox(height: 16),
             Row(
               children: [
-                Text(
-                  context.l10n.inline_domains_always_active_8b8d40,
-                  style: context.texts.labelMedium?.copyWith(
-                    color: p.muted,
-                    fontWeight: FontWeight.w600,
+                Flexible(
+                  child: Text(
+                    context.l10n.inline_domains_always_active_8b8d40,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.texts.labelMedium?.copyWith(
+                      color: p.muted,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -1560,6 +1590,7 @@ class _CustomGroupEditorSheetState
       .toSet();
   late final Set<String> _nodeTags = (widget.group?.nodeTags ?? const [])
       .toSet();
+  final Set<String> _expandedSubIds = {};
   String _nodeQuery = '';
 
   @override
@@ -1697,11 +1728,11 @@ class _CustomGroupEditorSheetState
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 2),
           Expanded(
             child: SingleChildScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.fromLTRB(0, 12, 0, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1720,34 +1751,39 @@ class _CustomGroupEditorSheetState
                     title: context.l10n.group_kind_section_5a1c7e,
                     padding: const EdgeInsets.only(bottom: 8, left: 2, right: 2),
                   ),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      ChoiceChip(
-                        label: Text(context.l10n.manual_selector_054157),
-                        selected: _kind == NodeGroupKind.selector,
-                        onSelected: (_) => setState(
-                          () => _kind = NodeGroupKind.selector,
+                  DropdownButtonFormField<NodeGroupKind>(
+                    initialValue: _kind,
+                    isExpanded: true,
+                    items: [
+                      DropdownMenuItem(
+                        value: NodeGroupKind.selector,
+                        child: Text(
+                          context.l10n.manual_selector_054157,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      ChoiceChip(
-                        label: Text(
+                      DropdownMenuItem(
+                        value: NodeGroupKind.urltest,
+                        child: Text(
                           context.l10n.auto_select_urltest_533009,
-                        ),
-                        selected: _kind == NodeGroupKind.urltest,
-                        onSelected: (_) => setState(
-                          () => _kind = NodeGroupKind.urltest,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      ChoiceChip(
-                        label: Text(context.l10n.failover_fallback_8af2dc),
-                        selected: _kind == NodeGroupKind.fallback,
-                        onSelected: (_) => setState(
-                          () => _kind = NodeGroupKind.fallback,
+                      DropdownMenuItem(
+                        value: NodeGroupKind.fallback,
+                        child: Text(
+                          context.l10n.failover_fallback_8af2dc,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setState(() => _kind = v);
+                    },
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -1895,100 +1931,152 @@ class _CustomGroupEditorSheetState
                             final entry = filteredSubscriptions[gi];
                             final sub = entry.sub;
                             final items = entry.items;
-                            final allSelected = items.every(
-                              (n) => _nodeTags.contains(n.tag),
-                            );
-                            return Padding(
-                              padding: EdgeInsets.only(
-                                top: gi == 0 ? 0 : 10,
-                                bottom: 6,
-                              ),
-                              child: Container(
-                                padding: const EdgeInsets.fromLTRB(
-                                  10,
-                                  2,
-                                  4,
-                                  2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: p.surfaceAlt,
-                                  borderRadius: BorderRadius.circular(
-                                    RoutaTheme.radiusMd,
+                            final selectedInSub = items
+                                .where((n) => _nodeTags.contains(n.tag))
+                                .length;
+                            final allSelected =
+                                items.isNotEmpty &&
+                                selectedInSub == items.length;
+                            final expanded =
+                                nq.isNotEmpty ||
+                                _expandedSubIds.contains(sub.id);
+                            void toggleExpanded() {
+                              if (nq.isNotEmpty) return;
+                              hapticSelect();
+                              setState(() {
+                                if (!_expandedSubIds.remove(sub.id)) {
+                                  _expandedSubIds.add(sub.id);
+                                }
+                              });
+                            }
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    top: gi == 0 ? 0 : 8,
+                                    bottom: expanded ? 6 : 0,
+                                  ),
+                                  child: Material(
+                                    color: p.surfaceAlt,
+                                    borderRadius: BorderRadius.circular(
+                                      RoutaTheme.radiusMd,
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      onTap: toggleExpanded,
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          8,
+                                          2,
+                                          4,
+                                          2,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              expanded
+                                                  ? Icons.expand_more_rounded
+                                                  : Icons.chevron_right_rounded,
+                                              size: 20,
+                                              color: p.textSecondary,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Expanded(
+                                              child: Text(
+                                                sub.name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: p.text,
+                                                ),
+                                              ),
+                                            ),
+                                            if (selectedInSub > 0) ...[
+                                              const SizedBox(width: 6),
+                                              RoutaPill(
+                                                label:
+                                                    '$selectedInSub/${items.length}',
+                                                color: p.accent,
+                                                mono: true,
+                                                fontSize: 9.5,
+                                              ),
+                                            ] else ...[
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                '${items.length}',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontFamily:
+                                                      RoutaTheme.monoFont,
+                                                  color: p.muted,
+                                                ),
+                                              ),
+                                            ],
+                                            if (!sub.enabled) ...[
+                                              const SizedBox(width: 6),
+                                              RoutaPill(
+                                                label: context.l10n.off_82f37d,
+                                                color: p.muted,
+                                                fontSize: 9.5,
+                                              ),
+                                            ],
+                                            TextButton(
+                                              onPressed: () {
+                                                setState(() {
+                                                  for (final n in items) {
+                                                    if (allSelected) {
+                                                      _nodeTags.remove(n.tag);
+                                                    } else {
+                                                      _nodeTags.add(n.tag);
+                                                    }
+                                                  }
+                                                });
+                                              },
+                                              style: TextButton.styleFrom(
+                                                foregroundColor: p.accent,
+                                                minimumSize: const Size(44, 40),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                    ),
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                              ),
+                                              child: Text(
+                                                allSelected
+                                                    ? context.l10n.clear_ee45e4
+                                                    : context
+                                                          .l10n
+                                                          .select_all_1c7e9a,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.playlist_play_rounded,
-                                      size: 18,
-                                      color: p.textSecondary,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        sub.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: p.text,
-                                        ),
+                                if (expanded)
+                                  for (final n in items)
+                                    _GroupNodeCheckTile(
+                                      node: n,
+                                      selected: _nodeTags.contains(n.tag),
+                                      onTap: () => _toggleNode(
+                                        n.tag,
+                                        !_nodeTags.contains(n.tag),
                                       ),
                                     ),
-                                    if (!sub.enabled) ...[
-                                      const SizedBox(width: 6),
-                                      RoutaPill(
-                                        label: context.l10n.off_82f37d,
-                                        color: p.muted,
-                                        fontSize: 9.5,
-                                      ),
-                                    ],
-                                    TextButton(
-                                      onPressed: () {
-                                        setState(() {
-                                          for (final n in items) {
-                                            if (allSelected) {
-                                              _nodeTags.remove(n.tag);
-                                            } else {
-                                              _nodeTags.add(n.tag);
-                                            }
-                                          }
-                                        });
-                                      },
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: p.accent,
-                                        minimumSize: const Size(44, 36),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                        ),
-                                        visualDensity: VisualDensity.compact,
-                                      ),
-                                      child: Text(
-                                        allSelected
-                                            ? context.l10n.clear_ee45e4
-                                            : context.l10n.select_all_1c7e9a,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                              ],
                             );
                           },
                         ),
-                        for (final n in filteredSubscriptions[gi].items)
-                          _GroupNodeCheckTile(
-                            node: n,
-                            selected: _nodeTags.contains(n.tag),
-                            onTap: () => _toggleNode(
-                              n.tag,
-                              !_nodeTags.contains(n.tag),
-                            ),
-                          ),
                       ],
                   ],
                   const SizedBox(height: 14),

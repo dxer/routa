@@ -122,6 +122,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   List<Widget> _connectionRows(
     BuildContext context,
     AppSettings settings,
+    int sceneCount,
     void Function(Widget) push,
   ) {
     final p = context.palette;
@@ -138,6 +139,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         title: 'DNS',
         value: _dnsSummary(settings),
         onTap: () => push(const DnsPage()),
+      ),
+      SettingNavRow(
+        icon: Icons.alt_route_rounded,
+        title: context.l10n.routing_rules_1176b4,
+        value: context.l10n.arg0_scenes_a7f759(l10nArg(sceneCount)),
+        onTap: () => push(const RoutingPage()),
       ),
       SettingNavRow(
         icon: Icons.tune_rounded,
@@ -234,19 +241,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   List<Widget> _advancedRows(
     BuildContext context, {
-    required int sceneCount,
     required String? coreVersion,
     required bool hasCorePath,
     required void Function(Widget) push,
   }) {
     final p = context.palette;
     return [
-      SettingNavRow(
-        icon: Icons.alt_route_rounded,
-        title: context.l10n.routing_rules_1176b4,
-        value: context.l10n.arg0_scenes_a7f759(l10nArg(sceneCount)),
-        onTap: () => push(const RoutingPage()),
-      ),
       SettingNavRow(
         icon: Icons.memory_rounded,
         title: context.l10n.diagnostics_core_6fcc6a,
@@ -274,7 +274,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           scrolledUnderElevation: 0,
           backgroundColor: p.bg,
           surfaceTintColor: Colors.transparent,
-          toolbarHeight: 68,
+          toolbarHeight: (68 * MediaQuery.textScalerOf(context).scale(1.0))
+              .clamp(68.0, 96.0),
           titleSpacing: 0,
           title: Padding(
             padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 0),
@@ -479,7 +480,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       _SettingsCategoryData(
         icon: Icons.wifi_tethering_rounded,
         title: context.l10n.connection_network_a55131,
-        rows: _connectionRows(context, settings, push),
+        rows: _connectionRows(context, settings, sceneCount, push),
       ),
       _SettingsCategoryData(
         icon: Icons.cloud_sync_outlined,
@@ -491,7 +492,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         title: context.l10n.advanced_5fce65,
         rows: _advancedRows(
           context,
-          sceneCount: sceneCount,
           coreVersion: coreVersion,
           hasCorePath: hasCorePath,
           push: push,
@@ -501,7 +501,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 900;
+        final wide = constraints.maxWidth >= 960;
         final hPad = wide ? 32.0 : 16.0;
         if (wide) {
           return _buildWide(context, categories: categories, hPad: hPad);

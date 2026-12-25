@@ -3919,7 +3919,7 @@ abstract class AppLocalizations {
   /// No description provided for @auto_214d40.
   ///
   /// In zh, this message translates to:
-  /// **'自动'**
+  /// **'规则'**
   String get auto_214d40;
 
   /// No description provided for @auto_select_ee3d97.
@@ -3937,7 +3937,7 @@ abstract class AppLocalizations {
   /// No description provided for @automation_8d960c.
   ///
   /// In zh, this message translates to:
-  /// **'自动化'**
+  /// **'启动与省电'**
   String get automation_8d960c;
 
   /// No description provided for @power_saver_section_5e2a1c.
@@ -5290,6 +5290,72 @@ abstract class AppLocalizations {
     String arg1,
     String arg2,
   );
+
+  /// No description provided for @same_signature_update_hint.
+  ///
+  /// In zh, this message translates to:
+  /// **'Android 覆盖更新需使用与当前安装包相同的签名'**
+  String get same_signature_update_hint;
+
+  /// No description provided for @notifications_disabled_title.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知权限已关闭'**
+  String get notifications_disabled_title;
+
+  /// No description provided for @notifications_disabled_subtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'点此前往系统设置开启，以显示实时速率与快捷操作'**
+  String get notifications_disabled_subtitle;
+
+  /// No description provided for @system_notification_settings.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统通知设置'**
+  String get system_notification_settings;
+
+  /// No description provided for @power_saver_subtitle_desktop.
+  ///
+  /// In zh, this message translates to:
+  /// **'非连接/活动页和后台时停止实时遥测与日志流，降低轮询频率'**
+  String get power_saver_subtitle_desktop;
+
+  /// No description provided for @confirm_close_all_connections.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认关闭当前所有活跃连接？'**
+  String get confirm_close_all_connections;
+
+  /// No description provided for @confirm_clear_history.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认清空所有连接历史记录？'**
+  String get confirm_clear_history;
+
+  /// No description provided for @confirm_clear_logs.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认清空所有日志？'**
+  String get confirm_clear_logs;
+
+  /// No description provided for @confirm_delete_custom_rule.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认删除这条自定义规则？'**
+  String get confirm_delete_custom_rule;
+
+  /// No description provided for @core_redetected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已重新检测内核'**
+  String get core_redetected;
+
+  /// No description provided for @export_diagnostic_logs_title.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出诊断日志'**
+  String get export_diagnostic_logs_title;
 }
 
 class _AppLocalizationsDelegate

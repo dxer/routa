@@ -122,12 +122,12 @@ class RoutaPalette extends ThemeExtension<RoutaPalette> {
       borderStrong: _tint(const Color(0xFFC4C7C5), accent, 0.10),
       text: _tint(const Color(0xFF1F1F1F), accent, 0.015),
       textSecondary: _tint(const Color(0xFF444746), accent, 0.025),
-      muted: _tint(const Color(0xFF747775), accent, 0.025),
+      muted: _tint(const Color(0xFF5E6368), accent, 0.025),
       accent: tunedAccent,
       accentSoft: accentSoft,
       accentContrast: _onAccent(tunedAccent),
       success: const Color(0xFF1E8E3E),
-      warning: const Color(0xFFE37400),
+      warning: const Color(0xFFB05600),
       danger: const Color(0xFFD93025),
       shadow: const Color(0x1420242A),
       track: _tint(const Color(0xFFE1E5EA), accent, 0.06),
@@ -295,14 +295,14 @@ class RoutaTheme {
       secondaryContainer: p.surfaceAlt,
       onSecondaryContainer: p.text,
       tertiary: p.success,
-      onTertiary: Colors.white,
+      onTertiary: RoutaPalette.onColor(p.success),
       tertiaryContainer: Color.alphaBlend(
         p.success.withValues(alpha: 0.16),
         p.surface,
       ),
       onTertiaryContainer: p.text,
       error: p.danger,
-      onError: Colors.white,
+      onError: RoutaPalette.onColor(p.danger),
       errorContainer: Color.alphaBlend(
         p.danger.withValues(alpha: 0.14),
         p.surface,
@@ -325,8 +325,8 @@ class RoutaTheme {
       onInverseSurface: p.isDark ? p.text : Colors.white,
       inversePrimary: p.accent,
     );
-    final baseText = Typography.material2021(platform: TargetPlatform.android)
-        .black
+    final typo = Typography.material2021(platform: TargetPlatform.android);
+    final baseText = (p.isDark ? typo.white : typo.black)
         .apply(bodyColor: p.text, displayColor: p.text);
     TextStyle t(
       double size,
@@ -571,7 +571,7 @@ class RoutaTheme {
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected)
-              ? (p.accent.computeLuminance() > 0.62
+              ? (p.isDark || p.accent.computeLuminance() > 0.5
                     ? p.accentContrast
                     : Colors.white)
               : (p.isDark ? p.textSecondary : Colors.white),
@@ -581,9 +581,7 @@ class RoutaTheme {
               ? Icon(
                   Icons.check_rounded,
                   size: 16,
-                  color: p.accent.computeLuminance() > 0.62
-                      ? Colors.white
-                      : p.accent,
+                  color: p.accent,
                 )
               : null,
         ),

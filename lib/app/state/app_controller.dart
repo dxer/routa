@@ -1427,6 +1427,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
         a.directDnsId != b.directDnsId ||
         a.remoteDnsCustom != b.remoteDnsCustom ||
         a.directDnsCustom != b.directDnsCustom ||
+        a.strictDns != b.strictDns ||
         a.delayTestUrl != b.delayTestUrl ||
         a.useRuleSets != b.useRuleSets ||
         a.perAppMode != b.perAppMode ||

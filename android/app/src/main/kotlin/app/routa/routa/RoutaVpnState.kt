@@ -11,6 +11,7 @@ import io.flutter.plugin.common.EventChannel
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.RandomAccessFile
 
 /// Cross-process VPN start options (per-app routing + notification display).
 data class VpnOptions(
@@ -248,6 +249,80 @@ object RoutaVpnState {
         return File(dir, OPTIONS_FILE)
     }
 
+    private fun optionsLockFile(context: Context): File {
+        val dir = File(context.filesDir, "routa/runtime")
+        if (!dir.exists()) dir.mkdirs()
+        return File(dir, "$OPTIONS_FILE.lock")
+    }
+
+    private fun <T> withOptionsLock(context: Context, block: () -> T): T {
+        synchronized(this) {
+            return try {
+                RandomAccessFile(optionsLockFile(context), "rw").use { raf ->
+                    raf.channel.lock().use {
+                        block()
+                    }
+                }
+            } catch (_: Throwable) {
+                block()
+            }
+        }
+    }
+
+    private fun readVpnOptionsUnlocked(ctx: Context): VpnOptions {
+        val file = optionsFile(ctx)
+        if (!file.exists()) return VpnOptions(nodeName = activeNodeName)
+        return try {
+            val json = JSONObject(file.readText())
+            val list = mutableListOf<String>()
+            val array = json.optJSONArray("perAppList")
+            if (array != null) {
+                for (i in 0 until array.length()) list.add(array.optString(i))
+            }
+            VpnOptions(
+                perAppMode = json.optString("perAppMode", "off"),
+                perAppList = list,
+                nodeName = json.optString("nodeName", activeNodeName),
+                language = json.optString("language", "zh").ifEmpty { "zh" },
+                proxyMode = json.optString("proxyMode", "rule").ifEmpty { "rule" },
+                notifyShowSpeed = json.optBoolean("notifyShowSpeed", true),
+                notifyShowNode = json.optBoolean("notifyShowNode", true),
+                clashApiPort = json.optInt("clashApiPort", 9090).let { if (it in 1024..65535) it else 9090 },
+                clashApiSecret = json.optString("clashApiSecret", ""),
+            )
+        } catch (_: Throwable) {
+            VpnOptions(nodeName = activeNodeName)
+        }
+    }
+
+    private fun writeVpnOptionsUnlocked(ctx: Context, options: VpnOptions) {
+        try {
+            val file = optionsFile(ctx)
+            val json = JSONObject()
+                .put("perAppMode", options.perAppMode)
+                .put("perAppList", JSONArray(options.perAppList))
+                .put("nodeName", options.nodeName)
+                .put("language", options.language)
+                .put("proxyMode", options.proxyMode)
+                .put("notifyShowSpeed", options.notifyShowSpeed)
+                .put("notifyShowNode", options.notifyShowNode)
+                .put("clashApiPort", options.clashApiPort)
+                .put("clashApiSecret", options.clashApiSecret)
+            atomicWrite(file, json.toString())
+        } catch (_: Throwable) {
+        }
+    }
+
+    /// Atomically updates the cross-process options file under a file lock so
+    /// concurrent writes from the UI and `:vpn` processes do not clobber fields.
+    fun updateVpnOptions(context: Context, transform: (VpnOptions) -> VpnOptions): VpnOptions {
+        return withOptionsLock(context) {
+            val next = transform(readVpnOptionsUnlocked(context))
+            writeVpnOptionsUnlocked(context, next)
+            next
+        }
+    }
+
     /// Single-writer cross-process options file (replaces multi-process
     /// SharedPreferences, whose per-process cache is unreliable across `:vpn`).
     fun saveVpnOptions(
@@ -262,51 +337,28 @@ object RoutaVpnState {
         clashApiPort: Int = 9090,
         clashApiSecret: String = "",
     ) {
-        synchronized(this) {
-            try {
-                val file = optionsFile(context)
-                val json = JSONObject()
-                    .put("perAppMode", perAppMode)
-                    .put("perAppList", JSONArray(perAppList))
-                    .put("nodeName", nodeName)
-                    .put("language", language)
-                    .put("proxyMode", proxyMode)
-                    .put("notifyShowSpeed", notifyShowSpeed)
-                    .put("notifyShowNode", notifyShowNode)
-                    .put("clashApiPort", clashApiPort)
-                    .put("clashApiSecret", clashApiSecret)
-                atomicWrite(file, json.toString())
-            } catch (_: Throwable) {
-            }
+        withOptionsLock(context) {
+            writeVpnOptionsUnlocked(
+                context,
+                VpnOptions(
+                    perAppMode = perAppMode,
+                    perAppList = perAppList,
+                    nodeName = nodeName,
+                    language = language,
+                    proxyMode = proxyMode,
+                    notifyShowSpeed = notifyShowSpeed,
+                    notifyShowNode = notifyShowNode,
+                    clashApiPort = clashApiPort,
+                    clashApiSecret = clashApiSecret,
+                ),
+            )
         }
     }
 
     fun readVpnOptions(context: Context? = appContext): VpnOptions {
         val ctx = context ?: appContext ?: return VpnOptions()
-        synchronized(this) {
-            val file = optionsFile(ctx)
-            if (!file.exists()) return VpnOptions(nodeName = activeNodeName)
-            return try {
-                val json = JSONObject(file.readText())
-                val list = mutableListOf<String>()
-                val array = json.optJSONArray("perAppList")
-                if (array != null) {
-                    for (i in 0 until array.length()) list.add(array.optString(i))
-                }
-                VpnOptions(
-                    perAppMode = json.optString("perAppMode", "off"),
-                    perAppList = list,
-                    nodeName = json.optString("nodeName", activeNodeName),
-                    language = json.optString("language", "zh").ifEmpty { "zh" },
-                    proxyMode = json.optString("proxyMode", "rule").ifEmpty { "rule" },
-                    notifyShowSpeed = json.optBoolean("notifyShowSpeed", true),
-                    notifyShowNode = json.optBoolean("notifyShowNode", true),
-                    clashApiPort = json.optInt("clashApiPort", 9090).let { if (it in 1024..65535) it else 9090 },
-                    clashApiSecret = json.optString("clashApiSecret", ""),
-                )
-            } catch (_: Throwable) {
-                VpnOptions(nodeName = activeNodeName)
-            }
+        return withOptionsLock(ctx) {
+            readVpnOptionsUnlocked(ctx)
         }
     }
 }

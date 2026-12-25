@@ -58,14 +58,22 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       // Leaving the Activity page (or backgrounding) resets verbose log
       // streaming back to the battery-friendly Warn level in power-saver mode
       // and unfreezes the connection list so stale entries never linger.
-      if (ref.read(appControllerProvider).settings.powerSaver) {
-        final controller = ref.read(appControllerProvider.notifier);
-        if (ref.read(appControllerProvider).logLevel != 'warn') {
-          controller.setLogLevel('warn');
+      // Defer state updates out of didChangeDependencies to satisfy Riverpod.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (ref.read(appControllerProvider).settings.powerSaver) {
+          final controller = ref.read(appControllerProvider.notifier);
+          if (ref.read(appControllerProvider).logLevel != 'warn') {
+            controller.setLogLevel('warn');
+          }
         }
-      }
-      _paused = false;
-      _frozenConnections = const [];
+        if (_paused || _frozenConnections.isNotEmpty) {
+          setState(() {
+            _paused = false;
+            _frozenConnections = const [];
+          });
+        }
+      });
     }
     _wasVisible = visible;
   }
@@ -102,14 +110,23 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     final now = DateTime.now();
     final name =
         'routa-logs-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}.txt';
-    final saved = await LocalDialog.saveTextFile(
-      suggestedName: name,
-      content: text,
-      title: context.l10n.export_logs_2b7388,
-    );
-    if (mounted && saved != null) {
+    try {
+      final saved = await LocalDialog.saveTextFile(
+        suggestedName: name,
+        content: text,
+        title: context.l10n.export_logs_2b7388,
+      );
+      if (mounted && saved != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.exported_arg0_4e2a01(l10nArg(saved)))),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.exported_arg0_4e2a01(l10nArg(saved)))),
+        SnackBar(
+          content: Text(context.l10n.export_failed_arg0_1d063b(l10nArg(e))),
+        ),
       );
     }
   }
@@ -177,7 +194,16 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         if (connected && telemetry.connections.isNotEmpty)
           IconButton(
             tooltip: context.l10n.close_all_32d073,
-            onPressed: controller.closeAllConnections,
+            onPressed: () async {
+              final ok = await showConfirmDialog(
+                context,
+                title: context.l10n.close_all_32d073,
+                message: context.l10n.confirm_close_all_connections,
+                confirmLabel: context.l10n.confirm_c9299f,
+                danger: true,
+              );
+              if (ok && mounted) controller.closeAllConnections();
+            },
             icon: Icon(Icons.link_off_rounded, size: 21, color: p.danger),
           ),
       ],
@@ -185,7 +211,16 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         if (telemetry.connectionHistory.isNotEmpty)
           IconButton(
             tooltip: context.l10n.clear_history_04877b,
-            onPressed: controller.clearConnectionHistory,
+            onPressed: () async {
+              final ok = await showConfirmDialog(
+                context,
+                title: context.l10n.clear_history_04877b,
+                message: context.l10n.confirm_clear_history,
+                confirmLabel: context.l10n.confirm_c9299f,
+                danger: true,
+              );
+              if (ok && mounted) controller.clearConnectionHistory();
+            },
             icon: Icon(
               Icons.delete_sweep_outlined,
               size: 20,
@@ -212,7 +247,18 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         ),
         IconButton(
           tooltip: context.l10n.clear_ded32a,
-          onPressed: telemetry.logs.isEmpty ? null : controller.clearLogs,
+          onPressed: telemetry.logs.isEmpty
+              ? null
+              : () async {
+                  final ok = await showConfirmDialog(
+                    context,
+                    title: context.l10n.clear_ded32a,
+                    message: context.l10n.confirm_clear_logs,
+                    confirmLabel: context.l10n.confirm_c9299f,
+                    danger: true,
+                  );
+                  if (ok && mounted) controller.clearLogs();
+                },
           icon: Icon(
             Icons.delete_sweep_outlined,
             size: 20,
@@ -266,7 +312,13 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                     index: _tab,
                     onChanged: (i) => setState(() => _tab = i),
                     labels: [
-                      context.l10n.active_arg0_d1eafd(l10nArg(telemetry.connections.length)),
+                      context.l10n.active_arg0_d1eafd(
+                        l10nArg(
+                          _paused
+                              ? _frozenConnections.length
+                              : telemetry.connections.length,
+                        ),
+                      ),
                       context.l10n.history_arg0_b7551e(l10nArg(telemetry.connectionHistory.length)),
                       context.l10n.logs_arg0_d726dd(l10nArg(telemetry.logs.length)),
                     ],
@@ -842,12 +894,7 @@ class _ConnectionActionsSheet extends ConsumerWidget {
     }
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        18 + MediaQuery.of(context).viewPadding.bottom,
-      ),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -933,7 +980,7 @@ class _ConnectionActionsSheet extends ConsumerWidget {
             ),
             if (Platform.isAndroid &&
                 c.process.isNotEmpty &&
-                (androidSdk == null || androidSdk! >= 29))
+                (androidSdk != null && androidSdk! >= 29))
               _TargetPickerAction(
                 icon: Icons.apps_rounded,
                 title: context.l10n.per_app_rule_arg0_be2b52(l10nArg(c.processLabel)),
@@ -1037,8 +1084,8 @@ class _LogRow extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Container(
-            width: 38,
-            padding: const EdgeInsets.symmetric(vertical: 1),
+            constraints: const BoxConstraints(minWidth: 42),
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.12),
@@ -1046,6 +1093,7 @@ class _LogRow extends StatelessWidget {
             ),
             child: Text(
               entry.level == 'warning' ? 'WARN' : entry.level.toUpperCase(),
+              maxLines: 1,
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
@@ -1104,9 +1152,9 @@ class _LogLevelChips extends StatelessWidget {
             selectedColor: p.segmentedSelected,
             side: const BorderSide(color: Colors.transparent),
             shape: const StadiumBorder(),
-            visualDensity: const VisualDensity(horizontal: -3, vertical: -3),
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            visualDensity: const VisualDensity(horizontal: -1, vertical: -1),
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
           ),
           if (item.$1 != 'debug') const SizedBox(width: 5),
         ],
@@ -1137,7 +1185,7 @@ class _TargetPickerAction extends ConsumerWidget {
         child: InkWell(
           onTap: () async {
             final picked = await pickRouteTarget(context, ref);
-            if (picked != null) onPicked(picked);
+            if (picked != null && context.mounted) onPicked(picked);
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),

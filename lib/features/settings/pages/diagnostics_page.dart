@@ -51,16 +51,22 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
   Future<void> _validateConfig() async {
     if (_validating) return;
     setState(() => _validating = true);
-    final outcome = await ref
-        .read(appControllerProvider.notifier)
-        .validateConfig();
-    if (!mounted) return;
-    setState(() => _validating = false);
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => _ValidationResultPage(outcome: outcome),
-      ),
-    );
+    try {
+      final outcome = await ref
+          .read(appControllerProvider.notifier)
+          .validateConfig();
+      if (!mounted) return;
+      setState(() => _validating = false);
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => _ValidationResultPage(outcome: outcome),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _validating = false);
+      showSettingsSnack(context, e.toString());
+    }
   }
 
   Future<void> _openActivity() async {
@@ -87,7 +93,6 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
   }
 
   Future<void> _exportDiagnostics() async {
-    final isZh = context.isZh;
     final report = ref
         .read(appControllerProvider.notifier)
         .buildDiagnosticsReport();
@@ -99,7 +104,7 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
       final saved = await LocalDialog.saveTextFile(
         suggestedName: 'routa-diagnostics-$stamp.txt',
         content: report,
-        title: isZh ? '导出诊断日志' : 'Export diagnostic logs',
+        title: context.l10n.export_diagnostic_logs_title,
       );
       if (saved != null && mounted) {
         showSettingsSnack(context, context.l10n.diagnostic_logs_exported_e279d0);
@@ -152,7 +157,13 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                 SettingRow(
                   icon: Icons.refresh_rounded,
                   title: context.l10n.re_detect_core_db1c31,
-                  onTap: controller.redetectCore,
+                  onTap: () {
+                    controller.redetectCore();
+                    showSettingsSnack(
+                      context,
+                      context.l10n.core_redetected,
+                    );
+                  },
                   trailing: Icon(
                     Icons.chevron_right_rounded,
                     size: 20,
@@ -301,13 +312,16 @@ class _ConfigPreviewPage extends StatelessWidget {
           child: RoutaCard(
             padding: const EdgeInsets.all(16),
             child: SingleChildScrollView(
-              child: SelectableText(
-                json,
-                style: TextStyle(
-                  fontFamily: RoutaTheme.monoFont,
-                  fontSize: 12,
-                  height: 1.5,
-                  color: p.textSecondary,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SelectableText(
+                  json,
+                  style: TextStyle(
+                    fontFamily: RoutaTheme.monoFont,
+                    fontSize: 12,
+                    height: 1.5,
+                    color: p.textSecondary,
+                  ),
                 ),
               ),
             ),

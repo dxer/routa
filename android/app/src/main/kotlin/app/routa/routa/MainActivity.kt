@@ -24,6 +24,7 @@ import android.os.Process
 import android.provider.Settings
 import android.util.LruCache
 import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
@@ -350,9 +351,9 @@ class MainActivity : FlutterActivity() {
                 )
             }
             "prepareVpn" -> {
-                requestNotificationPermissionIfNeeded()
                 val intent = VpnService.prepare(this)
                 if (intent == null) {
+                    requestNotificationPermissionIfNeeded()
                     result.success(true)
                 } else {
                     pendingPrepareResult?.success(false)
@@ -369,19 +370,7 @@ class MainActivity : FlutterActivity() {
             }
             "updateNodeName" -> {
                 val nodeName = call.argument<String>("nodeName") ?: ""
-                val existing = RoutaVpnState.readVpnOptions(this)
-                RoutaVpnState.saveVpnOptions(
-                    this,
-                    existing.perAppMode,
-                    existing.perAppList,
-                    nodeName,
-                    existing.language,
-                    existing.proxyMode,
-                    existing.notifyShowSpeed,
-                    existing.notifyShowNode,
-                    existing.clashApiPort,
-                    existing.clashApiSecret,
-                )
+                RoutaVpnState.updateVpnOptions(this) { it.copy(nodeName = nodeName) }
                 val intent = Intent(this, RoutaVpnService::class.java).apply {
                     action = RoutaVpnService.ACTION_UPDATE_DISPLAY
                 }
@@ -389,20 +378,18 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             }
             "updateVpnDisplay" -> {
-                val existing = RoutaVpnState.readVpnOptions(this)
                 val nodeName = call.argument<String>("nodeName") ?: ""
-                RoutaVpnState.saveVpnOptions(
-                    this,
-                    existing.perAppMode,
-                    existing.perAppList,
-                    nodeName.ifEmpty { existing.nodeName },
-                    call.argument<String>("language") ?: existing.language,
-                    call.argument<String>("proxyMode") ?: existing.proxyMode,
-                    call.argument<Boolean>("notifyShowSpeed") ?: existing.notifyShowSpeed,
-                    call.argument<Boolean>("notifyShowNode") ?: existing.notifyShowNode,
-                    call.argument<Int>("clashApiPort") ?: existing.clashApiPort,
-                    call.argument<String>("clashApiSecret") ?: existing.clashApiSecret,
-                )
+                RoutaVpnState.updateVpnOptions(this) { existing ->
+                    existing.copy(
+                        nodeName = nodeName.ifEmpty { existing.nodeName },
+                        language = call.argument<String>("language") ?: existing.language,
+                        proxyMode = call.argument<String>("proxyMode") ?: existing.proxyMode,
+                        notifyShowSpeed = call.argument<Boolean>("notifyShowSpeed") ?: existing.notifyShowSpeed,
+                        notifyShowNode = call.argument<Boolean>("notifyShowNode") ?: existing.notifyShowNode,
+                        clashApiPort = call.argument<Int>("clashApiPort") ?: existing.clashApiPort,
+                        clashApiSecret = call.argument<String>("clashApiSecret") ?: existing.clashApiSecret,
+                    )
+                }
                 val intent = Intent(this, RoutaVpnService::class.java).apply {
                     action = RoutaVpnService.ACTION_UPDATE_DISPLAY
                 }
@@ -426,7 +413,11 @@ class MainActivity : FlutterActivity() {
                     } catch (_: Throwable) {
                         null
                     }
-                    runOnUiThread { result.success(total) }
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            runCatching { result.success(total) }
+                        }
+                    }
                 }
             }
             "getMemoryBreakdown" -> {
@@ -442,7 +433,11 @@ class MainActivity : FlutterActivity() {
                     } catch (_: Throwable) {
                         null
                     }
-                    runOnUiThread { result.success(breakdown) }
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            runCatching { result.success(breakdown) }
+                        }
+                    }
                 }
             }
             "getStatus" -> {
@@ -513,6 +508,39 @@ class MainActivity : FlutterActivity() {
             "installApk" -> {
                 val path = call.argument<String>("path") ?: ""
                 result.success(installUpdateApk(path))
+            }
+            "areNotificationsEnabled" -> {
+                val enabled = try {
+                    NotificationManagerCompat.from(this).areNotificationsEnabled()
+                } catch (_: Throwable) {
+                    true
+                }
+                result.success(enabled)
+            }
+            "openNotificationSettings" -> {
+                val opened = try {
+                    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                            putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        }
+                    } else {
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                    }
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(intent)
+                    true
+                } catch (_: Throwable) {
+                    try {
+                        startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                        true
+                    } catch (_: Throwable) {
+                        false
+                    }
+                }
+                result.success(opened)
             }
             "openVpnSettings" -> {
                 val opened = try {
@@ -747,9 +775,11 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
             REQ_VPN_PREPARE -> {
+                val granted = resultCode == Activity.RESULT_OK
+                if (granted) requestNotificationPermissionIfNeeded()
                 val cb = pendingPrepareResult
                 pendingPrepareResult = null
-                cb?.success(resultCode == Activity.RESULT_OK)
+                cb?.success(granted)
             }
             REQ_PICK_FILE -> {
                 val cb = pendingPickFileResult
@@ -760,12 +790,14 @@ class MainActivity : FlutterActivity() {
                     return
                 }
                 thread(name = "routa-read-file") {
-                    val text = try {
-                        contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                    } catch (_: Throwable) {
-                        null
+                    try {
+                        val stream = contentResolver.openInputStream(uri)
+                            ?: throw IllegalStateException("Cannot open file stream")
+                        val text = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        runOnUiThread { cb?.success(text) }
+                    } catch (t: Throwable) {
+                        runOnUiThread { cb?.error("IO_ERROR", t.message ?: t.toString(), null) }
                     }
-                    runOnUiThread { cb?.success(text) }
                 }
             }
             REQ_SAVE_FILE -> {
@@ -779,16 +811,18 @@ class MainActivity : FlutterActivity() {
                     return
                 }
                 thread(name = "routa-write-file") {
-                    val savedUri = try {
-                        contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                    try {
+                        val stream = contentResolver.openOutputStream(uri)
+                            ?: throw IllegalStateException("Cannot open output stream")
+                        stream.bufferedWriter(Charsets.UTF_8).use {
                             it.write(content)
                             it.flush()
                         }
-                        uri.lastPathSegment ?: uri.toString()
-                    } catch (_: Throwable) {
-                        null
+                        val savedUri = uri.lastPathSegment ?: uri.toString()
+                        runOnUiThread { cb?.success(savedUri) }
+                    } catch (t: Throwable) {
+                        runOnUiThread { cb?.error("IO_ERROR", t.message ?: t.toString(), null) }
                     }
-                    runOnUiThread { cb?.success(savedUri) }
                 }
             }
         }
