@@ -1693,6 +1693,7 @@ class _LineSelector extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
+    final controller = ref.read(appControllerProvider.notifier);
     final state = ref.watch(appControllerProvider);
     final connected = state.engineStatus == EngineStatus.connected;
     final directMode = state.settings.proxyMode == ProxyMode.direct;
@@ -1790,6 +1791,19 @@ class _LineSelector extends ConsumerWidget {
                     ],
                   ),
                 ),
+                if (node != null) ...[
+                  const SizedBox(width: 2),
+                  LatencyProbeButton(
+                    tooltip: connected
+                        ? context.l10n.test_delay_0289c8
+                        : context.l10n.connect_first_to_test_latency_2a9c04,
+                    onTest: connected
+                        ? () async {
+                            await controller.testNodeDelay(node.tag);
+                          }
+                        : null,
+                  ),
+                ],
                 const SizedBox(width: 2),
                 Icon(
                   Icons.chevron_right_rounded,

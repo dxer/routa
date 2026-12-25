@@ -352,8 +352,14 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
       scenes: rewritten.scenes,
       customGroups: rewritten.groups,
       settings: rewritten.settings,
+      latencies: Map<String, int?>.of(state.latencies)
+        ..removeWhere((tag, _) => removedTags.contains(tag)),
+      health: Map<String, List<bool>>.of(state.health)
+        ..removeWhere((tag, _) => removedTags.contains(tag)),
     );
+    _latencyMeasuredAt.removeWhere((tag, _) => removedTags.contains(tag));
     _persist();
+    unawaited(_persistLatencyCache());
     _scheduleRuntimeApply();
     _notify(_l10n.subscription_removed_337f96);
   }
@@ -834,7 +840,11 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
       health: health,
       groupSelections: selections,
     );
+    _latencyMeasuredAt
+      ..remove(originalTag)
+      ..remove(renamedTo);
     _persist();
+    unawaited(_persistLatencyCache());
     _scheduleRuntimeApply();
     _notify(_l10n.node_arg0_updated_8676cb(l10nArg(renamedTo)));
   }
@@ -879,7 +889,9 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
           if (entry.value != tag) entry.key: entry.value,
       },
     );
+    _latencyMeasuredAt.remove(tag);
     _persist();
+    unawaited(_persistLatencyCache());
     _scheduleRuntimeApply();
     _notify(_l10n.node_arg0_removed_43274a(l10nArg(tag)));
   }

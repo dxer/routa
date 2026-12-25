@@ -17,6 +17,8 @@ import 'package:material_ui/material_ui.dart'
 import 'package:routa/app/app.dart';
 import 'package:routa/app/state/app_controller.dart';
 import 'package:routa/app/state/app_ui_state.dart';
+import 'package:routa/app/widgets/routa_widgets.dart'
+    show LatencyProbeButton;
 import 'package:routa/core/engine/engine_service.dart';
 import 'package:routa/core/models/app_ui_state.dart';
 import 'package:routa/core/models/routing.dart';
@@ -522,6 +524,8 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(seconds: 4));
+      ctrl.debugSetConnected(connectedAt: DateTime.now());
+      await tester.pump();
 
       await tester.tap(find.text('线路').last);
       await tester.pump();
@@ -545,6 +549,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text(sub.nodes.last.name), findsOneWidget);
+      // Untested nodes hide the latency placeholder and expose a compact
+      // per-node probe button instead.
+      expect(find.text('—'), findsNothing);
+      expect(find.byType(LatencyProbeButton), findsNWidgets(sub.nodes.length));
 
       await tester.tap(find.byTooltip('更多').last);
       await tester.pumpAndSettle();
@@ -557,7 +565,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text(sub.nodes.last.name), findsNothing);
 
-      await tester.runAsync(() => ctx.engine.dispose());
+      await tester.runAsync(() async {
+        await ctx.engine.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pump(const Duration(milliseconds: 50));
     },
   );
 
@@ -599,6 +611,15 @@ void main() {
     expect(find.text('延迟'), findsNothing);
     expect(find.text('优选'), findsNothing);
     expect(find.text('215ms'), findsOneWidget);
+    final latencyProbe = find.byType(LatencyProbeButton);
+    expect(latencyProbe, findsOneWidget);
+    expect(
+      tester.getSize(
+        find.descendant(of: latencyProbe, matching: find.byType(InkWell)),
+      ),
+      const Size(36, 36),
+    );
+    expect(tester.widget<LatencyProbeButton>(latencyProbe).onTest, isNotNull);
     expect(find.text('活动与日志'), findsOneWidget);
     expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
     expect(find.byIcon(Icons.copy_rounded), findsOneWidget);

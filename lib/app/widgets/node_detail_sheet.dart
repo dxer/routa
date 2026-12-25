@@ -100,8 +100,10 @@ class _NodeDetailSheet extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  LatencyPill(latency: latency, untested: !tested),
+                  if (tested) ...[
+                    const SizedBox(width: 8),
+                    LatencyPill(latency: latency),
+                  ],
                 ],
               ),
               const SizedBox(height: 14),

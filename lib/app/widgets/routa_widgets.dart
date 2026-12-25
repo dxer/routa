@@ -812,6 +812,78 @@ Color latencyColor(BuildContext context, int? latency) {
   return p.danger;
 }
 
+class LatencyProbeButton extends StatefulWidget {
+  const LatencyProbeButton({
+    super.key,
+    required this.tooltip,
+    required this.onTest,
+    this.size = 36,
+  });
+
+  final String tooltip;
+  final Future<void> Function()? onTest;
+  final double size;
+
+  @override
+  State<LatencyProbeButton> createState() => _LatencyProbeButtonState();
+}
+
+class _LatencyProbeButtonState extends State<LatencyProbeButton> {
+  bool _testing = false;
+
+  Future<void> _run() async {
+    if (_testing || widget.onTest == null) return;
+    hapticSelect();
+    setState(() => _testing = true);
+    try {
+      await widget.onTest!();
+    } finally {
+      if (mounted) setState(() => _testing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final enabled = widget.onTest != null && !_testing;
+    return Tooltip(
+      message: widget.tooltip,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: widget.tooltip,
+        excludeSemantics: true,
+        child: InkWell(
+          canRequestFocus: false,
+          borderRadius: BorderRadius.circular(999),
+          onTap: enabled ? _run : null,
+          child: SizedBox(
+            width: widget.size,
+            height: widget.size,
+            child: Center(
+              child: _testing
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: p.accent,
+                      ),
+                    )
+                  : Icon(
+                      Icons.bolt_rounded,
+                      size: 18,
+                      color: enabled ? p.accent : p.muted,
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class LatencyPill extends StatelessWidget {
   const LatencyPill({
     super.key,
@@ -834,14 +906,7 @@ class LatencyPill extends StatelessWidget {
       );
     }
     if (untested) {
-      return Text(
-        '—',
-        style: TextStyle(
-          color: p.muted,
-          fontSize: 12,
-          fontFamily: RoutaTheme.monoFont,
-        ),
-      );
+      return const SizedBox.shrink();
     }
     final c = latencyColor(context, latency);
     return Text(

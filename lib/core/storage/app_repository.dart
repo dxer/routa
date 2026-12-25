@@ -8,6 +8,32 @@ import '../models/routing.dart';
 import '../models/subscription.dart';
 import '../routing/catalogs.dart';
 
+class LatencyCacheEntry {
+  const LatencyCacheEntry({
+    required this.latencyMs,
+    required this.measuredAtMs,
+  });
+
+  final int latencyMs;
+  final int measuredAtMs;
+
+  Map<String, dynamic> toJson() => {
+        'latencyMs': latencyMs,
+        'measuredAtMs': measuredAtMs,
+      };
+
+  static LatencyCacheEntry? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final latency = raw['latencyMs'];
+    final at = raw['measuredAtMs'];
+    if (latency is! num || at is! num) return null;
+    final ms = latency.toInt();
+    final measuredAt = at.toInt();
+    if (ms < 0 || measuredAt <= 0) return null;
+    return LatencyCacheEntry(latencyMs: ms, measuredAtMs: measuredAt);
+  }
+}
+
 class StoreData {
   StoreData({
     required this.settings,
@@ -75,6 +101,8 @@ class AppRepository {
   String get coreDir => '${dataDir.path}${Platform.pathSeparator}core';
   String get runtimeConfigPath => '$runtimeDir${Platform.pathSeparator}config.json';
   String get uiStatePath => '${dataDir.path}${Platform.pathSeparator}ui_state.json';
+  String get latencyCachePath =>
+      '${dataDir.path}${Platform.pathSeparator}latency_cache.json';
   String get clashSecretPath => '$runtimeDir${Platform.pathSeparator}clash_secret';
   String get systemProxyMarkerPath => '$runtimeDir${Platform.pathSeparator}system_proxy.marker';
 
@@ -159,6 +187,56 @@ class AppRepository {
       customGroups: customGroups,
       customRuleSets: customRuleSets,
     );
+  }
+
+  Map<String, LatencyCacheEntry> loadLatencyCache() {
+    try {
+      final file = File(latencyCachePath);
+      if (!file.existsSync()) return const {};
+      final raw = jsonDecode(file.readAsStringSync());
+      if (raw is! Map) return const {};
+      final entriesRaw = raw['entries'];
+      if (entriesRaw is! Map) return const {};
+      final out = <String, LatencyCacheEntry>{};
+      entriesRaw.forEach((key, value) {
+        final entry = LatencyCacheEntry.fromJson(value);
+        if (entry != null) out[key.toString()] = entry;
+      });
+      return out;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Future<void> _latencySaveQueue = Future.value();
+
+  Future<void> saveLatencyCache(Map<String, LatencyCacheEntry> entries) {
+    _latencySaveQueue = _latencySaveQueue.then((_) async {
+      final tmp = File('$latencyCachePath.tmp');
+      final payload = {
+        'version': 1,
+        'entries': {
+          for (final entry in entries.entries)
+            entry.key: entry.value.toJson(),
+        },
+      };
+      await tmp.writeAsString(jsonEncode(payload), flush: true);
+      try {
+        await tmp.rename(latencyCachePath);
+      } catch (_) {
+        // Windows rename over an existing file can fail; replace explicitly.
+        final target = File(latencyCachePath);
+        if (await target.exists()) {
+          try {
+            await target.delete();
+          } catch (_) {}
+        }
+        await tmp.rename(latencyCachePath);
+      }
+    }).catchError((Object e, StackTrace _) {
+      stderr.writeln('Routa latency cache save failed: $e');
+    });
+    return _latencySaveQueue;
   }
 
   AppUiState loadUiState() {

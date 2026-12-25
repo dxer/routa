@@ -569,8 +569,11 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                   );
                                 },
                                 onTestNode: connected && sub.enabled
-                                    ? (node) =>
-                                          controller.testNodeDelay(node.tag)
+                                    ? (node) async {
+                                        await controller.testNodeDelay(
+                                          node.tag,
+                                        );
+                                      }
                                     : null,
                                 onShowNode: (node) => showNodeDetailSheet(
                                   context,
@@ -666,8 +669,11 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                   );
                                 },
                                 onTestNode: connected
-                                    ? (node) =>
-                                          controller.testNodeDelay(node.tag)
+                                    ? (node) async {
+                                        await controller.testNodeDelay(
+                                          node.tag,
+                                        );
+                                      }
                                     : null,
                                 onShowNode: (node) => showNodeDetailSheet(
                                   context,
@@ -840,7 +846,7 @@ class _GroupSectionCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final ValueChanged<ProxyNode> onSelectNode;
-  final ValueChanged<ProxyNode>? onTestNode;
+  final Future<void> Function(ProxyNode)? onTestNode;
   final ValueChanged<ProxyNode> onShowNode;
   final String? activeNodeTag;
   final bool connected;
@@ -1067,7 +1073,7 @@ class _SubscriptionSectionCard extends StatelessWidget {
   final VoidCallback? onCopy;
   final VoidCallback onDelete;
   final ValueChanged<ProxyNode> onSelectNode;
-  final ValueChanged<ProxyNode>? onTestNode;
+  final Future<void> Function(ProxyNode)? onTestNode;
   final ValueChanged<ProxyNode> onShowNode;
   final String? activeNodeTag;
 
@@ -1402,7 +1408,7 @@ class _NodeListBody extends StatefulWidget {
   final bool compact;
   final String? activeNodeTag;
   final ValueChanged<ProxyNode> onSelectNode;
-  final ValueChanged<ProxyNode>? onTestNode;
+  final Future<void> Function(ProxyNode)? onTestNode;
   final ValueChanged<ProxyNode> onShowNode;
 
   @override
@@ -1475,7 +1481,7 @@ class _EmbeddedNodeRow extends ConsumerWidget {
   final bool compact;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
-  final VoidCallback? onTest;
+  final Future<void> Function()? onTest;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1492,9 +1498,9 @@ class _EmbeddedNodeRow extends ConsumerWidget {
     final health = ref.watch(
       appControllerProvider.select((s) => s.health[tag] ?? const <bool>[]),
     );
-    final lColor = !tested ? p.muted : latencyColor(context, latency);
+    final lColor = tested ? latencyColor(context, latency) : p.muted;
     final latencyText = !tested
-        ? '—'
+        ? ''
         : (latency == null ? context.l10n.to_333f36 : '${latency}ms');
 
     return Material(
@@ -1546,27 +1552,25 @@ class _EmbeddedNodeRow extends ConsumerWidget {
                 const SizedBox(width: 8),
                 HealthDots(history: health),
               ],
-              const SizedBox(width: 8),
-              InkWell(
-                borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
-                onTap: onTest,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    latencyText,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      fontFamily: RoutaTheme.monoFont,
-                      fontFeatures: RoutaTheme.tabular,
-                      color: lColor,
-                    ),
+              if (tested || onTest != null) const SizedBox(width: 8),
+              if (tested)
+                Text(
+                  latencyText,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    fontFamily: RoutaTheme.monoFont,
+                    fontFeatures: RoutaTheme.tabular,
+                    color: lColor,
                   ),
                 ),
-              ),
+              if (onTest != null) ...[
+                if (tested) const SizedBox(width: 2),
+                LatencyProbeButton(
+                  tooltip: context.l10n.test_delay_0289c8,
+                  onTest: onTest,
+                ),
+              ],
               if (selected) ...[
                 const SizedBox(width: 4),
                 Icon(Icons.check_rounded, size: 17, color: p.accent),

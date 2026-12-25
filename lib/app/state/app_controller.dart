@@ -572,10 +572,15 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     List<CustomNodeGroup>? groups,
   ]);
 
+  /// Successful latency values stay useful across restarts for 24h. Timeouts
+  /// and failed probes are never persisted (except within the current session).
+  static const Duration latencyCacheTtl = Duration(hours: 24);
+
   late AppRepository _repo;
   late EngineService _engine;
   late RuleSetManager _ruleSets;
   late TelemetryNotifier _telemetry;
+  final Map<String, int> _latencyMeasuredAt = {};
 
   final List<StreamSubscription<dynamic>> _subs = [];
   Timer? _prefetchTimer;
@@ -610,6 +615,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
 
     final store = repo.loadStore();
     final info = engine.info;
+    final initialLatencies = _loadCachedLatencies(repo, store.subscriptions);
     final initialSettings = _sanitizeSelectedNode(
       store.settings,
       store.subscriptions,
@@ -661,6 +667,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       engineWarning: info.warning,
       corePath: engine.corePath,
       coreVersion: engine.coreVersion,
+      latencies: initialLatencies,
       ruleSetStatus: statusMap,
       appInForeground: false,
       connectedAt: info.status == EngineStatus.connected
@@ -730,6 +737,58 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     );
   }
 
+  Map<String, int?> _loadCachedLatencies(
+    AppRepository repo,
+    List<Subscription> subscriptions,
+  ) {
+    final cached = repo.loadLatencyCache();
+    if (cached.isEmpty) return const {};
+    final validTags = <String>{
+      for (final sub in subscriptions)
+        for (final node in sub.nodes) node.tag,
+    };
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final ttlMs = latencyCacheTtl.inMilliseconds;
+    final out = <String, int?>{};
+    for (final entry in cached.entries) {
+      if (!validTags.contains(entry.key)) continue;
+      final age = nowMs - entry.value.measuredAtMs;
+      // Ignore expired entries and entries from a far-future clock.
+      if (age > ttlMs || age < -const Duration(minutes: 5).inMilliseconds) {
+        continue;
+      }
+      out[entry.key] = entry.value.latencyMs;
+      _latencyMeasuredAt[entry.key] = entry.value.measuredAtMs;
+    }
+    return out;
+  }
+
+  Future<void> _persistLatencyCache() async {
+    final validTags = <String>{
+      for (final sub in state.subscriptions)
+        for (final node in sub.nodes) node.tag,
+    };
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final entries = <String, LatencyCacheEntry>{};
+    for (final entry in state.latencies.entries) {
+      final ms = entry.value;
+      if (ms == null || !validTags.contains(entry.key)) continue;
+      entries[entry.key] = LatencyCacheEntry(
+        latencyMs: ms,
+        measuredAtMs: _latencyMeasuredAt[entry.key] ?? nowMs,
+      );
+    }
+    _latencyMeasuredAt.removeWhere(
+      (tag, _) =>
+          !validTags.contains(tag) ||
+          !state.latencies.containsKey(tag) ||
+          state.latencies[tag] == null,
+    );
+    try {
+      await _repo.saveLatencyCache(entries);
+    } catch (_) {}
+  }
+
   void _persist() {
     final s = state;
     unawaited(
@@ -772,7 +831,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
           state.settings.proxyMode != ProxyMode.direct) {
         final activeTag = state.activeNodeTag;
         if (activeTag != null && !state.latencies.containsKey(activeTag)) {
-          unawaited(testNodeDelay(activeTag));
+          unawaited(testNodeDelay(activeTag, automatic: true));
         }
       }
     } else if (info.status == EngineStatus.disconnected ||
@@ -1195,10 +1254,15 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     final next = List<bool>.of(health[tag] ?? const [])..add(latencyMs != null);
     if (next.length > 5) next.removeRange(0, next.length - 5);
     health[tag] = next;
+    if (latencyMs != null) {
+      _latencyMeasuredAt[tag] = DateTime.now().millisecondsSinceEpoch;
+    } else {
+      _latencyMeasuredAt.remove(tag);
+    }
     state = state.copyWith(latencies: latencies, health: health);
   }
 
-  Future<int?> testNodeDelay(String tag) async {
+  Future<int?> testNodeDelay(String tag, {bool automatic = false}) async {
     if (state.engineStatus != EngineStatus.connected) {
       _notify(_l10n.connect_first_to_test_latency_2a9c04, error: true);
       return null;
@@ -1208,7 +1272,11 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       state.settings.delayTestUrl,
       5000,
     );
+    // Silent auto probes during connect can fail transiently; they must not
+    // turn an untested/cached node into a red "timeout" on restart.
+    if (automatic && latency == null) return null;
     _recordLatency(tag, latency);
+    await _persistLatencyCache();
     return latency;
   }
 
@@ -1274,6 +1342,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       }
     } finally {
       state = state.copyWith(testingDelays: false);
+      await _persistLatencyCache();
     }
   }
 
@@ -1303,6 +1372,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
         (_) => worker(),
       ),
     );
+    await _persistLatencyCache();
   }
 
   Future<void> closeConnection(String id) async {
