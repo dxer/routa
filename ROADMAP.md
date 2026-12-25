@@ -86,7 +86,7 @@
 - `[x]` **轻量网络自检**：设置 → 网络自检，一键检测内核状态、DNS 解析、HTTP 连通性、出口 IP 与当前节点延迟。
 - `[x]` **规则匹配补充**：新增域名正则（`domain_regex`）；端口范围此前已支持（如 `8000:9000`）；逻辑组合（and/or/not）暂不做，避免模型与界面复杂化。
 - `[x]` **DNS 测速并自动选择**：对内置远程/直连 DNS 预设做 TCP 延迟探测，自动选择最快预设（尊重自定义 DNS 配置）。
-- `[x]` **完整 Clash 配置导入**：解析并映射 `proxy-groups`（select/url-test/fallback，子组展开为节点集合）与常见规则（DOMAIN / DOMAIN-SUFFIX / DOMAIN-KEYWORD / DOMAIN-REGEX / IP-CIDR / DST-PORT / PROCESS-NAME）及 `MATCH` 兜底；GEOIP / GEOSITE / RULE-SET 等跳过并计数，在导入通知中提示。
+- `[x]` **Clash 订阅仅导入节点**：解析 Clash YAML 只保留 `proxies` / 内联 provider 节点，忽略订阅内的 `proxy-groups` 与 `rules`，分流统一由 Routa 场景与规则管理。
 - `[x]` **i18n 动态文案与原生字符串生成**：已迁移到 Flutter 官方 `gen_l10n` + ARB（约 680 条，支持占位符/复数/格式化），Android 原生字符串由 `tools/gen_native_l10n.py` 从 ARB 生成；ARB key/占位符一致性测试保障中英文同步。
 - `[x]` **通知栏模式切换**：通知新增“切换模式”快捷 Action，点击后由 App 循环 规则 → 全局 → 直连 → 规则 并热重载。
 - `[x]` **诊断日志导出**：设置 → 导出诊断日志，生成脱敏文本（状态、配置摘要、最近日志），不含密钥、密码、节点凭据或配置 JSON。

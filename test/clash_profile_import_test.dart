@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:routa/app/state/app_controller.dart';
 import 'package:routa/core/engine/engine_service.dart';
 import 'package:routa/core/models/routing.dart';
+import 'package:routa/core/models/subscription.dart';
 import 'package:routa/core/parser/subscription_parser.dart';
 import 'package:routa/core/routing/rule_set_manager.dart';
 import 'package:routa/core/storage/app_repository.dart';
@@ -45,63 +46,98 @@ rules:
   - MATCH,Failover
 ''';
 
+Future<
+  ({
+    ProviderContainer container,
+    AppController ctrl,
+    Directory dir,
+  })
+>
+_createController() async {
+  final dir = Directory.systemTemp.createTempSync('routa_clash_import_');
+  final repo = await AppRepository.load(overrideDataDir: dir.path);
+  final ruleSets = RuleSetManager(dir);
+  final engine = EngineService(repo: repo, ruleSets: ruleSets);
+  final container = ProviderContainer(
+    overrides: [
+      repositoryProvider.overrideWithValue(repo),
+      ruleSetManagerProvider.overrideWithValue(ruleSets),
+      engineProvider.overrideWithValue(engine),
+    ],
+  );
+  final ctrl = container.read(appControllerProvider.notifier);
+  return (container: container, ctrl: ctrl, dir: dir);
+}
+
+Future<void> _disposeController(
+  ({
+    ProviderContainer container,
+    AppController ctrl,
+    Directory dir,
+  })
+  ctx,
+) async {
+  ctx.container.dispose();
+  await Future<void>.delayed(const Duration(milliseconds: 20));
+  try {
+    if (ctx.dir.existsSync()) ctx.dir.deleteSync(recursive: true);
+  } catch (_) {}
+}
+
 void main() {
-  test('Clash parser exposes proxy-groups and rules', () {
+  test('Clash parser reads only proxy nodes and exposes no profile', () {
     final result = SubscriptionParser.parse(_clashYaml);
     expect(result.format, SubscriptionFormat.clash);
-    expect(result.nodes, hasLength(2));
-    expect(result.clashProfile, isNotNull);
-    final profile = result.clashProfile!;
-    expect(profile.groups, hasLength(2));
-    expect(profile.groups.first.name, 'Auto');
-    expect(profile.groups.first.type, 'url-test');
-    expect(profile.groups.first.proxies, ['HK-01', 'JP-01']);
-    expect(profile.groups.last.type, 'fallback');
-    expect(profile.rules, hasLength(6));
-    expect(profile.rules.last.type, 'MATCH');
-    expect(profile.rules.last.target, 'Failover');
+    expect(result.nodes.map((n) => n.name), ['HK-01', 'JP-01']);
+    expect(result.providerRefs, isEmpty);
   });
 
-  test('importPayload applies Clash groups, supported rules and MATCH target', () async {
-    final dir = Directory.systemTemp.createTempSync('routa_clash_import_');
-    addTearDown(() {
-      try {
-        if (dir.existsSync()) dir.deleteSync(recursive: true);
-      } catch (_) {}
-    });
-    final repo = await AppRepository.load(overrideDataDir: dir.path);
-    final ruleSets = RuleSetManager(dir);
-    final engine = EngineService(repo: repo, ruleSets: ruleSets);
-    final container = ProviderContainer(
-      overrides: [
-        repositoryProvider.overrideWithValue(repo),
-        ruleSetManagerProvider.overrideWithValue(ruleSets),
-        engineProvider.overrideWithValue(engine),
-      ],
-    );
-    addTearDown(container.dispose);
+  test('importPayload imports Clash nodes into one subscription and ignores groups/rules', () async {
+    final ctx = await _createController();
+    addTearDown(() => _disposeController(ctx));
 
-    final ctrl = container.read(appControllerProvider.notifier);
-    final ok = await ctrl.importPayload(_clashYaml, customName: 'Clash profile');
+    final ok = await ctx.ctrl.importPayload(_clashYaml, customName: 'Clash profile');
     expect(ok, isTrue);
-    final state = container.read(appControllerProvider);
+    final state = ctx.container.read(appControllerProvider);
 
-    expect(state.customGroups, hasLength(2));
-    final auto = state.customGroups.firstWhere((g) => g.name == 'Auto');
-    final failover = state.customGroups.firstWhere((g) => g.name == 'Failover');
-    expect(auto.kind, NodeGroupKind.urltest);
-    expect(auto.nodeTags, ['HK-01', 'JP-01']);
-    expect(failover.kind, NodeGroupKind.fallback);
-    expect(failover.nodeTags, ['HK-01', 'JP-01']);
+    expect(state.subscriptions, hasLength(1));
+    final sub = state.subscriptions.single;
+    expect(sub.name, 'Clash profile');
+    expect(sub.kind, SubscriptionKind.imported);
+    expect(sub.nodes.map((n) => n.name), ['HK-01', 'JP-01']);
 
-    expect(state.customRules, hasLength(4));
-    final byKind = {for (final r in state.customRules) r.matcher.kind: r};
-    expect(byKind[MatchKind.domainSuffix]!.matcher.value, 'google.com');
-    expect(byKind[MatchKind.domainSuffix]!.target, RouteTarget.group(auto.id));
-    expect(byKind[MatchKind.domainKeyword]!.target, RouteTarget.group(failover.id));
-    expect(byKind[MatchKind.ipCidr]!.target, RouteTarget.direct);
-    expect(byKind[MatchKind.domainRegex]!.target, RouteTarget.reject);
+    expect(state.customGroups, isEmpty);
+    expect(state.customRules, isEmpty);
+    expect(state.settings.finalTarget, RouteTarget.proxy);
+  });
 
-    expect(state.settings.finalTarget, RouteTarget.group(failover.id));
+  test('addSubscriptionFromUrl imports Clash nodes and ignores groups/rules', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType('text', 'plain', charset: 'utf-8');
+      request.response.write(_clashYaml);
+      await request.response.close();
+    });
+
+    final ctx = await _createController();
+    addTearDown(() => _disposeController(ctx));
+
+    final ok = await ctx.ctrl.addSubscriptionFromUrl(
+      'http://127.0.0.1:${server.port}/sub',
+      customName: 'Remote Clash',
+    );
+    expect(ok, isTrue);
+    final state = ctx.container.read(appControllerProvider);
+
+    expect(state.subscriptions, hasLength(1));
+    final sub = state.subscriptions.single;
+    expect(sub.name, 'Remote Clash');
+    expect(sub.kind, SubscriptionKind.remote);
+    expect(sub.nodes.map((n) => n.name), ['HK-01', 'JP-01']);
+
+    expect(state.customGroups, isEmpty);
+    expect(state.customRules, isEmpty);
+    expect(state.settings.finalTarget, RouteTarget.proxy);
   });
 }

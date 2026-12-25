@@ -82,170 +82,6 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
     return out;
   }
 
-  String _uniqueGroupName(String desired, Set<String> pending) {
-    final used = <String>{
-      ...state.customGroups.map((g) => g.name),
-      ...pending,
-    };
-    if (!used.contains(desired)) return desired;
-    var i = 2;
-    while (used.contains('$desired ($i)')) {
-      i++;
-    }
-    return '$desired ($i)';
-  }
-
-  /// Maps an imported Clash profile (proxy-groups + rules) onto Routa custom
-  /// groups and rules. Unsupported constructs are skipped and counted.
-  ({int groups, int rules, int skipped}) _importClashProfile(
-    ClashProfileSpec? profile,
-    List<ProxyNode> parsedNodes,
-    List<ProxyNode> storedNodes,
-  ) {
-    if (profile == null) return (groups: 0, rules: 0, skipped: 0);
-    var skipped = 0;
-    final nodeTagByName = <String, String>{};
-    final count = parsedNodes.length < storedNodes.length ? parsedNodes.length : storedNodes.length;
-    for (var i = 0; i < count; i++) {
-      nodeTagByName[parsedNodes[i].name] = storedNodes[i].tag;
-    }
-
-    final specByName = <String, ClashGroupSpec>{};
-    final groupIdByName = <String, String>{};
-    final pendingNames = <String>{};
-    for (final spec in profile.groups.take(50)) {
-      if (specByName.containsKey(spec.name)) continue;
-      specByName[spec.name] = spec;
-      final name = _uniqueGroupName(spec.name, pendingNames);
-      pendingNames.add(name);
-      groupIdByName[spec.name] = newId('grp');
-    }
-
-    final groupMemberCache = <String, List<String>>{};
-    final visiting = <String>{};
-    List<String> resolveMembers(String groupName) {
-      final cached = groupMemberCache[groupName];
-      if (cached != null) return cached;
-      if (!visiting.add(groupName)) return const [];
-      final spec = specByName[groupName];
-      if (spec == null) {
-        visiting.remove(groupName);
-        return const [];
-      }
-      final out = <String>[];
-      for (final member in spec.proxies) {
-        final nodeTag = nodeTagByName[member];
-        if (nodeTag != null) {
-          if (!out.contains(nodeTag)) out.add(nodeTag);
-          continue;
-        }
-        if (specByName.containsKey(member)) {
-          for (final tag in resolveMembers(member)) {
-            if (!out.contains(tag)) out.add(tag);
-          }
-          continue;
-        }
-        skipped++;
-      }
-      visiting.remove(groupName);
-      groupMemberCache[groupName] = out;
-      return out;
-    }
-
-    final newGroups = <CustomNodeGroup>[];
-    pendingNames.clear();
-    for (final entry in groupIdByName.entries) {
-      final spec = specByName[entry.key]!;
-      final members = resolveMembers(entry.key);
-      if (members.isEmpty) {
-        skipped++;
-        continue;
-      }
-      final displayName = _uniqueGroupName(spec.name, pendingNames);
-      pendingNames.add(displayName);
-      final kind = switch (spec.type) {
-        'url-test' => NodeGroupKind.urltest,
-        'fallback' => NodeGroupKind.fallback,
-        'select' => NodeGroupKind.selector,
-        _ => NodeGroupKind.selector,
-      };
-      if (spec.type != 'url-test' && spec.type != 'fallback' && spec.type != 'select') {
-        skipped++;
-      }
-      newGroups.add(CustomNodeGroup(
-        id: entry.value,
-        name: displayName,
-        kind: kind,
-        nodeTags: members,
-        interval: (spec.interval == null || spec.interval!.trim().isEmpty) ? '10m' : spec.interval!.trim(),
-        tolerance: (spec.tolerance ?? 50) > 0 ? (spec.tolerance ?? 50) : 50,
-      ));
-    }
-    final createdGroupIds = newGroups.map((g) => g.id).toSet();
-
-    RouteTarget? resolveTarget(String raw) {
-      final upper = raw.toUpperCase();
-      if (upper == 'DIRECT') return RouteTarget.direct;
-      if (upper == 'REJECT' || upper == 'REJECT-DROP' || upper == 'REJECT-TINYGIF') return RouteTarget.reject;
-      if (upper == 'PASS') return null;
-      final gid = groupIdByName[raw];
-      if (gid != null && createdGroupIds.contains(gid)) return RouteTarget.group(gid);
-      final nodeTag = nodeTagByName[raw];
-      if (nodeTag != null) return RouteTarget.node(nodeTag);
-      if (raw == 'PROXY' || raw == 'Proxy') return RouteTarget.proxy;
-      return null;
-    }
-
-    final newRules = <CustomRule>[];
-    RouteTarget? finalTarget;
-    for (final rule in profile.rules.take(300)) {
-      final target = resolveTarget(rule.target);
-      if (rule.type == 'MATCH') {
-        if (target != null) {
-          finalTarget = target;
-        } else {
-          skipped++;
-        }
-        continue;
-      }
-      final MatchKind? kind = switch (rule.type) {
-        'DOMAIN' => MatchKind.domain,
-        'DOMAIN-SUFFIX' => MatchKind.domainSuffix,
-        'DOMAIN-KEYWORD' => MatchKind.domainKeyword,
-        'DOMAIN-REGEX' => MatchKind.domainRegex,
-        'IP-CIDR' || 'IP-CIDR6' || 'DST-IP' => MatchKind.ipCidr,
-        'DST-PORT' => MatchKind.port,
-        'PROCESS-NAME' => MatchKind.processName,
-        _ => null,
-      };
-      if (kind == null || target == null || rule.payload.trim().isEmpty) {
-        skipped++;
-        continue;
-      }
-      final payload = rule.payload.trim();
-      if (RouteInspector.validateMatcher(kind, payload, isZh: true) != null) {
-        skipped++;
-        continue;
-      }
-      newRules.add(CustomRule(
-        id: newId('rule'),
-        enabled: true,
-        matcher: RuleMatcher(kind, payload),
-        target: target,
-        note: 'Clash',
-      ));
-    }
-
-    if (newGroups.isNotEmpty || newRules.isNotEmpty || finalTarget != null) {
-      state = state.copyWith(
-        customGroups: [...state.customGroups, ...newGroups],
-        customRules: [...state.customRules, ...newRules],
-        settings: finalTarget != null ? state.settings.copyWith(finalTarget: finalTarget) : state.settings,
-      );
-    }
-    return (groups: newGroups.length, rules: newRules.length, skipped: skipped);
-  }
-
   void _appendSubscription(Subscription sub) {
     state = state.copyWith(subscriptions: [...state.subscriptions, sub]);
     _persist();
@@ -301,7 +137,6 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
       result.format,
       result.providerRefs,
       result.isBase64,
-      result.clashProfile,
     );
   }
 
@@ -393,15 +228,10 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
         userAgent: ua,
         extraHeaders: extraHeaders,
       );
-      final clash = _importClashProfile(result.clashProfile, result.nodes, storedNodes);
       _appendSubscription(sub);
-      if (clash.groups > 0 || clash.rules > 0) _scheduleRuntimeApply();
       final fmt = result.format.label(_isZh);
-      final clashText = clash.groups > 0 || clash.rules > 0
-          ? _l10n.imported_arg0_groups_arg1_rules_22fdf7(l10nArg(clash.groups), l10nArg(clash.rules))
-          : '';
       _notify(
-        _l10n.added_arg0_arg1_arg2_nodes_arg3_b4d7c1(l10nArg(name), l10nArg(fmt), l10nArg(sub.nodes.length), l10nArg(clashText)),
+        _l10n.added_arg0_arg1_arg2_nodes_arg3_b4d7c1(l10nArg(name), l10nArg(fmt), l10nArg(sub.nodes.length), l10nArg('')),
       );
       return true;
     } on SubscriptionFetchException catch (e) {
@@ -452,19 +282,14 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
         nodes: storedNodes,
         updatedAt: now,
       );
-      final clash = _importClashProfile(result.clashProfile, result.nodes, storedNodes);
       _appendSubscription(sub);
-      if (clash.groups > 0 || clash.rules > 0) _scheduleRuntimeApply();
       final fmt = result.format.label(_isZh);
-      final skipped = result.warnings.length + clash.skipped;
+      final skipped = result.warnings.length;
       final warnText = skipped == 0
           ? ''
           : _l10n.arg0_skipped_3e89df(l10nArg(skipped));
-      final clashText = clash.groups > 0 || clash.rules > 0
-          ? _l10n.imported_arg0_groups_arg1_rules_22fdf7(l10nArg(clash.groups), l10nArg(clash.rules))
-          : '';
       _notify(
-        _l10n.imported_arg0_arg1_arg2_nodes_arg3_a_8ca514(l10nArg(name), l10nArg(fmt), l10nArg(sub.nodes.length), l10nArg(clashText), l10nArg(warnText)),
+        _l10n.imported_arg0_arg1_arg2_nodes_arg3_a_8ca514(l10nArg(name), l10nArg(fmt), l10nArg(sub.nodes.length), l10nArg(''), l10nArg(warnText)),
       );
       return true;
     } finally {
