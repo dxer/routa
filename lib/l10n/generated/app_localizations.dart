@@ -3124,6 +3124,12 @@ abstract class AppLocalizations {
   /// **'检测出口 IP'**
   String get detect_exit_ip_b5fde7;
 
+  /// No description provided for @checking_exit_ip_7e3f1a.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在检测出口 IP…'**
+  String get checking_exit_ip_7e3f1a;
+
   /// No description provided for @clipboard_subscription_detected_301293.
   ///
   /// In zh, this message translates to:

@@ -834,11 +834,7 @@ class _NetworkCardState extends ConsumerState<_NetworkCard> {
     final hasExit = exit != null;
     final ip = _fullExitIp(exit);
     final masked = hasExit ? _maskExitIp(ip) : '';
-    final ipLine = hasExit
-        ? (_reveal ? ip : masked)
-        : (connected
-              ? context.l10n.detect_exit_ip_b5fde7
-              : context.l10n.disconnected_2bdc29);
+    final ipLine = hasExit ? (_reveal ? ip : masked) : '';
     final country = exit?['country']?.toString() ?? '';
     final city = exit?['city']?.toString() ?? '';
     final isp = exit?['isp']?.toString() ?? '';
@@ -884,90 +880,178 @@ class _NetworkCardState extends ConsumerState<_NetworkCard> {
               ),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
-                    onTap: checking || !connected
-                        ? null
-                        : () {
-                            hapticSelect();
-                            controller.detectExitIp();
-                          },
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 44),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (checking)
-                              SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 1.6,
-                                  color: p.textSecondary,
+          if (hasExit)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      canRequestFocus: false,
+                      borderRadius: BorderRadius.circular(RoutaTheme.radiusSm),
+                      onTap: checking || !connected
+                          ? null
+                          : () {
+                              hapticSelect();
+                              controller.detectExitIp();
+                            },
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (checking) ...[
+                                SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 1.6,
+                                    color: p.textSecondary,
+                                  ),
                                 ),
-                              )
-                            else if (!hasExit)
-                              Icon(
-                                Icons.public_rounded,
-                                size: 16,
-                                color: p.textSecondary,
+                                const SizedBox(width: 6),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  ipLine,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 19,
+                                    height: 1.15,
+                                    fontWeight: FontWeight.w600,
+                                    fontFamily: RoutaTheme.monoFont,
+                                    fontFeatures: RoutaTheme.tabular,
+                                    color: p.text,
+                                  ),
+                                ),
                               ),
-                            if (checking || !hasExit) const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                ipLine,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: hasExit
-                                    ? TextStyle(
-                                        fontSize: 19,
-                                        height: 1.15,
-                                        fontWeight: FontWeight.w600,
-                                        fontFamily: RoutaTheme.monoFont,
-                                        fontFeatures: RoutaTheme.tabular,
-                                        color: p.text,
-                                      )
-                                    : TextStyle(
-                                        fontSize: 13,
-                                        color: p.textSecondary,
-                                      ),
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                if (hasExit && ip.isNotEmpty) ...[
-                  _MiniIconButton(
-                    icon: _reveal
-                        ? Icons.visibility_rounded
-                        : Icons.visibility_off_rounded,
-                    tooltip: _reveal
-                        ? context.l10n.hide_ip_c3aeae
-                        : context.l10n.show_ip_526b27,
-                    onTap: () {
-                      hapticSelect();
-                      setState(() => _reveal = !_reveal);
-                    },
-                  ),
-                  _MiniIconButton(
-                    icon: Icons.copy_rounded,
-                    tooltip: context.l10n.copy_ip_623850,
-                    onTap: () => _copyIp(ip),
-                  ),
+                  if (ip.isNotEmpty) ...[
+                    _MiniIconButton(
+                      icon: _reveal
+                          ? Icons.visibility_rounded
+                          : Icons.visibility_off_rounded,
+                      tooltip: _reveal
+                          ? context.l10n.hide_ip_c3aeae
+                          : context.l10n.show_ip_526b27,
+                      onTap: () {
+                        hapticSelect();
+                        setState(() => _reveal = !_reveal);
+                      },
+                    ),
+                    _MiniIconButton(
+                      icon: Icons.copy_rounded,
+                      tooltip: context.l10n.copy_ip_623850,
+                      onTap: () => _copyIp(ip),
+                    ),
+                  ],
                 ],
-              ],
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: !connected
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.public_rounded,
+                            size: 16,
+                            color: p.muted,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            context.l10n.disconnected_2bdc29,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: p.textSecondary,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Semantics(
+                        button: true,
+                        enabled: !checking,
+                        excludeSemantics: true,
+                        label: checking
+                            ? context.l10n.checking_exit_ip_7e3f1a
+                            : context.l10n.detect_exit_ip_b5fde7,
+                        child: Material(
+                          color: p.accentSoft,
+                          shape: const StadiumBorder(),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            canRequestFocus: false,
+                            customBorder: const StadiumBorder(),
+                            splashColor: p.accent.withValues(alpha: 0.12),
+                            highlightColor: Colors.transparent,
+                            onTap: checking
+                                ? null
+                                : () {
+                                    hapticSelect();
+                                    controller.detectExitIp();
+                                  },
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 40),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (checking)
+                                      SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 1.6,
+                                          color: p.accent,
+                                        ),
+                                      )
+                                    else
+                                      Icon(
+                                        Icons.refresh_rounded,
+                                        size: 16,
+                                        color: p.accent,
+                                      ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      checking
+                                          ? context
+                                                .l10n
+                                                .checking_exit_ip_7e3f1a
+                                          : context
+                                                .l10n
+                                                .detect_exit_ip_b5fde7,
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: p.accent,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
             ),
-          ),
           if (hasExit && regionText.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(right: 6, top: 1),
@@ -1361,8 +1445,11 @@ class HomeVpnSwitch extends ConsumerWidget {
       actionBackground = p.surfaceAlt;
       actionForeground = p.muted;
     } else if (connected) {
-      actionBackground = p.danger;
-      actionForeground = RoutaPalette.onColor(p.danger);
+      actionBackground = Color.alphaBlend(
+        p.danger.withValues(alpha: p.isDark ? 0.22 : 0.14),
+        p.surface,
+      );
+      actionForeground = p.danger;
     } else if (connecting) {
       actionBackground = p.accentSoft;
       actionForeground = p.accent;
@@ -1377,10 +1464,6 @@ class HomeVpnSwitch extends ConsumerWidget {
             hapticSelect();
             controller.toggleConnection();
           };
-    final durationLabel = powerSaver
-        ? '${l.connected_for_bee746} · ${l.power_saver_active_6d1e7f}'
-        : l.connected_for_bee746;
-
     return Center(
       child: ConstrainedBox(
         key: const ValueKey('home_vpn_capsule'),
@@ -1453,7 +1536,7 @@ class HomeVpnSwitch extends ConsumerWidget {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Text(
-                                            durationLabel,
+                                            l.connected_for_bee746,
                                             maxLines: 1,
                                             style: TextStyle(
                                               fontSize: 11,
@@ -1467,6 +1550,18 @@ class HomeVpnSwitch extends ConsumerWidget {
                                             running: appInForeground,
                                             color: p.textSecondary,
                                           ),
+                                          if (powerSaver) ...[
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              '· ${l.power_saver_active_6d1e7f}',
+                                              maxLines: 1,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                height: 1.2,
+                                                color: p.muted,
+                                              ),
+                                            ),
+                                          ],
                                         ],
                                       ),
                                     )

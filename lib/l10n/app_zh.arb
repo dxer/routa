@@ -1040,6 +1040,7 @@
   "test_5da0ed": "检测",
   "check_core_dns_connectivity_exit_ip_9cb18a": "检测内核、DNS、连通性、出口 IP 与当前节点延迟",
   "detect_exit_ip_b5fde7": "检测出口 IP",
+  "checking_exit_ip_7e3f1a": "正在检测出口 IP…",
   "clipboard_subscription_detected_301293": "检测到剪贴板订阅 / 节点",
   "mode_980649": "模式",
   "regex_4f18ab": "正则",

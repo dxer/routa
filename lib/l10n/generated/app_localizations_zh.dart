@@ -1716,6 +1716,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get detect_exit_ip_b5fde7 => '检测出口 IP';
 
   @override
+  String get checking_exit_ip_7e3f1a => '正在检测出口 IP…';
+
+  @override
   String get clipboard_subscription_detected_301293 => '检测到剪贴板订阅 / 节点';
 
   @override

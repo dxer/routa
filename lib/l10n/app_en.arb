@@ -503,6 +503,7 @@
   "test_5da0ed": "Test",
   "check_core_dns_connectivity_exit_ip_9cb18a": "Check core, DNS, connectivity, exit IP and active node latency",
   "detect_exit_ip_b5fde7": "Detect exit IP",
+  "checking_exit_ip_7e3f1a": "Checking exit IP…",
   "clipboard_subscription_detected_301293": "Clipboard subscription detected",
   "mode_980649": "Mode",
   "regex_4f18ab": "regex",

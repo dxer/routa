@@ -716,6 +716,55 @@ void main() {
     await tester.runAsync(() => ctx.engine.dispose());
   });
 
+  testWidgets(
+    'Home capsule orders duration before power saver and retry chip is compact',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final ctx = await _bootstrap(tester, 'routa_home_polish_test_');
+      final ctrl = ctx.container.read(appControllerProvider.notifier);
+      ctrl.loadDemoData();
+      await tester.pump();
+      ctrl.debugSetConnected(
+        connectedAt: DateTime.now(),
+        latency: 120,
+        corePath: 'routa-core.exe',
+      );
+      await tester.pump();
+
+      // Without a detected exit IP, the network card exposes a compact retry
+      // pill instead of an empty full-width placeholder.
+      final retry = find.text('检测出口 IP');
+      expect(retry, findsOneWidget);
+      final retryInk = find.ancestor(
+        of: retry,
+        matching: find.byType(InkWell),
+      );
+      expect(retryInk, findsOneWidget);
+      expect(tester.getSize(retryInk).height, greaterThanOrEqualTo(40));
+      expect(tester.getSize(retryInk).width, lessThan(200));
+
+      ctrl.updateSettings(ctrl.state.settings.copyWith(powerSaver: true));
+      await tester.pump();
+      expect(find.text('已连接时长'), findsOneWidget);
+      expect(find.text('· 省电中'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('已连接时长')).dx,
+        lessThan(tester.getTopLeft(find.text('· 省电中')).dx),
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.runAsync(() async {
+        await ctx.engine.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pump(const Duration(milliseconds: 50));
+    },
+  );
+
   testWidgets('Wide home shows read-only columns and bottom action dock', (
     WidgetTester tester,
   ) async {

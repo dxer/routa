@@ -1794,6 +1794,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get detect_exit_ip_b5fde7 => 'Detect exit IP';
 
   @override
+  String get checking_exit_ip_7e3f1a => 'Checking exit IP…';
+
+  @override
   String get clipboard_subscription_detected_301293 =>
       'Clipboard subscription detected';
 
