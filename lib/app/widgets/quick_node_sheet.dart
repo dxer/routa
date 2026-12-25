@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/compiler/singbox_config_compiler.dart';
 import '../../core/engine/engine_service.dart';
 import '../../core/models/proxy_node.dart';
 import '../../core/models/routing.dart';
@@ -10,7 +9,8 @@ import '../state/app_controller.dart';
 import '../theme/routa_theme.dart';
 import 'routa_widgets.dart';
 
-/// Opens a fast, single-hand node switcher from the dashboard node strip.
+/// Two-step, scope-first node switcher: choose a subscription or node group,
+/// then choose (or optimize within) its concrete nodes.
 Future<void> showQuickNodeSheet(BuildContext context, {VoidCallback? onManageAll}) {
   return showModalBottomSheet<void>(
     context: context,
@@ -31,189 +31,65 @@ class _QuickNodeSheet extends ConsumerStatefulWidget {
 }
 
 class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
-  final _searchCtrl = TextEditingController();
-  String _query = '';
+  final _scopeSearchCtrl = TextEditingController();
+  final _nodeSearchCtrl = TextEditingController();
+  String? _scopeKey;
+  String _scopeQuery = '';
+  String _nodeQuery = '';
+  bool _testing = false;
 
   @override
   void dispose() {
-    _searchCtrl.dispose();
+    _scopeSearchCtrl.dispose();
+    _nodeSearchCtrl.dispose();
     super.dispose();
+  }
+
+  ({String title, List<ProxyNode> nodes})? _resolveScope(
+    AppState state,
+    String? scopeKey,
+  ) {
+    if (scopeKey == null) return null;
+    if (scopeKey.startsWith('sub:')) {
+      final id = scopeKey.substring('sub:'.length);
+      final sub = state.subscriptions.where((s) => s.id == id).firstOrNull;
+      if (sub == null) return null;
+      return (title: sub.name, nodes: sub.nodes);
+    }
+    if (scopeKey.startsWith('grp:')) {
+      final id = scopeKey.substring('grp:'.length);
+      final group = state.customGroups.where((g) => g.id == id).firstOrNull;
+      if (group == null) return null;
+      final tags = group.resolveMembers(state.enabledNodes).toSet();
+      return (
+        title: group.name,
+        nodes: state.enabledNodes.where((n) => tags.contains(n.tag)).toList(),
+      );
+    }
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(appControllerProvider);
-    final controller = ref.read(appControllerProvider.notifier);
     final p = context.palette;
-    final connected = state.engineStatus == EngineStatus.connected;
-    final nodes = state.enabledNodes;
-    final currentProxy = connected
-        ? (state.groupSelections[SingboxConfigCompiler.proxyTag] ?? state.settings.selectedNodeTag)
-        : state.settings.selectedNodeTag;
-    final selectedTag = currentProxy ?? SingboxConfigCompiler.autoTag;
-    final q = _query.trim().toLowerCase();
-
-    final sorted = List<ProxyNode>.of(nodes)
-      ..sort((a, b) {
-        final la = state.latencies[a.tag];
-        final lb = state.latencies[b.tag];
-        if (la != null && lb != null) return la.compareTo(lb);
-        if (la != null) return -1;
-        if (lb != null) return 1;
-        return 0;
-      });
-    final filtered = q.isEmpty
-        ? sorted
-        : sorted.where((n) => n.name.toLowerCase().contains(q) || n.server.toLowerCase().contains(q) || n.displayBadge().toLowerCase().contains(q)).toList();
-    // Keep the default view short; searching exposes every node in the pool.
-    final topNodes = q.isEmpty ? filtered.take(12).toList() : filtered.take(120).toList();
-    final matchingGroups = q.isEmpty
-        ? state.customGroups
-        : state.customGroups.where((g) => g.name.toLowerCase().contains(q)).toList();
-    final showAuto = q.isEmpty || (context.l10n.auto_select_ee3d97).toLowerCase().contains(q);
-
-    void pick(String tag) {
-      hapticSelect();
-      controller.selectTarget(tag);
-      Navigator.of(context).pop();
-    }
+    final scope = _resolveScope(state, _scopeKey);
 
     return SafeArea(
       top: false,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.72),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 10, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      context.l10n.switch_node_3d9ca2,
-                      style: context.texts.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  Tooltip(
-                    message: connected
-                        ? (context.l10n.test_all_node_latencies_c40388)
-                        : (context.l10n.connect_to_test_latency_ddd8d4),
-                    child: RoutaButton(
-                      label: context.l10n.test_9ef8ea,
-                      icon: Icons.bolt_rounded,
-                      variant: RoutaButtonVariant.tonal,
-                      compact: true,
-                      busy: state.testingDelays,
-                      onPressed: nodes.isEmpty || state.testingDelays
-                          ? null
-                          : () {
-                              hapticSelect();
-                              controller.testGroupDelay(SingboxConfigCompiler.autoTag);
-                            },
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: context.l10n.close_3d24bb,
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close_rounded, size: 20, color: p.muted),
-                  ),
-                ],
-              ),
+            Flexible(
+              child: _scopeKey == null || scope == null
+                  ? _buildScopePicker(context, state, p)
+                  : _buildNodePicker(context, state, p, scope),
             ),
-            if (nodes.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (v) => setState(() => _query = v),
-                  decoration: routaSearchDecoration(
-                    context,
-                    hintText: context.l10n.search_node_server_protocol_559633,
-                    onSurface: true,
-                    suffixIcon: _query.isEmpty
-                        ? null
-                        : IconButton(
-                            icon: Icon(Icons.close_rounded, size: 17, color: p.muted),
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() => _query = '');
-                            },
-                          ),
-                  ),
-                ),
-              ),
-            if (nodes.isEmpty)
-              EmptyState(
-                icon: Icons.hub_outlined,
-                title: context.l10n.no_nodes_yet_b3a39c,
-                description: context.l10n.import_a_subscription_to_switch_line_0c05af,
-                compact: true,
-              )
-            else
-              Flexible(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-                  children: [
-                    if (showAuto)
-                      _QuickOption(
-                        icon: Icons.auto_awesome_rounded,
-                        title: context.l10n.auto_select_ee3d97,
-                        subtitle: context.l10n.arg0_nodes_lowest_latency_cf4b66(l10nArg(nodes.length)),
-                        selected: selectedTag == SingboxConfigCompiler.autoTag,
-                        onTap: () => pick(SingboxConfigCompiler.autoTag),
-                      ),
-                    if (matchingGroups.isNotEmpty) ...[
-                      if (showAuto) const SizedBox(height: 12),
-                      _SheetSectionLabel(label: context.l10n.groups_c1a323),
-                      for (final group in matchingGroups)
-                        _QuickOption(
-                          icon: group.kind == NodeGroupKind.fallback
-                              ? Icons.swap_calls_rounded
-                              : Icons.workspaces_rounded,
-                          title: group.name,
-                          subtitle: context.l10n.group_nodes_count_kind_arg0_arg1(
-                            l10nArg(group.resolveMembers(nodes).length),
-                            group.kind == NodeGroupKind.urltest
-                                ? context.l10n.group_kind_auto
-                                : group.kind == NodeGroupKind.fallback
-                                ? context.l10n.group_kind_failover
-                                : context.l10n.group_kind_manual,
-                          ),
-                          selected: selectedTag == SingboxConfigCompiler.customGroupTag(group.id),
-                          onTap: () => pick(SingboxConfigCompiler.customGroupTag(group.id)),
-                        ),
-                    ],
-                    if (topNodes.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      _SheetSectionLabel(
-                        label: q.isEmpty
-                            ? (context.l10n.nodes_top_12_by_latency_search_for_a_969d99)
-                            : (context.l10n.nodes_arg0_matches_85cc1c(l10nArg(filtered.length))),
-                      ),
-                      for (final node in topNodes)
-                        _QuickNodeRow(
-                          node: node,
-                          latency: state.latencies[node.tag],
-                          tested: state.latencies.containsKey(node.tag),
-                          selected: selectedTag == node.tag,
-                          onTap: () => pick(node.tag),
-                        ),
-                    ],
-                    if (topNodes.isEmpty && matchingGroups.isEmpty && !showAuto)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24),
-                        child: Text(
-                          context.l10n.no_matching_node_or_group_a11519,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12.5, color: p.muted),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
             if (widget.onManageAll != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
@@ -233,6 +109,349 @@ class _QuickNodeSheetState extends ConsumerState<_QuickNodeSheet> {
       ),
     );
   }
+
+  Widget _buildScopePicker(
+    BuildContext context,
+    AppState state,
+    RoutaPalette p,
+  ) {
+    final q = _scopeQuery.trim().toLowerCase();
+    final subs = state.subscriptions.where((s) => s.enabled).where((s) {
+      return q.isEmpty || s.name.toLowerCase().contains(q);
+    }).toList();
+    final groups = state.customGroups.where((g) {
+      return q.isEmpty || g.name.toLowerCase().contains(q);
+    }).toList();
+    final hasAny = state.subscriptions.any((s) => s.enabled) ||
+        state.customGroups.isNotEmpty;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 10, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  context.l10n.choose_subscription_or_group_8a4f1c,
+                  style: context.texts.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: context.l10n.close_3d24bb,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: Icon(Icons.close_rounded, size: 20, color: p.muted),
+              ),
+            ],
+          ),
+        ),
+        if (hasAny)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            child: TextField(
+              controller: _scopeSearchCtrl,
+              onChanged: (v) => setState(() => _scopeQuery = v),
+              decoration: routaSearchDecoration(
+                context,
+                hintText: context.l10n.search_subscription_or_group_9d3e1a,
+                onSurface: true,
+                suffixIcon: _scopeQuery.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 17,
+                          color: p.muted,
+                        ),
+                        onPressed: () {
+                          _scopeSearchCtrl.clear();
+                          setState(() => _scopeQuery = '');
+                        },
+                      ),
+              ),
+            ),
+          ),
+        if (!hasAny)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: EmptyState(
+              icon: Icons.hub_outlined,
+              title: context.l10n.no_nodes_yet_b3a39c,
+              description: context.l10n
+                  .import_a_subscription_to_switch_line_0c05af,
+              compact: true,
+            ),
+          )
+        else
+          Flexible(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              children: [
+                if (subs.isNotEmpty) ...[
+                  _SheetSectionLabel(
+                    label: context.l10n.subscriptions_section_5c2d9e,
+                  ),
+                  for (final sub in subs)
+                    _ScopeOption(
+                      icon: Icons.playlist_play_rounded,
+                      title: sub.name,
+                      subtitle: context.l10n.arg0_nodes_bf5930(
+                        l10nArg(sub.nodes.length),
+                      ),
+                      selected: state.settings.selectedScope == 'sub:${sub.id}',
+                      onTap: () {
+                        hapticSelect();
+                        setState(() {
+                          _scopeKey = 'sub:${sub.id}';
+                          _nodeQuery = '';
+                          _nodeSearchCtrl.clear();
+                        });
+                      },
+                    ),
+                ],
+                if (groups.isNotEmpty) ...[
+                  if (subs.isNotEmpty) const SizedBox(height: 10),
+                  _SheetSectionLabel(label: context.l10n.groups_c1a323),
+                  for (final group in groups)
+                    _ScopeOption(
+                      icon: group.kind == NodeGroupKind.fallback
+                          ? Icons.swap_calls_rounded
+                          : group.kind == NodeGroupKind.urltest
+                          ? Icons.auto_awesome_rounded
+                          : Icons.workspaces_rounded,
+                      title: group.name,
+                      subtitle: context.l10n.group_nodes_count_kind_arg0_arg1(
+                        l10nArg(group.resolveMembers(state.enabledNodes).length),
+                        group.kind == NodeGroupKind.urltest
+                            ? context.l10n.group_kind_auto
+                            : group.kind == NodeGroupKind.fallback
+                            ? context.l10n.group_kind_failover
+                            : context.l10n.group_kind_manual,
+                      ),
+                      selected: state.settings.selectedScope ==
+                          'grp:${group.id}',
+                      onTap: () {
+                        hapticSelect();
+                        setState(() {
+                          _scopeKey = 'grp:${group.id}';
+                          _nodeQuery = '';
+                          _nodeSearchCtrl.clear();
+                        });
+                      },
+                    ),
+                ],
+                if (subs.isEmpty && groups.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Text(
+                      context.l10n.no_matching_node_or_group_a11519,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12.5, color: p.muted),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildNodePicker(
+    BuildContext context,
+    AppState state,
+    RoutaPalette p,
+    ({String title, List<ProxyNode> nodes}) scope,
+  ) {
+    final controller = ref.read(appControllerProvider.notifier);
+    final navigator = Navigator.of(context);
+    final connected = state.engineStatus == EngineStatus.connected;
+    final selectedNodeTag = state.settings.selectedNodeTag;
+    final q = _nodeQuery.trim().toLowerCase();
+    final nodes = List<ProxyNode>.of(scope.nodes)
+      ..sort((a, b) {
+        final la = state.latencies[a.tag];
+        final lb = state.latencies[b.tag];
+        if (la != null && lb != null) return la.compareTo(lb);
+        if (la != null) return -1;
+        if (lb != null) return 1;
+        return 0;
+      });
+    final filtered = q.isEmpty
+        ? nodes
+        : nodes
+              .where(
+                (n) =>
+                    n.name.toLowerCase().contains(q) ||
+                    n.server.toLowerCase().contains(q) ||
+                    n.displayBadge().toLowerCase().contains(q),
+              )
+              .toList();
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () => setState(() {
+                  _scopeKey = null;
+                  _nodeQuery = '';
+                  _nodeSearchCtrl.clear();
+                }),
+                icon: Icon(Icons.arrow_back_rounded, color: p.text),
+              ),
+              Expanded(
+                child: Text(
+                  scope.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.texts.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: context.l10n.close_3d24bb,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: Icon(Icons.close_rounded, size: 20, color: p.muted),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Tooltip(
+                  message: connected
+                      ? context.l10n.test_all_node_latencies_c40388
+                      : context.l10n.connect_to_test_latency_ddd8d4,
+                  child: RoutaButton(
+                    label: context.l10n.test_9ef8ea,
+                    icon: Icons.bolt_rounded,
+                    variant: RoutaButtonVariant.tonal,
+                    compact: true,
+                    expand: true,
+                    busy: _testing,
+                    onPressed: !connected || _testing || scope.nodes.isEmpty
+                        ? null
+                        : () async {
+                            setState(() => _testing = true);
+                            try {
+                              await controller.testNodesDelay(scope.nodes);
+                            } finally {
+                              if (mounted) setState(() => _testing = false);
+                            }
+                          },
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Tooltip(
+                  message: context.l10n.optimize_in_scope_tooltip_7e1a3b,
+                  child: RoutaButton(
+                    label: context.l10n.optimize_ac1c36,
+                    icon: Icons.auto_awesome_rounded,
+                    variant: RoutaButtonVariant.tonal,
+                    compact: true,
+                    expand: true,
+                    busy: state.switching,
+                    onPressed: !connected || state.switching
+                        ? null
+                        : () async {
+                            hapticSelect();
+                            await controller.optimizeInScope(_scopeKey!);
+                            if (!mounted) return;
+                            navigator.pop();
+                          },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (scope.nodes.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            child: TextField(
+              controller: _nodeSearchCtrl,
+              onChanged: (v) => setState(() => _nodeQuery = v),
+              decoration: routaSearchDecoration(
+                context,
+                hintText: context.l10n.search_node_server_protocol_559633,
+                onSurface: true,
+                suffixIcon: _nodeQuery.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 17,
+                          color: p.muted,
+                        ),
+                        onPressed: () {
+                          _nodeSearchCtrl.clear();
+                          setState(() => _nodeQuery = '');
+                        },
+                      ),
+              ),
+            ),
+          ),
+        if (scope.nodes.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: EmptyState(
+              icon: Icons.hub_outlined,
+              title: context.l10n.no_nodes_in_scope_4f8c2d,
+              compact: true,
+            ),
+          )
+        else if (filtered.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Text(
+              context.l10n.no_matching_node_or_group_a11519,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.5, color: p.muted),
+            ),
+          )
+        else
+          Flexible(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              children: [
+                _SheetSectionLabel(
+                  label: context.l10n.nodes_arg0_matches_85cc1c(
+                    l10nArg(filtered.length),
+                  ),
+                ),
+                for (final node in filtered)
+                  _QuickNodeRow(
+                    node: node,
+                    latency: state.latencies[node.tag],
+                    tested: state.latencies.containsKey(node.tag),
+                    selected: selectedNodeTag == node.tag,
+                    onTap: () {
+                      hapticSelect();
+                      controller.selectTarget(node.tag, scope: _scopeKey);
+                      Navigator.of(context).pop();
+                    },
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _SheetSectionLabel extends StatelessWidget {
@@ -246,14 +465,19 @@ class _SheetSectionLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
       child: Text(
         label,
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.muted, letterSpacing: 0.2),
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: p.muted,
+          letterSpacing: 0.2,
+        ),
       ),
     );
   }
 }
 
-class _QuickOption extends StatelessWidget {
-  const _QuickOption({
+class _ScopeOption extends StatelessWidget {
+  const _ScopeOption({
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -289,7 +513,11 @@ class _QuickOption extends StatelessWidget {
                     color: selected ? p.accent : p.surfaceAlt,
                     borderRadius: BorderRadius.circular(RoutaTheme.radiusXs),
                   ),
-                  child: Icon(icon, size: 17, color: selected ? p.accentContrast : p.textSecondary),
+                  child: Icon(
+                    icon,
+                    size: 17,
+                    color: selected ? p.accentContrast : p.textSecondary,
+                  ),
                 ),
                 const SizedBox(width: 11),
                 Expanded(
@@ -300,14 +528,22 @@ class _QuickOption extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: selected ? p.accent : p.text),
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: selected ? p.accent : p.text,
+                        ),
                       ),
                       const SizedBox(height: 1),
                       Text(
                         subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11.5, color: p.muted, fontFeatures: RoutaTheme.tabular),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: p.muted,
+                          fontFeatures: RoutaTheme.tabular,
+                        ),
                       ),
                     ],
                   ),
@@ -316,6 +552,12 @@ class _QuickOption extends StatelessWidget {
                   const SizedBox(width: 6),
                   Icon(Icons.check_circle_rounded, size: 18, color: p.accent),
                 ],
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: p.muted,
+                ),
               ],
             ),
           ),
@@ -366,7 +608,8 @@ class _QuickNodeRow extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 13.5,
-                            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                            fontWeight:
+                                selected ? FontWeight.w600 : FontWeight.w500,
                             color: selected ? p.accent : p.text,
                           ),
                         ),
@@ -381,7 +624,9 @@ class _QuickNodeRow extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
-                            color: selected ? p.accent.withValues(alpha: 0.9) : p.muted,
+                            color: selected
+                                ? p.accent.withValues(alpha: 0.9)
+                                : p.muted,
                             fontFamily: RoutaTheme.monoFont,
                           ),
                         ),

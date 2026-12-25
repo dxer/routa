@@ -1509,9 +1509,20 @@ class _LineSelector extends ConsumerWidget {
   ) {
     final l = context.l10n;
     final isZh = context.isZh;
+    final scope = state.settings.selectedScope.trim();
+    if (scope.startsWith('sub:')) {
+      final id = scope.substring('sub:'.length);
+      final sub = state.subscriptions.where((s) => s.id == id).firstOrNull;
+      if (sub != null) return sub.name;
+    }
+    if (scope.startsWith('grp:')) {
+      final id = scope.substring('grp:'.length);
+      final group = state.groupById(id);
+      if (group != null) return group.name;
+    }
     if (selectedTag == null ||
         selectedTag == SingboxConfigCompiler.autoTag) {
-      return l.auto_select_ee3d97;
+      return l.choose_subscription_or_group_8a4f1c;
     }
     if (selectedTag.startsWith('group-')) {
       final id = selectedTag.substring('group-'.length);
@@ -1524,6 +1535,13 @@ class _LineSelector extends ConsumerWidget {
     final nodeTag = activeNode?.tag ?? selectedTag;
     for (final sub in state.subscriptions) {
       if (sub.nodes.any((n) => n.tag == nodeTag)) return sub.name;
+    }
+    if (activeNode != null) {
+      for (final group in state.customGroups) {
+        if (group.resolveMembers(state.enabledNodes).contains(activeNode.tag)) {
+          return group.name;
+        }
+      }
     }
     return l.manual_nodes_6fa609;
   }
@@ -1641,7 +1659,9 @@ class _LineSelector extends ConsumerWidget {
                   _OptimizeButton(
                     busy: switching,
                     color: timedOut ? p.danger : p.warning,
-                    onTap: controller.smartSwitch,
+                    onTap: () => controller.optimizeInScope(
+                      state.settings.selectedScope,
+                    ),
                   ),
                 const SizedBox(width: 2),
                 Icon(

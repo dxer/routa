@@ -6,6 +6,8 @@ import 'package:routa/app/state/app_controller.dart';
 import 'package:routa/core/compiler/singbox_config_compiler.dart';
 import 'package:routa/core/engine/engine_service.dart';
 import 'package:routa/core/models/app_settings.dart';
+import 'package:routa/core/models/proxy_node.dart';
+import 'package:routa/core/models/subscription.dart';
 import 'package:routa/core/models/routing.dart';
 import 'package:routa/core/routing/rule_set_manager.dart';
 import 'package:routa/core/storage/app_repository.dart';
@@ -71,9 +73,14 @@ void main() {
     final proxy = outbounds.firstWhere((o) => o['tag'] == SingboxConfigCompiler.proxyTag);
     expect(proxy['outbounds'], contains('group-ai'));
 
+    // A node group is only a scope/rule target, never the active exit itself.
     await ctrl.selectTarget('group-ai');
     state = container.read(appControllerProvider);
-    expect(state.settings.selectedNodeTag, 'group-ai');
+    expect(state.settings.selectedNodeTag, isNot('group-ai'));
+    await ctrl.selectTarget(picked.tag, scope: 'grp:ai');
+    state = container.read(appControllerProvider);
+    expect(state.settings.selectedNodeTag, picked.tag);
+    expect(state.settings.selectedScope, 'grp:ai');
     expect(state.activeNodeTag, picked.tag);
 
     await engine.dispose();
@@ -107,14 +114,16 @@ void main() {
     final tag = state.enabledNodes.first.tag;
 
     await ctrl.selectTarget(tag);
-    expect(container.read(appControllerProvider).settings.selectedNodeTag, tag);
-    expect(container.read(appControllerProvider).activeNodeTag, tag);
+    state = container.read(appControllerProvider);
+    expect(state.settings.selectedNodeTag, tag);
+    expect(state.settings.selectedScope, startsWith('sub:'));
+    expect(state.activeNodeTag, tag);
+    expect(state.settings.accent, 'cobalt');
 
+    // Legacy global auto is not selectable as a concrete exit anymore.
     await ctrl.selectTarget(SingboxConfigCompiler.autoTag);
     state = container.read(appControllerProvider);
-    expect(state.settings.selectedNodeTag, SingboxConfigCompiler.autoTag);
-    expect(state.settings.accent, 'cobalt');
-    expect(container.read(appControllerProvider).activeNodeTag, isNotNull);
+    expect(state.settings.selectedNodeTag, tag);
 
     final compiled = SingboxConfigCompiler.compile(
       settings: state.settings,
@@ -126,8 +135,62 @@ void main() {
     );
     final outbounds = (compiled.config['outbounds'] as List).cast<Map<String, dynamic>>();
     final proxy = outbounds.firstWhere((o) => o['tag'] == SingboxConfigCompiler.proxyTag);
-    expect(proxy['default'], SingboxConfigCompiler.autoTag);
+    expect(proxy['default'], tag);
 
+    await engine.dispose();
+  });
+
+  test('startup migrates legacy group/auto exit to a concrete node and scope', () async {
+    final tempDir = Directory.systemTemp.createTempSync('routa_phase1_migrate_');
+    addTearDown(() {
+      try {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    final repo = await AppRepository.load(overrideDataDir: tempDir.path);
+    final node = ProxyNode.fromOutbound({
+      'type': 'trojan',
+      'tag': 'HK-01',
+      'server': 'hk.example.com',
+      'server_port': 443,
+      'password': 'pw',
+    });
+    final sub = Subscription(
+      id: 's1',
+      name: 'Sub',
+      kind: SubscriptionKind.imported,
+      nodes: [node],
+      updatedAt: DateTime.now(),
+    );
+    await repo.save(
+      StoreData(
+        settings: const AppSettings(selectedNodeTag: 'group-ai'),
+        subscriptions: [sub],
+        scenes: const [],
+        customRules: const [],
+        customGroups: [
+          CustomNodeGroup(
+            id: 'ai',
+            name: 'AI',
+            kind: NodeGroupKind.selector,
+            nodeTags: [node.tag],
+          ),
+        ],
+      ),
+    );
+    final ruleSets = RuleSetManager(tempDir);
+    final engine = EngineService(repo: repo, ruleSets: ruleSets);
+    final container = ProviderContainer(
+      overrides: [
+        repositoryProvider.overrideWithValue(repo),
+        ruleSetManagerProvider.overrideWithValue(ruleSets),
+        engineProvider.overrideWithValue(engine),
+      ],
+    );
+    addTearDown(container.dispose);
+    final state = container.read(appControllerProvider);
+    expect(state.settings.selectedNodeTag, node.tag);
+    expect(state.settings.selectedScope, 'grp:ai');
     await engine.dispose();
   });
 

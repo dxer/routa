@@ -360,37 +360,126 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
 
   /// Effective node pool for an arbitrary persisted configuration snapshot.
 
+  String _scopeContainsNode(
+    String scopeKey,
+    String nodeTag,
+    List<Subscription> subs,
+    List<CustomNodeGroup> groups,
+  ) {
+    if (scopeKey.startsWith('sub:')) {
+      final id = scopeKey.substring('sub:'.length);
+      final sub = subs.where((s) => s.id == id).firstOrNull;
+      return sub != null &&
+              sub.enabled &&
+              sub.nodes.any((n) => n.tag == nodeTag)
+          ? scopeKey
+          : '';
+    }
+    if (scopeKey.startsWith('grp:')) {
+      final id = scopeKey.substring('grp:'.length);
+      final group = groups.where((g) => g.id == id).firstOrNull;
+      if (group == null) return '';
+      final nodes = _effectiveNodes(subs, groups);
+      return group.resolveMembers(nodes).contains(nodeTag) ? scopeKey : '';
+    }
+    return '';
+  }
+
+  String? _inferScopeFromData(
+    String nodeTag,
+    List<Subscription> subs,
+    List<CustomNodeGroup> groups,
+  ) {
+    for (final sub in subs) {
+      if (!sub.enabled) continue;
+      if (sub.nodes.any((n) => n.tag == nodeTag)) return 'sub:${sub.id}';
+    }
+    final nodes = _effectiveNodes(subs, groups);
+    for (final group in groups) {
+      if (group.resolveMembers(nodes).contains(nodeTag)) {
+        return 'grp:${group.id}';
+      }
+    }
+    return null;
+  }
+
   @override
   AppSettings _sanitizeSelectedNode(
     AppSettings settings,
     List<Subscription> subs, [
     List<CustomNodeGroup>? groups,
   ]) {
-    final tag = settings.selectedNodeTag;
-    if (tag == null) return settings;
     final groupList = groups ?? state.customGroups;
     final nodes = _effectiveNodes(subs, groupList);
+    final tag = settings.selectedNodeTag;
+    final currentScope = settings.selectedScope.trim();
+    if (tag == null || tag.isEmpty) {
+      return currentScope.isEmpty
+          ? settings
+          : settings.copyWith(selectedScope: '');
+    }
+
+    String? infer(String nodeTag) => _inferScopeFromData(
+      nodeTag,
+      subs,
+      groupList,
+    );
+
+    // Legacy global auto / group-as-exit / region exit selections migrate to
+    // a concrete node and remember its subscription or group scope.
     if (tag == SingboxConfigCompiler.autoTag) {
-      return nodes.isEmpty
-          ? settings.copyWith(clearSelectedNode: true)
-          : settings;
+      final pick = nodes.firstOrNull;
+      if (pick == null) {
+        return settings.copyWith(clearSelectedNode: true);
+      }
+      return settings.copyWith(
+        selectedNodeTag: pick.tag,
+        selectedScope: infer(pick.tag) ?? '',
+      );
     }
     if (tag.startsWith('region-')) {
       final code = tag.substring('region-'.length);
-      return nodes.any((n) => n.region.code == code)
-          ? settings
-          : settings.copyWith(clearSelectedNode: true);
+      final pick = nodes.where((n) => n.region.code == code).firstOrNull;
+      if (pick == null) {
+        return settings.copyWith(clearSelectedNode: true);
+      }
+      return settings.copyWith(
+        selectedNodeTag: pick.tag,
+        selectedScope: infer(pick.tag) ?? '',
+      );
     }
     if (tag.startsWith('group-')) {
       final id = tag.substring('group-'.length);
-      final grp = groupList.where((g) => g.id == id).firstOrNull;
-      final hasMembers = grp != null && grp.resolveMembers(nodes).isNotEmpty;
-      return hasMembers ? settings : settings.copyWith(clearSelectedNode: true);
+      final group = groupList.where((g) => g.id == id).firstOrNull;
+      final memberTags =
+          group?.resolveMembers(nodes) ?? const <String>[];
+      final pick = memberTags.isEmpty
+          ? null
+          : nodes.where((n) => n.tag == memberTags.first).firstOrNull;
+      if (pick == null) {
+        return settings.copyWith(clearSelectedNode: true);
+      }
+      return settings.copyWith(
+        selectedNodeTag: pick.tag,
+        selectedScope: 'grp:$id',
+      );
     }
-    final exists = nodes.any((n) => n.tag == tag);
-    return exists ? settings : settings.copyWith(clearSelectedNode: true);
-  }
 
+    // Current exit must be a concrete node; groups only act as scopes/targets.
+    final exists = nodes.any((n) => n.tag == tag);
+    if (!exists) {
+      return settings.copyWith(clearSelectedNode: true);
+    }
+    if (currentScope.isNotEmpty &&
+        _scopeContainsNode(currentScope, tag, subs, groupList) ==
+            currentScope) {
+      return settings;
+    }
+    final inferred = infer(tag) ?? '';
+    return inferred == currentScope
+        ? settings
+        : settings.copyWith(selectedScope: inferred);
+  }
 
   ({
     List<CustomRule> rules,

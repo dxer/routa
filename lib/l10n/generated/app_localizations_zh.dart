@@ -1876,6 +1876,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String get add_rule_f4d381 => '添加规则';
 
   @override
+  String get rule_match_conditions_3f8a1c => '匹配条件';
+
+  @override
+  String get rule_add_condition_7c2d4e => '添加条件';
+
+  @override
+  String get rule_remove_condition_9b1e6f => '删除条件';
+
+  @override
+  String get rule_condition_logic_hint_4d8a2b => '不同条件类型需同时满足；同一类型多个值任一满足';
+
+  @override
+  String get rule_at_least_one_condition_6f3c9d => '至少填写一个匹配条件';
+
+  @override
+  String get rule_legacy_port_condition_2e7b5a => '端口（旧规则兼容）';
+
+  @override
+  String get choose_subscription_or_group_8a4f1c => '选择订阅或节点组';
+
+  @override
+  String get subscriptions_section_5c2d9e => '订阅';
+
+  @override
+  String get optimize_in_scope_tooltip_7e1a3b => '在当前订阅 / 节点组内优选';
+
+  @override
+  String get no_nodes_in_scope_4f8c2d => '该范围没有可用节点';
+
+  @override
+  String get search_subscription_or_group_9d3e1a => '搜索订阅 / 节点组';
+
+  @override
   String get add_subscription_6c35d6 => '添加订阅';
 
   @override

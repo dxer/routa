@@ -336,6 +336,115 @@ void main() {
   );
 
   testWidgets(
+    'Node picker chooses subscription or node group scope before showing nodes',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final ctx = await _bootstrap(tester, 'routa_scope_picker_test_');
+      final ctrl = ctx.container.read(appControllerProvider.notifier);
+      ctrl.loadDemoData();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      final state = ctx.container.read(appControllerProvider);
+      final node = state.enabledNodes.first;
+      ctrl.addCustomGroup(
+        CustomNodeGroup(
+          id: 'ai',
+          name: 'AI 专线',
+          kind: NodeGroupKind.selector,
+          nodeTags: [node.tag],
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.text('选择订阅或节点组').first);
+      await tester.pumpAndSettle();
+      expect(find.text('订阅'), findsOneWidget);
+      expect(find.text('节点组'), findsOneWidget);
+      expect(find.text('自动优选'), findsNothing);
+
+      await tester.tap(find.text('AI 专线'));
+      await tester.pumpAndSettle();
+      expect(find.text('测延迟'), findsOneWidget);
+      expect(find.text('优选'), findsOneWidget);
+      expect(find.text(node.name), findsOneWidget);
+      await tester.tap(find.text(node.name));
+      await tester.pumpAndSettle();
+
+      final after = ctx.container.read(appControllerProvider);
+      expect(after.settings.selectedNodeTag, node.tag);
+      expect(after.settings.selectedScope, 'grp:ai');
+
+      await tester.runAsync(() => ctx.engine.dispose());
+    },
+  );
+
+  testWidgets(
+    'Rule editor supports multiple conditions and hides port for new rules',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final ctx = await _bootstrap(tester, 'routa_rule_editor_test_');
+      await tester.tap(find.text('设置').last);
+      await tester.pumpAndSettle();
+      final routingRow = find.text('分流与规则');
+      await tester.ensureVisible(routingRow);
+      await tester.tap(routingRow);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('新建'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('新建自定义规则'));
+      await tester.pumpAndSettle();
+
+      ctx.container.read(appControllerProvider.notifier).addCustomGroup(
+        CustomNodeGroup(
+          id: 'ai',
+          name: 'AI 专线',
+          kind: NodeGroupKind.selector,
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('匹配条件'), findsOneWidget);
+      expect(find.text('添加条件'), findsOneWidget);
+      expect(find.textContaining('不同条件类型需同时满足'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Node groups remain valid rule targets even though they cannot be
+      // selected as the current VPN exit.
+      final proxyTarget = find.text('默认代理');
+      await tester.ensureVisible(proxyTarget);
+      await tester.pump();
+      await tester.tap(proxyTarget);
+      await tester.pumpAndSettle();
+      expect(find.text('自定义节点组'), findsOneWidget);
+      expect(find.text('AI 专线'), findsOneWidget);
+      await tester.tap(find.text('AI 专线'));
+      await tester.pumpAndSettle();
+      expect(find.text('节点组 · AI 专线'), findsOneWidget);
+
+      // Open the kind dropdown: port must not be offered for new rules.
+      await tester.tap(find.text('域名后缀').first);
+      await tester.pumpAndSettle();
+      expect(find.text('端口'), findsNothing);
+      await tester.tap(find.text('IP / CIDR').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('添加条件'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.delete_outline_rounded), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+
+      await tester.runAsync(() => ctx.engine.dispose());
+    },
+  );
+
+  testWidgets(
     'Manual node editor uses roomy responsive fields on a narrow phone',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(360, 780);
@@ -430,8 +539,17 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.text('AI 专线'), findsOneWidget);
-      expect(find.text('节点组'), findsOneWidget);
+      expect(find.text('节点组'), findsAtLeastNWidgets(1));
       expect(find.text(sub.name), findsOneWidget);
+      // Subscriptions section comes first; node groups are a separate section
+      // and no longer offer a set-as-exit action.
+      expect(find.text('订阅'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('订阅')).dy,
+        lessThan(tester.getTopLeft(find.text('节点组').first).dy),
+      );
+      expect(find.text('使用'), findsNothing);
+      expect(find.text('当前出口'), findsNothing);
       expect(find.text(sub.nodes.last.name), findsNothing);
 
       await tester.tap(find.text(sub.name));
@@ -508,7 +626,7 @@ void main() {
     expect(find.text('直连'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('自动')).dy,
-      lessThan(tester.getTopLeft(find.text('自动优选')).dy),
+      lessThan(tester.getTopLeft(find.text('选择订阅或节点组')).dy),
     );
     // Exit row uses the flag already embedded in the line, not a second globe.
     expect(find.byIcon(Icons.public_rounded), findsNothing);

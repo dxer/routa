@@ -571,6 +571,17 @@ Future<void> showRuleEditorSheet(
   return showEditorPage<void>(context, (_) => _RuleEditorSheet(rule: rule));
 }
 
+class _RuleConditionDraft {
+  _RuleConditionDraft({required this.kind, String value = ''})
+      : ctrl = TextEditingController(text: value);
+
+  MatchKind kind;
+  final TextEditingController ctrl;
+  String? error;
+
+  void dispose() => ctrl.dispose();
+}
+
 class _RuleEditorSheet extends ConsumerStatefulWidget {
   const _RuleEditorSheet({this.rule});
   final CustomRule? rule;
@@ -580,10 +591,13 @@ class _RuleEditorSheet extends ConsumerStatefulWidget {
 }
 
 class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
-  late MatchKind _kind;
-  late RouteTarget _target;
+  static final List<MatchKind> _newKinds = MatchKind.values
+      .where((kind) => kind != MatchKind.port)
+      .toList(growable: false);
+
   late bool _enabled;
-  late final TextEditingController _valueCtrl;
+  late RouteTarget _target;
+  late final List<_RuleConditionDraft> _conditions;
   late final TextEditingController _noteCtrl;
   String? _error;
 
@@ -591,33 +605,79 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
   void initState() {
     super.initState();
     final rule = widget.rule;
-    _kind = rule?.matcher.kind ?? MatchKind.domainSuffix;
-    _target = rule?.target ?? const RouteTarget(TargetKind.proxy);
     _enabled = rule?.enabled ?? true;
-    _valueCtrl = TextEditingController(text: rule?.matcher.value ?? '');
+    _target = rule?.target ?? const RouteTarget(TargetKind.proxy);
+    final saved = rule?.matchers ?? const <RuleMatcher>[];
+    _conditions = saved.isEmpty
+        ? [_RuleConditionDraft(kind: MatchKind.domainSuffix)]
+        : [
+            for (final m in saved)
+              _RuleConditionDraft(kind: m.kind, value: m.value),
+          ];
     _noteCtrl = TextEditingController(text: rule?.note ?? '');
   }
 
   @override
   void dispose() {
-    _valueCtrl.dispose();
+    for (final draft in _conditions) {
+      draft.dispose();
+    }
     _noteCtrl.dispose();
     super.dispose();
   }
 
+  void _addCondition() {
+    setState(() {
+      _conditions.add(_RuleConditionDraft(kind: MatchKind.domainSuffix));
+      _error = null;
+    });
+  }
+
+  void _removeCondition(int index) {
+    final draft = _conditions.removeAt(index);
+    draft.dispose();
+    setState(() {
+      _error = null;
+      if (_conditions.isEmpty) {
+        _conditions.add(_RuleConditionDraft(kind: MatchKind.domainSuffix));
+      }
+    });
+  }
+
   void _save() {
-    final raw = _valueCtrl.text.trim();
     final isZh = context.isZh;
-    final error = RouteInspector.validateMatcher(_kind, raw, isZh: isZh);
-    if (error != null) {
-      setState(() => _error = error);
+    final matchers = <RuleMatcher>[];
+    var invalid = false;
+    for (final draft in _conditions) {
+      draft.error = null;
+      final raw = draft.ctrl.text.trim();
+      if (raw.isEmpty) continue;
+      final error = RouteInspector.validateMatcher(
+        draft.kind,
+        raw,
+        isZh: isZh,
+      );
+      if (error != null) {
+        draft.error = error;
+        invalid = true;
+        continue;
+      }
+      final matcher = RuleMatcher(draft.kind, raw);
+      if (!matchers.contains(matcher)) matchers.add(matcher);
+    }
+    if (invalid) {
+      setState(() {});
+      return;
+    }
+    if (matchers.isEmpty) {
+      setState(() => _error = context.l10n.rule_at_least_one_condition_6f3c9d);
       return;
     }
     final ctrl = ref.read(appControllerProvider.notifier);
     final rule = CustomRule(
       id: widget.rule?.id ?? newId('rule'),
       enabled: _enabled,
-      matcher: RuleMatcher(_kind, raw),
+      matchers: matchers,
       target: _target,
       note: _noteCtrl.text.trim(),
     );
@@ -662,51 +722,52 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 124,
-                  child: DropdownButtonFormField<MatchKind>(
-                    initialValue: _kind,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: context.l10n.type_645adb),
-                    items: [
-                      for (final kind in MatchKind.values)
-                        DropdownMenuItem(
-                          value: kind,
-                          child: Text(
-                            MatchKindLabels.label(kind, isZh),
-                            style: const TextStyle(fontSize: 12.5),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _kind = v);
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _valueCtrl,
-                    autofocus: widget.rule == null,
-                    onSubmitted: (_) => _save(),
-                    style: TextStyle(
-                      fontFamily: RoutaTheme.monoFont,
-                      fontSize: 13,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: context.l10n.value_0d4e9b,
-                      hintText: MatchKindLabels.placeholder(_kind, isZh),
-                      errorText: _error,
-                    ),
-                  ),
-                ),
-              ],
+            Text(
+              context.l10n.rule_match_conditions_3f8a1c,
+              style: context.texts.labelMedium?.copyWith(
+                color: p.muted,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 4),
+            Text(
+              context.l10n.rule_condition_logic_hint_4d8a2b,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.35,
+                color: p.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (var i = 0; i < _conditions.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _buildConditionRow(
+                  context,
+                  draft: _conditions[i],
+                  index: i,
+                  isZh: isZh,
+                  autofocus: widget.rule == null && i == 0,
+                ),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: RoutaButton(
+                label: context.l10n.rule_add_condition_7c2d4e,
+                icon: Icons.add_rounded,
+                variant: RoutaButtonVariant.tonal,
+                compact: true,
+                onPressed: _addCondition,
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: TextStyle(color: p.danger, fontSize: 12.5),
+              ),
+            ],
+            const SizedBox(height: 16),
             Text(
               context.l10n.destination_62dd85,
               style: context.texts.labelMedium?.copyWith(
@@ -723,7 +784,9 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
                   ref,
                   current: _target,
                 );
-                if (picked != null && mounted) setState(() => _target = picked);
+                if (picked != null && mounted) {
+                  setState(() => _target = picked);
+                }
               },
               child: Container(
                 padding: const EdgeInsets.symmetric(
@@ -758,7 +821,11 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
                         ),
                       ),
                     ),
-                    Icon(Icons.unfold_more_rounded, size: 18, color: p.muted),
+                    Icon(
+                      Icons.unfold_more_rounded,
+                      size: 18,
+                      color: p.muted,
+                    ),
                   ],
                 ),
               ),
@@ -791,6 +858,104 @@ class _RuleEditorSheetState extends ConsumerState<_RuleEditorSheet> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildConditionRow(
+    BuildContext context, {
+    required _RuleConditionDraft draft,
+    required int index,
+    required bool isZh,
+    required bool autofocus,
+  }) {
+    final p = context.palette;
+    final legacyPort = draft.kind == MatchKind.port;
+    final kindOptions = legacyPort ? const [MatchKind.port] : _newKinds;
+    final kindControl = legacyPort
+        ? Container(
+            width: 132,
+            constraints: const BoxConstraints(minHeight: 52),
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: p.surfaceAlt,
+              borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
+            ),
+            child: Text(
+              context.l10n.rule_legacy_port_condition_2e7b5a,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                color: p.textSecondary,
+              ),
+            ),
+          )
+        : SizedBox(
+            width: 132,
+            child: DropdownButtonFormField<MatchKind>(
+              key: ObjectKey(draft),
+              initialValue: draft.kind,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: context.l10n.type_645adb,
+              ),
+              items: [
+                for (final kind in kindOptions)
+                  DropdownMenuItem(
+                    value: kind,
+                    child: Text(
+                      MatchKindLabels.label(kind, isZh),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                  ),
+              ],
+              onChanged: (v) {
+                if (v == null) return;
+                setState(() {
+                  draft.kind = v;
+                  draft.error = null;
+                  _error = null;
+                });
+              },
+            ),
+          );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        kindControl,
+        const SizedBox(width: 8),
+        Expanded(
+          child: TextField(
+            controller: draft.ctrl,
+            autofocus: autofocus,
+            style: TextStyle(
+              fontFamily: RoutaTheme.monoFont,
+              fontSize: 13,
+            ),
+            decoration: InputDecoration(
+              labelText: context.l10n.value_0d4e9b,
+              hintText: MatchKindLabels.placeholder(draft.kind, isZh),
+              errorText: draft.error,
+            ),
+          ),
+        ),
+        const SizedBox(width: 2),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: IconButton(
+            tooltip: context.l10n.rule_remove_condition_9b1e6f,
+            onPressed: () => _removeCondition(index),
+            icon: Icon(
+              Icons.delete_outline_rounded,
+              size: 20,
+              color: p.danger,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1183,10 +1348,11 @@ class _SceneEditorSheetState extends ConsumerState<_SceneEditorSheet> {
                     ),
                     items: [
                       for (final kind in MatchKind.values)
-                        DropdownMenuItem(
-                          value: kind,
-                          child: Text(
-                            MatchKindLabels.label(kind, isZh),
+                        if (kind != MatchKind.port)
+                          DropdownMenuItem(
+                            value: kind,
+                            child: Text(
+                              MatchKindLabels.label(kind, isZh),
                             style: const TextStyle(fontSize: 12),
                             overflow: TextOverflow.ellipsis,
                           ),

@@ -11,7 +11,6 @@ import '../../app/widgets/import_helpers.dart';
 import '../../app/widgets/node_detail_sheet.dart';
 import '../../app/widgets/node_editor_sheet.dart';
 import '../../app/widgets/routa_widgets.dart';
-import '../../core/compiler/singbox_config_compiler.dart';
 import '../../core/engine/engine_service.dart';
 import '../../core/models/proxy_node.dart';
 import '../../core/models/routing.dart';
@@ -197,19 +196,8 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
     final customGroups = ref.watch(
       appControllerProvider.select((s) => s.customGroups),
     );
-    final proxySelection = ref.watch(
-      appControllerProvider.select(
-        (s) => s.groupSelections[SingboxConfigCompiler.proxyTag],
-      ),
-    );
     final activeNodeTag = ref.watch(
       appControllerProvider.select((s) => s.activeNodeTag),
-    );
-    final selectedNodeTag = ref.watch(
-      appControllerProvider.select((s) => s.settings.selectedNodeTag),
-    );
-    final groupSelections = ref.watch(
-      appControllerProvider.select((s) => s.groupSelections),
     );
     // Only watch full latency map when filtering or sorting by latency;
     // individual node rows watch their own entry so bulk tests stay smooth.
@@ -234,11 +222,6 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
     final wide = width >= 960;
     final hPad = wide ? 32.0 : 16.0;
     final q = _query.trim().toLowerCase();
-    final autoSelected = connected
-        ? proxySelection == SingboxConfigCompiler.autoTag
-        : (selectedNodeTag == null ||
-              selectedNodeTag == SingboxConfigCompiler.autoTag);
-
     bool nodeVisible(ProxyNode n) {
       if (!_matchesNode(n, q)) return false;
       if (_onlyAvailable) {
@@ -499,19 +482,6 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      if (q.isEmpty && enabledNodes.isNotEmpty) ...[
-                        _AutoTile(
-                          selected: autoSelected,
-                          nodeCount: enabledNodes.length,
-                          onTap: () {
-                            hapticSelect();
-                            controller.selectTarget(
-                              SingboxConfigCompiler.autoTag,
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                      ],
                     ],
                   ],
                 ),
@@ -529,103 +499,9 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Custom node groups (with explicit "节点组" badge)
-                      for (final group in customGroups) ...[
-                        Builder(
-                          builder: (context) {
-                            final key = 'grp:${group.id}';
-                            final memberTags = group
-                                .resolveMembers(enabledNodes)
-                                .toSet();
-                            final groupNodes = enabledNodes
-                                .where((n) => memberTags.contains(n.tag))
-                                .toList();
-                            final nameMatch =
-                                q.isEmpty ||
-                                group.name.toLowerCase().contains(q);
-                            final filteredNodes = sortNodes(
-                              groupNodes.where(nodeVisible).toList(),
-                            );
-                            if (q.isNotEmpty &&
-                                !nameMatch &&
-                                filteredNodes.isEmpty) {
-                              return const SizedBox.shrink();
-                            }
-                            final isExpanded =
-                                _expanded.contains(key) ||
-                                (q.isNotEmpty && filteredNodes.isNotEmpty);
-                            final groupTag =
-                                SingboxConfigCompiler.customGroupTag(group.id);
-                            final groupSelected = connected
-                                ? proxySelection == groupTag
-                                : selectedNodeTag == groupTag;
-
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: _GroupSectionCard(
-                                group: group,
-                                totalCount: groupNodes.length,
-                                nodes: filteredNodes,
-                                expanded: isExpanded,
-                                testing: _testingKeys.contains(key),
-                                canTest: connected && groupNodes.isNotEmpty,
-                                selectedAsExit: groupSelected,
-                                compact: false,
-                                onToggleExpand: () =>
-                                    _toggleExpand(key, allow: true),
-                                onTestAll: () =>
-                                    _testSection(key, groupNodes, controller),
-                                onSetExit: () {
-                                  hapticSelect();
-                                  controller.selectTarget(groupTag);
-                                },
-                                onEdit: () => showCustomGroupEditorSheet(
-                                  context,
-                                  ref,
-                                  group: group,
-                                ),
-                                onDelete: () async {
-                                  final ok = await showConfirmDialog(
-                                    context,
-                                    title: context.l10n.delete_arg0_b17ee5(l10nArg(group.name)),
-                                    message: context.l10n.references_will_fall_back_to_default_b17145,
-                                    confirmLabel: context.l10n.delete_7a8c3e,
-                                    danger: true,
-                                  );
-                                  if (ok) {
-                                    controller.deleteCustomGroup(group.id);
-                                    if (mounted) {
-                                      setState(() => _expanded.remove(key));
-                                    }
-                                  }
-                                },
-                                onSelectNode: (node) {
-                                  hapticSelect();
-                                  controller.selectTarget(
-                                    node.tag,
-                                    group: groupTag,
-                                  );
-                                },
-                                onTestNode: connected
-                                    ? (node) =>
-                                          controller.testNodeDelay(node.tag)
-                                    : null,
-                                onShowNode: (node) => showNodeDetailSheet(
-                                  context,
-                                  node,
-                                  onEdit: () => showNodeEditorSheet(
-                                    context,
-                                    ref,
-                                    node: node,
-                                  ),
-                                ),
-                                activeNodeTag:
-                                    groupSelections[groupTag] ??
-                                    (groupSelected ? activeNodeTag : null),
-                                connected: connected,
-                              ),
-                            );
-                          },
+                      if (subs.isNotEmpty) ...[
+                        SectionHeader(
+                          title: context.l10n.subscriptions_section_5c2d9e,
                         ),
                       ],
                       // All subscriptions (enabled & disabled; disabled cannot expand)
@@ -675,6 +551,10 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                 },
                                 onTestAll: () =>
                                     _testSection(key, sub.nodes, controller),
+                                onOptimize: () =>
+                                    controller.optimizeInScope(
+                                      'sub:${sub.id}',
+                                    ),
                                 onUpdate: sub.url == null
                                     ? null
                                     : () => _updateSingle(sub, controller),
@@ -687,7 +567,10 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                     _deleteSubscription(sub, controller),
                                 onSelectNode: (node) {
                                   hapticSelect();
-                                  controller.selectTarget(node.tag);
+                                  controller.selectTarget(
+                                    node.tag,
+                                    scope: 'sub:${sub.id}',
+                                  );
                                 },
                                 onTestNode: connected && sub.enabled
                                     ? (node) =>
@@ -702,12 +585,107 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                     node: node,
                                   ),
                                 ),
-                                activeNodeTag: connected
-                                    ? (proxySelection ==
-                                              SingboxConfigCompiler.autoTag
-                                          ? null
-                                          : activeNodeTag)
-                                    : selectedNodeTag,
+                                activeNodeTag: activeNodeTag,
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                      if (customGroups.isNotEmpty) ...[
+                        if (subs.isNotEmpty) const SizedBox(height: 14),
+                        SectionHeader(title: context.l10n.groups_c1a323),
+                      ],
+                      // Custom node groups (with explicit "节点组" badge)
+                      for (final group in customGroups) ...[
+                        Builder(
+                          builder: (context) {
+                            final key = 'grp:${group.id}';
+                            final memberTags = group
+                                .resolveMembers(enabledNodes)
+                                .toSet();
+                            final groupNodes = enabledNodes
+                                .where((n) => memberTags.contains(n.tag))
+                                .toList();
+                            final nameMatch =
+                                q.isEmpty ||
+                                group.name.toLowerCase().contains(q);
+                            final filteredNodes = sortNodes(
+                              groupNodes.where(nodeVisible).toList(),
+                            );
+                            if (q.isNotEmpty &&
+                                !nameMatch &&
+                                filteredNodes.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            final isExpanded =
+                                _expanded.contains(key) ||
+                                (q.isNotEmpty && filteredNodes.isNotEmpty);
+                            final groupScope = 'grp:${group.id}';
+                            final groupActiveTag = activeNodeTag != null &&
+                                    groupNodes.any(
+                                      (n) => n.tag == activeNodeTag,
+                                    )
+                                ? activeNodeTag
+                                : null;
+
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: _GroupSectionCard(
+                                group: group,
+                                totalCount: groupNodes.length,
+                                nodes: filteredNodes,
+                                expanded: isExpanded,
+                                testing: _testingKeys.contains(key),
+                                canTest: connected && groupNodes.isNotEmpty,
+                                compact: false,
+                                onToggleExpand: () =>
+                                    _toggleExpand(key, allow: true),
+                                onTestAll: () =>
+                                    _testSection(key, groupNodes, controller),
+                                onOptimize: () =>
+                                    controller.optimizeInScope(groupScope),
+                                onEdit: () => showCustomGroupEditorSheet(
+                                  context,
+                                  ref,
+                                  group: group,
+                                ),
+                                onDelete: () async {
+                                  final ok = await showConfirmDialog(
+                                    context,
+                                    title: context.l10n.delete_arg0_b17ee5(l10nArg(group.name)),
+                                    message: context.l10n.references_will_fall_back_to_default_b17145,
+                                    confirmLabel: context.l10n.delete_7a8c3e,
+                                    danger: true,
+                                  );
+                                  if (ok) {
+                                    controller.deleteCustomGroup(group.id);
+                                    if (mounted) {
+                                      setState(() => _expanded.remove(key));
+                                    }
+                                  }
+                                },
+                                onSelectNode: (node) {
+                                  hapticSelect();
+                                  controller.selectTarget(
+                                    node.tag,
+                                    scope: groupScope,
+                                  );
+                                },
+                                onTestNode: connected
+                                    ? (node) =>
+                                          controller.testNodeDelay(node.tag)
+                                    : null,
+                                onShowNode: (node) => showNodeDetailSheet(
+                                  context,
+                                  node,
+                                  onEdit: () => showNodeEditorSheet(
+                                    context,
+                                    ref,
+                                    node: node,
+                                  ),
+                                ),
+                                activeNodeTag: groupActiveTag,
+                                connected: connected,
                               ),
                             );
                           },
@@ -836,107 +814,6 @@ class _SortMenu extends StatelessWidget {
   }
 }
 
-class _AutoTile extends StatelessWidget {
-  const _AutoTile({
-    required this.selected,
-    required this.nodeCount,
-    required this.onTap,
-  });
-  final bool selected;
-  final int nodeCount;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return RoutaCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      onTap: onTap,
-      color: selected ? p.accentSoft : null,
-      child: Row(
-        children: [
-          SizedBox(
-            width: 24,
-            height: 24,
-            child: Icon(
-              Icons.auto_awesome_rounded,
-              size: 21,
-              color: selected ? p.accent : p.textSecondary,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              context.l10n.auto_select_ee3d97,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 15,
-                color: selected ? p.accent : p.text,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            context.l10n.arg0_nodes_bf5930(l10nArg(nodeCount)),
-            style: TextStyle(
-              fontSize: 12,
-              color: p.muted,
-              fontFeatures: RoutaTheme.tabular,
-            ),
-          ),
-          if (selected) ...[
-            const SizedBox(width: 8),
-            Icon(Icons.check_rounded, size: 18, color: p.accent),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _GroupExitChip extends StatelessWidget {
-  const _GroupExitChip({required this.selected, required this.onTap});
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Material(
-      color: selected ? p.accent : p.accentSoft,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: selected ? null : onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                selected ? Icons.check_circle_rounded : Icons.flag_outlined,
-                size: 12.5,
-                color: selected ? p.accentContrast : p.accent,
-              ),
-              const SizedBox(width: 3),
-              Text(
-                selected ? (context.l10n.exit_56f436) : (context.l10n.use_f37df1),
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? p.accentContrast : p.accent,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _GroupSectionCard extends StatelessWidget {
   const _GroupSectionCard({
     required this.group,
@@ -945,11 +822,10 @@ class _GroupSectionCard extends StatelessWidget {
     required this.expanded,
     required this.testing,
     required this.canTest,
-    required this.selectedAsExit,
     required this.compact,
     required this.onToggleExpand,
     required this.onTestAll,
-    required this.onSetExit,
+    required this.onOptimize,
     required this.onEdit,
     required this.onDelete,
     required this.onSelectNode,
@@ -965,11 +841,10 @@ class _GroupSectionCard extends StatelessWidget {
   final bool expanded;
   final bool testing;
   final bool canTest;
-  final bool selectedAsExit;
   final bool compact;
   final VoidCallback onToggleExpand;
   final VoidCallback onTestAll;
-  final VoidCallback onSetExit;
+  final VoidCallback onOptimize;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final ValueChanged<ProxyNode> onSelectNode;
@@ -989,9 +864,6 @@ class _GroupSectionCard extends StatelessWidget {
 
     return RoutaCard(
       padding: EdgeInsets.zero,
-      border: selectedAsExit
-          ? Border.all(color: p.accent.withValues(alpha: 0.35))
-          : null,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1068,7 +940,6 @@ class _GroupSectionCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    _GroupExitChip(selected: selectedAsExit, onTap: onSetExit),
                     IconButton(
                       tooltip: context.l10n.test_delay_0289c8,
                       visualDensity: VisualDensity.compact,
@@ -1097,13 +968,19 @@ class _GroupSectionCard extends StatelessWidget {
                         color: p.muted,
                       ),
                       onSelected: (v) {
-                        if (v == 'edit') {
+                        if (v == 'optimize') {
+                          onOptimize();
+                        } else if (v == 'edit') {
                           onEdit();
                         } else if (v == 'delete') {
                           onDelete();
                         }
                       },
                       itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'optimize',
+                          child: Text(context.l10n.optimize_ac1c36),
+                        ),
                         PopupMenuItem(
                           value: 'edit',
                           child: Text(context.l10n.edit_group_57d305),
@@ -1179,6 +1056,7 @@ class _SubscriptionSectionCard extends StatelessWidget {
     required this.onToggleExpand,
     required this.onToggleEnabled,
     required this.onTestAll,
+    required this.onOptimize,
     required this.onUpdate,
     required this.onEdit,
     required this.onCopy,
@@ -1199,6 +1077,7 @@ class _SubscriptionSectionCard extends StatelessWidget {
   final VoidCallback onToggleExpand;
   final ValueChanged<bool> onToggleEnabled;
   final VoidCallback onTestAll;
+  final VoidCallback onOptimize;
   final VoidCallback? onUpdate;
   final VoidCallback onEdit;
   final VoidCallback? onCopy;
@@ -1341,6 +1220,8 @@ class _SubscriptionSectionCard extends StatelessWidget {
                               switch (v) {
                                 case 'toggle':
                                   onToggleEnabled(!sub.enabled);
+                                case 'optimize':
+                                  onOptimize();
                                 case 'update':
                                   onUpdate?.call();
                                 case 'edit':
@@ -1359,6 +1240,10 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                       ? context.l10n.disable_subscription_1b5c41
                                       : context.l10n.enable_subscription_bb4ec5,
                                 ),
+                              ),
+                              PopupMenuItem(
+                                value: 'optimize',
+                                child: Text(context.l10n.optimize_ac1c36),
                               ),
                               if (onUpdate != null)
                                 PopupMenuItem(

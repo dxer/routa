@@ -73,7 +73,7 @@ class RouteInspector {
     CustomRule? runtimeRule;
     for (final rule in customRules) {
       if (!rule.enabled) continue;
-      final matched = matchMatcher(rule.matcher, host, port, isIp);
+      final matched = matchMatchers(rule.matchers, host, port, isIp);
       if (matched == true) {
         return RouteVerdict(
           input: query,
@@ -83,7 +83,7 @@ class RouteInspector {
           stage: 'custom',
           target: rule.target,
           rule: rule,
-          detail: '${rule.matcher.kind.name}: ${rule.matcher.value}',
+          detail: _matchersDetail(rule.matchers),
         );
       }
       if (matched == null) runtimeRule ??= rule;
@@ -92,8 +92,8 @@ class RouteInspector {
     SceneCard? possibleRuleSetScene;
     for (final scene in scenes) {
       if (!scene.enabled) continue;
-      for (final matcher in scene.matchers) {
-        final matched = matchMatcher(matcher, host, port, isIp);
+      if (scene.matchers.isNotEmpty) {
+        final matched = matchMatchers(scene.matchers, host, port, isIp);
         if (matched == true) {
           return RouteVerdict(
             input: query,
@@ -103,14 +103,14 @@ class RouteInspector {
             stage: 'scene-inline',
             target: scene.target,
             scene: scene,
-            detail: '${matcher.kind.name}: ${matcher.value}',
+            detail: _matchersDetail(scene.matchers),
           );
         }
         if (matched == null && runtimeRule == null) {
           runtimeRule = CustomRule(
             id: 'scene-${scene.id}',
             enabled: true,
-            matcher: matcher,
+            matchers: scene.matchers,
             target: scene.target,
           );
         }
@@ -131,7 +131,7 @@ class RouteInspector {
         stage: 'runtime',
         target: runtimeRule.target,
         rule: runtimeRule,
-        detail: '${runtimeRule.matcher.kind.name}: ${runtimeRule.matcher.value}',
+        detail: _matchersDetail(runtimeRule.matchers),
         uncertain: true,
       );
     }
@@ -295,6 +295,40 @@ class RouteInspector {
     if (host.isEmpty) return false;
     if (host.contains(':')) return _parseIpv6(host) != null;
     return _parseIpv4(host) != null;
+  }
+
+  static String _matchersDetail(List<RuleMatcher> matchers) => matchers
+      .map((m) => '${m.kind.name}: ${m.value}')
+      .join(' & ');
+
+  /// Mirrors sing-box rule semantics: values of the same matcher kind are OR;
+  /// different matcher kinds are AND. Null means runtime-only info is needed.
+  static bool? matchMatchers(
+    List<RuleMatcher> matchers,
+    String host,
+    int? port,
+    bool isIp,
+  ) {
+    if (matchers.isEmpty) return false;
+    final groups = <MatchKind, List<RuleMatcher>>{};
+    for (final matcher in matchers) {
+      groups.putIfAbsent(matcher.kind, () => []).add(matcher);
+    }
+    bool? overall = true;
+    for (final group in groups.values) {
+      bool? kindResult = false;
+      for (final matcher in group) {
+        final result = matchMatcher(matcher, host, port, isIp);
+        if (result == true) {
+          kindResult = true;
+          break;
+        }
+        if (result == null) kindResult = null;
+      }
+      if (kindResult == false) return false;
+      if (kindResult == null) overall = null;
+    }
+    return overall;
   }
 
   /// Returns true/false when decidable, null when the matcher needs runtime

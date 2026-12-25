@@ -234,23 +234,25 @@ void main() {
     expect(state.health.containsKey('Old Name'), isFalse);
   });
 
-  test('emptying a selected custom group clears dangling exit selection', () async {
+  test('emptying a selected custom group falls back node scope to subscription', () async {
     final (container, ctrl) = await _controller();
     final node = _node('HK');
     ctrl.addManualNode(node);
     ctrl.addCustomGroup(
       CustomNodeGroup(id: 'g1', name: 'G', kind: NodeGroupKind.selector, nodeTags: [node.tag]),
     );
-    await ctrl.selectTarget('group-g1');
+    await ctrl.selectTarget(node.tag, scope: 'grp:g1');
     ctrl.setFinalTarget(RouteTarget.group('g1'));
     var state = container.read(appControllerProvider);
-    expect(state.settings.selectedNodeTag, 'group-g1');
+    expect(state.settings.selectedNodeTag, node.tag);
+    expect(state.settings.selectedScope, 'grp:g1');
 
     ctrl.updateCustomGroup(
       CustomNodeGroup(id: 'g1', name: 'G', kind: NodeGroupKind.selector),
     );
     state = container.read(appControllerProvider);
-    expect(state.settings.selectedNodeTag, isNull);
+    expect(state.settings.selectedNodeTag, node.tag);
+    expect(state.settings.selectedScope, startsWith('sub:'));
     expect(state.settings.finalTarget, RouteTarget.proxy);
   });
 

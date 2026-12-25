@@ -102,6 +102,7 @@ class AppSettings {
     this.delayTestUrl = defaultDelayTestUrl,
     this.delayTestUrls = defaultDelayTestUrls,
     this.selectedNodeTag,
+    this.selectedScope = '',
     this.finalTarget = const RouteTarget(TargetKind.proxy),
     this.useRuleSets = true,
     this.perAppMode = 'off',
@@ -154,6 +155,10 @@ class AppSettings {
   final String delayTestUrl;
   final List<String> delayTestUrls;
   final String? selectedNodeTag;
+
+  /// Selection scope remembered for scoped pickers/optimization:
+  /// `sub:<id>` or `grp:<id>` (empty when unset/legacy).
+  final String selectedScope;
   final RouteTarget finalTarget;
   final bool useRuleSets;
   final String perAppMode; // off | exclude | include
@@ -206,6 +211,7 @@ class AppSettings {
     String? delayTestUrl,
     List<String>? delayTestUrls,
     String? selectedNodeTag,
+    String? selectedScope,
     bool clearSelectedNode = false,
     RouteTarget? finalTarget,
     bool? useRuleSets,
@@ -261,6 +267,9 @@ class AppSettings {
       selectedNodeTag: clearSelectedNode
           ? null
           : (selectedNodeTag ?? this.selectedNodeTag),
+      selectedScope: clearSelectedNode
+          ? ''
+          : (selectedScope ?? this.selectedScope),
       finalTarget: finalTarget ?? this.finalTarget,
       useRuleSets: useRuleSets ?? this.useRuleSets,
       perAppMode: perAppMode ?? this.perAppMode,
@@ -318,6 +327,7 @@ class AppSettings {
     'delayTestUrl': delayTestUrl,
     'delayTestUrls': delayTestUrls,
     if (selectedNodeTag != null) 'selectedNodeTag': selectedNodeTag,
+    if (selectedScope.isNotEmpty) 'selectedScope': selectedScope,
     'finalTarget': finalTarget.toJson(),
     'useRuleSets': useRuleSets,
     'perAppMode': perAppMode,
@@ -401,6 +411,7 @@ class AppSettings {
       delayTestUrl: activeDelayUrl,
       delayTestUrls: delayUrls,
       selectedNodeTag: json['selectedNodeTag'] as String?,
+      selectedScope: (json['selectedScope'] as String? ?? '').trim(),
       finalTarget: RouteTarget.fromJson(
         json['finalTarget'] == null
             ? null

@@ -281,7 +281,7 @@ mixin _AppControllerRouting on _AppControllerBase {
       return;
     }
     final dup = state.customRules.any(
-      (r) => r.matcher == matcher && r.target == target,
+      (r) => r.matchers.contains(matcher) && r.target == target,
     );
     if (dup) {
       _notify(_l10n.an_identical_rule_already_exists_dd2c68);
@@ -290,7 +290,7 @@ mixin _AppControllerRouting on _AppControllerBase {
     final rule = CustomRule(
       id: newId('rule'),
       enabled: true,
-      matcher: matcher,
+      matchers: [matcher],
       target: target,
       note: c.processLabel,
     );
@@ -402,8 +402,9 @@ mixin _AppControllerRouting on _AppControllerBase {
     }
     final idx = state.customRules.indexWhere(
       (r) =>
-          r.matcher.kind == kind &&
-          r.matcher.value.toLowerCase() == trimmed.toLowerCase(),
+          r.matchers.length == 1 &&
+          r.matchers.first.kind == kind &&
+          r.matchers.first.value.toLowerCase() == trimmed.toLowerCase(),
     );
     if (idx >= 0) {
       final updated = state.customRules[idx].copyWith(
@@ -417,7 +418,7 @@ mixin _AppControllerRouting on _AppControllerBase {
       final rule = CustomRule(
         id: newId('rule'),
         enabled: true,
-        matcher: RuleMatcher(kind, trimmed),
+        matchers: [RuleMatcher(kind, trimmed)],
         target: target,
         note: note,
       );

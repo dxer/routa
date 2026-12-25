@@ -3430,6 +3430,72 @@ abstract class AppLocalizations {
   /// **'添加规则'**
   String get add_rule_f4d381;
 
+  /// No description provided for @rule_match_conditions_3f8a1c.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配条件'**
+  String get rule_match_conditions_3f8a1c;
+
+  /// No description provided for @rule_add_condition_7c2d4e.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加条件'**
+  String get rule_add_condition_7c2d4e;
+
+  /// No description provided for @rule_remove_condition_9b1e6f.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除条件'**
+  String get rule_remove_condition_9b1e6f;
+
+  /// No description provided for @rule_condition_logic_hint_4d8a2b.
+  ///
+  /// In zh, this message translates to:
+  /// **'不同条件类型需同时满足；同一类型多个值任一满足'**
+  String get rule_condition_logic_hint_4d8a2b;
+
+  /// No description provided for @rule_at_least_one_condition_6f3c9d.
+  ///
+  /// In zh, this message translates to:
+  /// **'至少填写一个匹配条件'**
+  String get rule_at_least_one_condition_6f3c9d;
+
+  /// No description provided for @rule_legacy_port_condition_2e7b5a.
+  ///
+  /// In zh, this message translates to:
+  /// **'端口（旧规则兼容）'**
+  String get rule_legacy_port_condition_2e7b5a;
+
+  /// No description provided for @choose_subscription_or_group_8a4f1c.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择订阅或节点组'**
+  String get choose_subscription_or_group_8a4f1c;
+
+  /// No description provided for @subscriptions_section_5c2d9e.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅'**
+  String get subscriptions_section_5c2d9e;
+
+  /// No description provided for @optimize_in_scope_tooltip_7e1a3b.
+  ///
+  /// In zh, this message translates to:
+  /// **'在当前订阅 / 节点组内优选'**
+  String get optimize_in_scope_tooltip_7e1a3b;
+
+  /// No description provided for @no_nodes_in_scope_4f8c2d.
+  ///
+  /// In zh, this message translates to:
+  /// **'该范围没有可用节点'**
+  String get no_nodes_in_scope_4f8c2d;
+
+  /// No description provided for @search_subscription_or_group_9d3e1a.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索订阅 / 节点组'**
+  String get search_subscription_or_group_9d3e1a;
+
   /// No description provided for @add_subscription_6c35d6.
   ///
   /// In zh, this message translates to:

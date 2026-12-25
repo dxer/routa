@@ -73,27 +73,40 @@ class CustomRule {
   CustomRule({
     required this.id,
     required this.enabled,
-    required this.matcher,
+    List<RuleMatcher>? matchers,
+    RuleMatcher? matcher,
     required this.target,
     this.note = '',
-  });
+  })  : assert(matchers != null || matcher != null),
+        matchers = List<RuleMatcher>.unmodifiable(
+          matchers ?? [matcher!],
+        );
 
   final String id;
   final bool enabled;
-  final RuleMatcher matcher;
+
+  /// One or more matchers combined using sing-box rule semantics:
+  /// different kinds are AND, multiple values of the same kind are OR.
+  final List<RuleMatcher> matchers;
   final RouteTarget target;
   final String note;
+
+  /// Legacy single-matcher view retained for older call sites/tests.
+  RuleMatcher get matcher => matchers.isEmpty
+      ? const RuleMatcher(MatchKind.domainSuffix, '')
+      : matchers.first;
 
   CustomRule copyWith({
     bool? enabled,
     RuleMatcher? matcher,
+    List<RuleMatcher>? matchers,
     RouteTarget? target,
     String? note,
   }) {
     return CustomRule(
       id: id,
       enabled: enabled ?? this.enabled,
-      matcher: matcher ?? this.matcher,
+      matchers: matchers ?? (matcher != null ? [matcher] : this.matchers),
       target: target ?? this.target,
       note: note ?? this.note,
     );
@@ -103,17 +116,40 @@ class CustomRule {
         'id': id,
         'enabled': enabled,
         'matcher': matcher.toJson(),
+        'matchers': matchers.map((e) => e.toJson()).toList(),
         'target': target.toJson(),
         'note': note,
       };
 
-  factory CustomRule.fromJson(Map<String, dynamic> json) => CustomRule(
-        id: json['id'] as String? ?? newId('rule'),
-        enabled: json['enabled'] as bool? ?? true,
-        matcher: RuleMatcher.fromJson(Map<String, dynamic>.from(json['matcher'] as Map? ?? const {})),
-        target: RouteTarget.fromJson(Map<String, dynamic>.from(json['target'] as Map? ?? const {})),
-        note: json['note'] as String? ?? '',
+  factory CustomRule.fromJson(Map<String, dynamic> json) {
+    final rawMatchers = json['matchers'];
+    final parsed = <RuleMatcher>[];
+    if (rawMatchers is List) {
+      for (final raw in rawMatchers) {
+        if (raw is Map) {
+          parsed.add(
+            RuleMatcher.fromJson(Map<String, dynamic>.from(raw)),
+          );
+        }
+      }
+    }
+    if (parsed.isEmpty) {
+      parsed.add(
+        RuleMatcher.fromJson(
+          Map<String, dynamic>.from(json['matcher'] as Map? ?? const {}),
+        ),
       );
+    }
+    return CustomRule(
+      id: json['id'] as String? ?? newId('rule'),
+      enabled: json['enabled'] as bool? ?? true,
+      matchers: parsed,
+      target: RouteTarget.fromJson(
+        Map<String, dynamic>.from(json['target'] as Map? ?? const {}),
+      ),
+      note: json['note'] as String? ?? '',
+    );
+  }
 }
 
 /// A user-facing routing scenario. The scene-first routing model is the core

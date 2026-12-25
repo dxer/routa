@@ -193,6 +193,78 @@ void main() {
     });
   });
 
+  test(
+    'custom rule supports multiple matcher types with AND/OR semantics and legacy JSON',
+    () {
+      final rule = CustomRule(
+        id: 'multi',
+        enabled: true,
+        matchers: const [
+          RuleMatcher(MatchKind.domainSuffix, 'google.com'),
+          RuleMatcher(MatchKind.domainSuffix, 'youtube.com'),
+          RuleMatcher(MatchKind.port, '443'),
+        ],
+        target: RouteTarget.direct,
+      );
+      final result = SingboxConfigCompiler.compile(
+        settings: const AppSettings(),
+        nodes: [_node('HK', 'hk.example.com')],
+        scenes: const [],
+        customRules: [rule],
+        finalTarget: RouteTarget.proxy,
+      );
+      final rules = (result.config['route']['rules'] as List)
+          .cast<Map<String, dynamic>>();
+      final compiled = rules.firstWhere(
+        (r) => r['outbound'] == 'direct' && r.containsKey('port'),
+      );
+      expect(compiled['domain_suffix'], ['google.com', 'youtube.com']);
+      expect(compiled['port'], [443]);
+
+      const settings = AppSettings();
+      final match = RouteInspector.inspect(
+        query: 'https://www.google.com:443',
+        settings: settings,
+        scenes: const [],
+        customRules: [rule],
+        finalTarget: RouteTarget.proxy,
+      );
+      expect(match.stage, 'custom');
+      expect(match.target, RouteTarget.direct);
+
+      final wrongPort = RouteInspector.inspect(
+        query: 'https://www.google.com:80',
+        settings: settings,
+        scenes: const [],
+        customRules: [rule],
+        finalTarget: RouteTarget.proxy,
+      );
+      expect(wrongPort.stage, isNot('custom'));
+
+      final alternateValue = RouteInspector.inspect(
+        query: 'https://youtube.com:443',
+        settings: settings,
+        scenes: const [],
+        customRules: [rule],
+        finalTarget: RouteTarget.proxy,
+      );
+      expect(alternateValue.stage, 'custom');
+
+      // Legacy single matcher JSON still decodes; multi matcher round-trips.
+      final legacy = CustomRule.fromJson(const {
+        'id': 'old',
+        'enabled': true,
+        'matcher': {'kind': 'domainSuffix', 'value': 'old.example'},
+        'target': {'kind': 'proxy'},
+      });
+      expect(legacy.matchers.single.kind, MatchKind.domainSuffix);
+      expect(legacy.matchers.single.value, 'old.example');
+      final restored = CustomRule.fromJson(rule.toJson());
+      expect(restored.matchers, rule.matchers);
+      expect(rule.toJson()['matcher'], isA<Map>());
+    },
+  );
+
   group('RouteInspector', () {
     test(
       'matches custom rule before scene and supports IPv4/IPv6 CIDR and ports',

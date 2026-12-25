@@ -615,7 +615,15 @@ abstract class _AppControllerBase extends Notifier<AppState> {
 
     final store = repo.loadStore();
     final info = engine.info;
-    engine.setPowerSaver(store.settings.powerSaver);
+    final initialSettings = _sanitizeSelectedNode(
+      store.settings,
+      store.subscriptions,
+      store.customGroups,
+    );
+    if (!mapEquals(initialSettings.toJson(), store.settings.toJson())) {
+      Future<void>.microtask(_persist);
+    }
+    engine.setPowerSaver(initialSettings.powerSaver);
     final statusMap = <String, String>{
       for (final entry in RuleSetCatalog.entries)
         entry.id: ruleSets.isAvailable(entry.id) ? 'ok' : 'idle',
@@ -647,7 +655,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     Future<void>.microtask(_afterInit);
 
     return AppState(
-      settings: store.settings,
+      settings: initialSettings,
       subscriptions: store.subscriptions,
       scenes: store.scenes,
       customRules: store.customRules,
@@ -1075,29 +1083,92 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     }
   }
 
-  bool _selectableProxyTag(String tag) {
-    return state.findNode(tag) != null ||
-        tag == SingboxConfigCompiler.autoTag ||
-        tag.startsWith('region-') ||
-        tag.startsWith('group-');
+  bool _selectableProxyTag(String tag) => state.findNode(tag) != null;
+
+  String? _inferScopeForNode(String? tag) {
+    if (tag == null || tag.isEmpty) return null;
+    for (final sub in state.subscriptions) {
+      if (!sub.enabled) continue;
+      if (sub.nodes.any((n) => n.tag == tag)) return 'sub:${sub.id}';
+    }
+    for (final group in state.customGroups) {
+      if (group.resolveMembers(state.enabledNodes).contains(tag)) {
+        return 'grp:${group.id}';
+      }
+    }
+    return null;
+  }
+
+  String? _scopeContainingNode(String? scopeKey, String tag) {
+    final key = scopeKey?.trim() ?? '';
+    if (key.startsWith('sub:')) {
+      final id = key.substring('sub:'.length);
+      final sub = state.subscriptions.where((s) => s.id == id).firstOrNull;
+      return sub != null &&
+              sub.enabled &&
+              sub.nodes.any((n) => n.tag == tag)
+          ? key
+          : null;
+    }
+    if (key.startsWith('grp:')) {
+      final id = key.substring('grp:'.length);
+      final group = state.groupById(id);
+      if (group == null) return null;
+      return group.resolveMembers(state.enabledNodes).contains(tag)
+          ? key
+          : null;
+    }
+    return null;
+  }
+
+  ({String key, List<ProxyNode> nodes, String label})? _resolveScope(
+    String scopeKey,
+  ) {
+    var key = scopeKey.trim();
+    if (!key.startsWith('sub:') && !key.startsWith('grp:')) {
+      key = _inferScopeForNode(state.settings.selectedNodeTag) ?? '';
+    }
+    if (key.startsWith('sub:')) {
+      final id = key.substring('sub:'.length);
+      final sub = state.subscriptions.where((s) => s.id == id).firstOrNull;
+      if (sub == null || !sub.enabled || sub.nodes.isEmpty) return null;
+      return (key: key, nodes: sub.nodes, label: sub.name);
+    }
+    if (key.startsWith('grp:')) {
+      final id = key.substring('grp:'.length);
+      final group = state.groupById(id);
+      if (group == null) return null;
+      final memberTags = group.resolveMembers(state.enabledNodes).toSet();
+      final nodes = state.enabledNodes
+          .where((n) => memberTags.contains(n.tag))
+          .toList();
+      if (nodes.isEmpty) return null;
+      return (key: key, nodes: nodes, label: group.name);
+    }
+    return null;
   }
 
   String _proxyTargetLabel(String tag) {
-    if (tag == SingboxConfigCompiler.autoTag) return _l10n.auto_select_ee3d97;
-    if (tag.startsWith('group-')) {
-      return state.groupById(tag.substring('group-'.length))?.name ?? tag;
-    }
-    if (tag.startsWith('region-')) {
-      return Regions.byCode(tag.substring('region-'.length)).label(_isZh);
-    }
-    return tag;
+    return state.findNode(tag)?.name ?? tag;
   }
 
-  Future<void> selectTarget(String targetTag, {String group = 'proxy'}) async {
+  Future<void> selectTarget(
+    String targetTag, {
+    String group = 'proxy',
+    String? scope,
+  }) async {
     final isProxyGroup = group == SingboxConfigCompiler.proxyTag;
     if (isProxyGroup && _selectableProxyTag(targetTag)) {
-      final nextSettings = state.settings.copyWith(selectedNodeTag: targetTag);
-      if (nextSettings.selectedNodeTag != state.settings.selectedNodeTag) {
+      final resolvedScope =
+          _scopeContainingNode(scope, targetTag) ??
+          _inferScopeForNode(targetTag) ??
+          '';
+      final nextSettings = state.settings.copyWith(
+        selectedNodeTag: targetTag,
+        selectedScope: resolvedScope,
+      );
+      if (nextSettings.selectedNodeTag != state.settings.selectedNodeTag ||
+          nextSettings.selectedScope != state.settings.selectedScope) {
         // Only persist the preference for the next launch. Switching a selector
         // is applied live via the Clash API below; reloading the whole config
         // here would reset other groups' runtime selections.
@@ -1266,32 +1337,44 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     );
   }
 
-  /// Optimize the active line: test a handful of candidates (current node and
-  /// same-region alternatives first) and hot-switch only when a candidate is
-  /// strictly faster than the current node.
-  Future<void> smartSwitch() async {
+  /// Optimize the active line within a subscription or node-group scope.
+  /// Candidates never include nodes outside [scopeKey].
+  Future<void> optimizeInScope(String scopeKey) async {
     if (state.engineStatus != EngineStatus.connected) {
       _notify(_l10n.connect_first_to_optimize_84d823, error: true);
       return;
     }
     if (state.switching) return;
-    final nodes = state.enabledNodes;
-    if (nodes.length < 2) {
+    final resolved = _resolveScope(scopeKey);
+    if (resolved == null) {
+      _notify(_l10n.no_nodes_in_scope_4f8c2d, error: true);
+      return;
+    }
+    if (resolved.nodes.length < 2) {
       _notify(_l10n.at_least_two_nodes_are_required_a570a6, error: true);
       return;
     }
     state = state.copyWith(switching: true);
     try {
+      final all = resolved.nodes;
       final current = state.activeNode;
       final currentRegion = current?.region.code;
-      final sameRegion = nodes
-          .where((n) => n.tag != current?.tag && n.region.code == currentRegion)
+      final currentInScope =
+          current != null && all.any((n) => n.tag == current.tag);
+      final sameRegion = all
+          .where(
+            (n) =>
+                n.tag != current?.tag && n.region.code == currentRegion,
+          )
           .toList();
-      final others = nodes
-          .where((n) => n.tag != current?.tag && n.region.code != currentRegion)
+      final others = all
+          .where(
+            (n) =>
+                n.tag != current?.tag && n.region.code != currentRegion,
+          )
           .toList();
       final candidates = <ProxyNode>[
-        ?current,
+        if (currentInScope) current,
         ...sameRegion,
         ...others,
       ].take(8).toList();
@@ -1318,24 +1401,39 @@ abstract class _AppControllerBase extends Notifier<AppState> {
         _notify(_l10n.no_responsive_node_found_f19ebe, error: true);
         return;
       }
-      final bestTag = chooseOptimizedNode(
-        currentTag: current?.tag,
-        currentRegion: currentRegion,
-        regionByTag: {for (final n in candidates) n.tag: n.region.code},
-        measured: measured,
-      );
-      if (bestTag == null) {
-        final currentLatency = current == null ? null : measured[current.tag];
-        _notify(
-          currentLatency == null
-              ? _l10n.current_line_is_already_good_421959
-              : _l10n.current_line_is_already_good_arg0_ms_70c9bc(l10nArg(currentLatency)),
+      String? bestTag;
+      if (currentInScope) {
+        final currentTag = current.tag;
+        bestTag = chooseOptimizedNode(
+          currentTag: currentTag,
+          currentRegion: currentRegion,
+          regionByTag: {
+            for (final n in candidates) n.tag: n.region.code,
+          },
+          measured: measured,
         );
-        return;
+        if (bestTag == null) {
+          final currentLatency = measured[currentTag];
+          _notify(
+            currentLatency == null
+                ? _l10n.current_line_is_already_good_421959
+                : _l10n.current_line_is_already_good_arg0_ms_70c9bc(
+                    l10nArg(currentLatency),
+                  ),
+          );
+          return;
+        }
+      } else {
+        final ranked = measured.entries.toList()
+          ..sort((a, b) => a.value.compareTo(b.value));
+        bestTag = ranked.first.key;
       }
       final bestLatency = measured[bestTag];
       await api.selectProxy(SingboxConfigCompiler.proxyTag, bestTag);
-      final nextSettings = state.settings.copyWith(selectedNodeTag: bestTag);
+      final nextSettings = state.settings.copyWith(
+        selectedNodeTag: bestTag,
+        selectedScope: resolved.key,
+      );
       state = state.copyWith(
         settings: nextSettings,
         groupSelections: {...state.groupSelections, 'proxy': bestTag},
@@ -1350,7 +1448,10 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       await _refreshProxies();
       _scheduleExitIpRefresh(force: true);
       _notify(
-        _l10n.optimized_arg0_arg1_ms_6cc6ab(l10nArg(bestTag), l10nArg(bestLatency)),
+        _l10n.optimized_arg0_arg1_ms_6cc6ab(
+          l10nArg(_proxyTargetLabel(bestTag)),
+          l10nArg(bestLatency),
+        ),
       );
     } catch (e) {
       _notify(_l10n.optimize_failed_arg0_2df4ab(l10nArg(e)), error: true);
@@ -1358,6 +1459,9 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       state = state.copyWith(switching: false);
     }
   }
+
+  /// Legacy entry point: optimize within the current remembered scope.
+  Future<void> smartSwitch() => optimizeInScope(state.settings.selectedScope);
 
   Future<void> closeConnection(String id) async {
     try {

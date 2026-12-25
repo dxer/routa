@@ -1957,6 +1957,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get add_rule_f4d381 => 'Add rule';
 
   @override
+  String get rule_match_conditions_3f8a1c => 'Match conditions';
+
+  @override
+  String get rule_add_condition_7c2d4e => 'Add condition';
+
+  @override
+  String get rule_remove_condition_9b1e6f => 'Remove condition';
+
+  @override
+  String get rule_condition_logic_hint_4d8a2b =>
+      'Different condition types must all match; multiple values of the same type are OR.';
+
+  @override
+  String get rule_at_least_one_condition_6f3c9d =>
+      'Enter at least one match condition.';
+
+  @override
+  String get rule_legacy_port_condition_2e7b5a => 'Port (legacy)';
+
+  @override
+  String get choose_subscription_or_group_8a4f1c =>
+      'Choose subscription or group';
+
+  @override
+  String get subscriptions_section_5c2d9e => 'Subscriptions';
+
+  @override
+  String get optimize_in_scope_tooltip_7e1a3b =>
+      'Optimize within this subscription or node group';
+
+  @override
+  String get no_nodes_in_scope_4f8c2d => 'No available nodes in this scope';
+
+  @override
+  String get search_subscription_or_group_9d3e1a =>
+      'Search subscriptions / groups';
+
+  @override
   String get add_subscription_6c35d6 => 'Add subscription';
 
   @override

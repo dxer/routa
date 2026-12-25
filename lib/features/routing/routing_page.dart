@@ -35,8 +35,12 @@ class _RoutingPageState extends ConsumerState<RoutingPage> {
   }
 
   bool _isAppRule(CustomRule r) =>
-      r.matcher.kind == MatchKind.packageName ||
-      r.matcher.kind == MatchKind.processName;
+      r.matchers.isNotEmpty &&
+      r.matchers.every(
+        (m) =>
+            m.kind == MatchKind.packageName ||
+            m.kind == MatchKind.processName,
+      );
 
   void _reorderRules(
     List<CustomRule> all,
@@ -822,27 +826,51 @@ class _RuleTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 4,
                     children: [
-                      RoutaPill(
-                        label: MatchKindLabels.label(rule.matcher.kind, isZh),
-                        color: p.textSecondary,
-                        fontSize: 10,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          rule.matcher.value,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            fontFamily: RoutaTheme.monoFont,
-                            color: p.text,
+                      for (final matcher in rule.matchers)
+                        Container(
+                          constraints: const BoxConstraints(maxWidth: 220),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: p.surfaceAlt,
+                            borderRadius: BorderRadius.circular(
+                              RoutaTheme.radiusXs,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                MatchKindLabels.label(matcher.kind, isZh),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  matcher.value,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    fontFamily: RoutaTheme.monoFont,
+                                    color: p.text,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 3),

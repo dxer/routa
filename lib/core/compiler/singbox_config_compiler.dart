@@ -498,7 +498,7 @@ class SingboxConfigCompiler {
       for (final rule in customRules) {
         if (!rule.enabled) continue;
         final entry = <String, dynamic>{};
-        appendMatchers(entry, [rule.matcher], warnings);
+        appendMatchers(entry, rule.matchers, warnings);
         if (entry.isEmpty) continue;
         entry.addAll(actionFor(rule.target));
         rules.add(entry);
