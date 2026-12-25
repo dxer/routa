@@ -290,17 +290,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restart_as_admin_ae9231 => 'Restart as admin';
 
   @override
-  String get optimize_ac1c36 => 'Optimize';
-
-  @override
-  String get optimizing_e60459 => 'Optimizing…';
-
-  @override
-  String optimize_failed_arg0_2df4ab(String arg0) {
-    return 'Optimize failed: $arg0';
-  }
-
-  @override
   String get transport_abb6f3 => 'Transport';
 
   @override
@@ -945,11 +934,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Running elevated (bundled Wintun)';
 
   @override
-  String optimized_arg0_arg1_ms_6cc6ab(String arg0, String arg1) {
-    return 'Optimized: $arg0 ($arg1 ms)';
-  }
-
-  @override
   String get off_82f37d => 'Off';
 
   @override
@@ -1268,15 +1252,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get high_latency_consider_switching_52281f =>
       'High latency · consider switching';
-
-  @override
-  String get current_line_is_already_good_421959 =>
-      'Current line is already good';
-
-  @override
-  String current_line_is_already_good_arg0_ms_70c9bc(String arg0) {
-    return 'Current line is already good ($arg0 ms)';
-  }
 
   @override
   String remote_arg0_direct_arg1_1e82fd(String arg0, String arg1) {
@@ -1876,9 +1851,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'No remote subscriptions to update';
 
   @override
-  String get no_responsive_node_found_f19ebe => 'No responsive node found';
-
-  @override
   String get activity_logs_324fb4 => 'Activity & logs';
 
   @override
@@ -1918,9 +1890,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get test_urls_666aa2 => 'Test URLs';
-
-  @override
-  String get test_and_optimize_the_line_9d9014 => 'Test and optimize the line';
 
   @override
   String get test_auto_select_dns_71ab89 => 'Test & auto-select DNS';
@@ -1985,13 +1954,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subscriptions_section_5c2d9e => 'Subscriptions';
-
-  @override
-  String get optimize_in_scope_tooltip_7e1a3b =>
-      'Optimize within this subscription or node group';
-
-  @override
-  String get no_nodes_in_scope_4f8c2d => 'No available nodes in this scope';
 
   @override
   String get search_subscription_or_group_9d3e1a =>
@@ -2208,6 +2170,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get edit_node_group_809808 => 'Edit node group';
 
   @override
+  String get group_kind_section_5a1c7e => 'Group type';
+
+  @override
+  String get group_kind_selector_desc_2b4d6f =>
+      'Orders members as selected for explicit control.';
+
+  @override
+  String get group_kind_urltest_desc_7e9a1c =>
+      'Automatically picks the member with the lowest latency.';
+
+  @override
+  String get group_kind_fallback_desc_4c6f8b =>
+      'Uses members in order and fails over when one becomes unavailable.';
+
+  @override
+  String get group_dynamic_section_3f8d2a => 'Dynamic members';
+
+  @override
+  String get group_dynamic_hint_9c4e1b =>
+      'Keyword or regions add matching nodes automatically and merge with manually picked nodes.';
+
+  @override
+  String get group_pick_nodes_hint_6a2d7c =>
+      'Tap a node to toggle it; search filters the list without clearing selections.';
+
+  @override
+  String get select_all_1c7e9a => 'Select all';
+
+  @override
   String get edit_rule_8fc6c7 => 'Edit rule';
 
   @override
@@ -2287,10 +2278,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get custom_remote_dns_463dd0 => 'Custom remote DNS';
-
-  @override
-  String get at_least_two_nodes_are_required_a570a6 =>
-      'At least two nodes are required';
 
   @override
   String get node_b85017 => 'Node';
@@ -2566,9 +2553,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connect_to_test_latency_ddd8d4 => 'Connect to test latency';
-
-  @override
-  String get connect_first_to_optimize_84d823 => 'Connect first to optimize';
 
   @override
   String get connect_first_to_switch_this_group_7ef4fb =>

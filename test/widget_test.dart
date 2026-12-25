@@ -340,47 +340,26 @@ void main() {
   );
 
   testWidgets(
-    'Node picker chooses subscription or node group scope before showing nodes',
+    'Tapping home current-line card opens the Proxies tab',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(360, 780);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final ctx = await _bootstrap(tester, 'routa_scope_picker_test_');
+      final ctx = await _bootstrap(tester, 'routa_home_to_proxies_test_');
       final ctrl = ctx.container.read(appControllerProvider.notifier);
       ctrl.loadDemoData();
       await tester.pump();
       await tester.pump(const Duration(seconds: 4));
-      final state = ctx.container.read(appControllerProvider);
-      final node = state.enabledNodes.first;
-      ctrl.addCustomGroup(
-        CustomNodeGroup(
-          id: 'ai',
-          name: 'AI 专线',
-          kind: NodeGroupKind.selector,
-          nodeTags: [node.tag],
-        ),
-      );
-      await tester.pump();
 
+      expect(ctx.container.read(appUiStateProvider).state.tab, 0);
       await tester.tap(find.text('选择订阅或节点组').first);
       await tester.pumpAndSettle();
-      expect(find.text('订阅'), findsOneWidget);
-      expect(find.text('节点组'), findsOneWidget);
-      expect(find.text('自动优选'), findsNothing);
 
-      await tester.tap(find.text('AI 专线'));
-      await tester.pumpAndSettle();
-      expect(find.text('测延迟'), findsOneWidget);
-      expect(find.text('优选'), findsOneWidget);
-      expect(find.text(node.name), findsOneWidget);
-      await tester.tap(find.text(node.name));
-      await tester.pumpAndSettle();
-
-      final after = ctx.container.read(appControllerProvider);
-      expect(after.settings.selectedNodeTag, node.tag);
-      expect(after.settings.selectedScope, 'grp:ai');
+      expect(ctx.container.read(appUiStateProvider).state.tab, 1);
+      expect(find.text('搜索订阅 / 节点组 / 节点'), findsOneWidget);
+      expect(find.text('优选'), findsNothing);
 
       await tester.runAsync(() => ctx.engine.dispose());
     },
@@ -612,7 +591,7 @@ void main() {
     // Clearer active-connection wording; latency lives only on the node card.
     expect(find.text('活跃连接'), findsOneWidget);
     expect(find.text('延迟'), findsNothing);
-    expect(find.text('优选'), findsOneWidget);
+    expect(find.text('优选'), findsNothing);
     expect(find.text('215ms'), findsOneWidget);
     expect(find.text('活动与日志'), findsOneWidget);
     expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
@@ -715,6 +694,60 @@ void main() {
 
     await tester.runAsync(() => ctx.engine.dispose());
   });
+
+  testWidgets(
+    'Node group editor uses grouped picker and saves at 1.5x text scale',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final ctx = await _bootstrap(tester, 'routa_group_editor_test_');
+      final ctrl = ctx.container.read(appControllerProvider.notifier);
+      ctrl.loadDemoData();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      final node = ctx.container.read(appControllerProvider).enabledNodes.first;
+
+      await tester.tap(find.text('线路').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('添加'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('新建节点组'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      expect(find.text('新建自定义节点组'), findsOneWidget);
+      expect(find.text('节点组类型'), findsOneWidget);
+      expect(find.text('动态成员'), findsOneWidget);
+      expect(find.text('从所有订阅勾选节点'), findsOneWidget);
+      expect(find.text('全选'), findsAtLeastNWidgets(1));
+      expect(tester.takeException(), isNull);
+
+      await tester.enterText(find.byType(TextField).first, 'AI 节点组');
+      await tester.pump();
+      final nodeRow = find.text(node.name);
+      await tester.ensureVisible(nodeRow);
+      await tester.pump();
+      await tester.tap(nodeRow);
+      await tester.pump();
+      expect(find.text('已选 1'), findsAtLeastNWidgets(1));
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('保存节点组'));
+      await tester.pumpAndSettle();
+      final saved = ctx.container.read(appControllerProvider).customGroups;
+      expect(saved, hasLength(1));
+      expect(saved.first.name, 'AI 节点组');
+      expect(saved.first.nodeTags, contains(node.tag));
+
+      await tester.runAsync(() => ctx.engine.dispose());
+    },
+  );
 
   testWidgets(
     'Home capsule orders duration before power saver and retry chip is compact',

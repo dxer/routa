@@ -18,7 +18,6 @@ import '../../core/models/subscription.dart';
 import '../../core/parser/subscription_fetcher.dart';
 import '../../core/parser/subscription_parser.dart';
 import '../../core/routing/catalogs.dart';
-import '../../core/routing/node_optimizer.dart';
 import '../../core/routing/route_inspector.dart';
 import '../../core/routing/rule_set_manager.dart';
 import '../../core/utils/crash_log.dart';
@@ -305,7 +304,6 @@ class AppState {
     this.ruleSetStatus = const {},
     this.lastRuleSetUpdate,
     this.testingDelays = false,
-    this.switching = false,
     this.importing = false,
     this.appInForeground = false,
     this.notice,
@@ -335,7 +333,6 @@ class AppState {
   final Map<String, String> ruleSetStatus;
   final DateTime? lastRuleSetUpdate;
   final bool testingDelays;
-  final bool switching;
   final bool importing;
   final bool appInForeground;
   final String? notice;
@@ -479,7 +476,6 @@ class AppState {
     Map<String, String>? ruleSetStatus,
     DateTime? lastRuleSetUpdate,
     bool? testingDelays,
-    bool? switching,
     bool? importing,
     bool? appInForeground,
     String? notice,
@@ -514,7 +510,6 @@ class AppState {
       ruleSetStatus: ruleSetStatus ?? this.ruleSetStatus,
       lastRuleSetUpdate: lastRuleSetUpdate ?? this.lastRuleSetUpdate,
       testingDelays: testingDelays ?? this.testingDelays,
-      switching: switching ?? this.switching,
       importing: importing ?? this.importing,
       appInForeground: appInForeground ?? this.appInForeground,
       notice: notice ?? this.notice,
@@ -1058,7 +1053,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   }
 
   // ---------------------------------------------------------------------------
-  // Proxies, delay tests, smart switching
+  // Proxies and delay tests
   // ---------------------------------------------------------------------------
 
   /// Refreshes selector-group runtime selections from the core Clash API.
@@ -1117,33 +1112,6 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       return group.resolveMembers(state.enabledNodes).contains(tag)
           ? key
           : null;
-    }
-    return null;
-  }
-
-  ({String key, List<ProxyNode> nodes, String label})? _resolveScope(
-    String scopeKey,
-  ) {
-    var key = scopeKey.trim();
-    if (!key.startsWith('sub:') && !key.startsWith('grp:')) {
-      key = _inferScopeForNode(state.settings.selectedNodeTag) ?? '';
-    }
-    if (key.startsWith('sub:')) {
-      final id = key.substring('sub:'.length);
-      final sub = state.subscriptions.where((s) => s.id == id).firstOrNull;
-      if (sub == null || !sub.enabled || sub.nodes.isEmpty) return null;
-      return (key: key, nodes: sub.nodes, label: sub.name);
-    }
-    if (key.startsWith('grp:')) {
-      final id = key.substring('grp:'.length);
-      final group = state.groupById(id);
-      if (group == null) return null;
-      final memberTags = group.resolveMembers(state.enabledNodes).toSet();
-      final nodes = state.enabledNodes
-          .where((n) => memberTags.contains(n.tag))
-          .toList();
-      if (nodes.isEmpty) return null;
-      return (key: key, nodes: nodes, label: group.name);
     }
     return null;
   }
@@ -1336,132 +1304,6 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       ),
     );
   }
-
-  /// Optimize the active line within a subscription or node-group scope.
-  /// Candidates never include nodes outside [scopeKey].
-  Future<void> optimizeInScope(String scopeKey) async {
-    if (state.engineStatus != EngineStatus.connected) {
-      _notify(_l10n.connect_first_to_optimize_84d823, error: true);
-      return;
-    }
-    if (state.switching) return;
-    final resolved = _resolveScope(scopeKey);
-    if (resolved == null) {
-      _notify(_l10n.no_nodes_in_scope_4f8c2d, error: true);
-      return;
-    }
-    if (resolved.nodes.length < 2) {
-      _notify(_l10n.at_least_two_nodes_are_required_a570a6, error: true);
-      return;
-    }
-    state = state.copyWith(switching: true);
-    try {
-      final all = resolved.nodes;
-      final current = state.activeNode;
-      final currentRegion = current?.region.code;
-      final currentInScope =
-          current != null && all.any((n) => n.tag == current.tag);
-      final sameRegion = all
-          .where(
-            (n) =>
-                n.tag != current?.tag && n.region.code == currentRegion,
-          )
-          .toList();
-      final others = all
-          .where(
-            (n) =>
-                n.tag != current?.tag && n.region.code != currentRegion,
-          )
-          .toList();
-      final candidates = <ProxyNode>[
-        if (currentInScope) current,
-        ...sameRegion,
-        ...others,
-      ].take(8).toList();
-      final api = _engine.clashApi;
-      final url = state.settings.delayTestUrl;
-      final measured = <String, int>{};
-      var cursor = 0;
-      Future<void> worker() async {
-        while (cursor < candidates.length) {
-          final node = candidates[cursor++];
-          final latency = await api.delay(node.tag, url, 3500);
-          _recordLatency(node.tag, latency);
-          if (latency != null) measured[node.tag] = latency;
-        }
-      }
-
-      await Future.wait(
-        List.generate(
-          candidates.length < 4 ? candidates.length : 4,
-          (_) => worker(),
-        ),
-      );
-      if (measured.isEmpty) {
-        _notify(_l10n.no_responsive_node_found_f19ebe, error: true);
-        return;
-      }
-      String? bestTag;
-      if (currentInScope) {
-        final currentTag = current.tag;
-        bestTag = chooseOptimizedNode(
-          currentTag: currentTag,
-          currentRegion: currentRegion,
-          regionByTag: {
-            for (final n in candidates) n.tag: n.region.code,
-          },
-          measured: measured,
-        );
-        if (bestTag == null) {
-          final currentLatency = measured[currentTag];
-          _notify(
-            currentLatency == null
-                ? _l10n.current_line_is_already_good_421959
-                : _l10n.current_line_is_already_good_arg0_ms_70c9bc(
-                    l10nArg(currentLatency),
-                  ),
-          );
-          return;
-        }
-      } else {
-        final ranked = measured.entries.toList()
-          ..sort((a, b) => a.value.compareTo(b.value));
-        bestTag = ranked.first.key;
-      }
-      final bestLatency = measured[bestTag];
-      await api.selectProxy(SingboxConfigCompiler.proxyTag, bestTag);
-      final nextSettings = state.settings.copyWith(
-        selectedNodeTag: bestTag,
-        selectedScope: resolved.key,
-      );
-      state = state.copyWith(
-        settings: nextSettings,
-        groupSelections: {...state.groupSelections, 'proxy': bestTag},
-      );
-      _persist();
-      unawaited(
-        _engine.updateNotificationDisplay(
-          nodeName: state.activeNodeTag ?? bestTag,
-          settings: state.settings,
-        ),
-      );
-      await _refreshProxies();
-      _scheduleExitIpRefresh(force: true);
-      _notify(
-        _l10n.optimized_arg0_arg1_ms_6cc6ab(
-          l10nArg(_proxyTargetLabel(bestTag)),
-          l10nArg(bestLatency),
-        ),
-      );
-    } catch (e) {
-      _notify(_l10n.optimize_failed_arg0_2df4ab(l10nArg(e)), error: true);
-    } finally {
-      state = state.copyWith(switching: false);
-    }
-  }
-
-  /// Legacy entry point: optimize within the current remembered scope.
-  Future<void> smartSwitch() => optimizeInScope(state.settings.selectedScope);
 
   Future<void> closeConnection(String id) async {
     try {

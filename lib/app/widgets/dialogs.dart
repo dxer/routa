@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/engine/android_vpn_channel.dart';
 import '../../core/models/proxy_node.dart';
 import '../../core/models/routing.dart';
+import '../../core/models/subscription.dart';
 import '../../core/routing/catalogs.dart';
 import '../../core/routing/route_inspector.dart';
 import '../l10n.dart';
@@ -1532,6 +1533,7 @@ Future<void> showCustomGroupEditorSheet(
   return showEditorPage<void>(
     context,
     (_) => _CustomGroupEditorSheet(group: group),
+    maxWidth: 680,
   );
 }
 
@@ -1597,6 +1599,27 @@ class _CustomGroupEditorSheetState
     Navigator.of(context).pop();
   }
 
+  String _kindDescription(BuildContext context) {
+    switch (_kind) {
+      case NodeGroupKind.selector:
+        return context.l10n.group_kind_selector_desc_2b4d6f;
+      case NodeGroupKind.urltest:
+        return context.l10n.group_kind_urltest_desc_7e9a1c;
+      case NodeGroupKind.fallback:
+        return context.l10n.group_kind_fallback_desc_4c6f8b;
+    }
+  }
+
+  void _toggleNode(String tag, bool selected) {
+    setState(() {
+      if (selected) {
+        _nodeTags.add(tag);
+      } else {
+        _nodeTags.remove(tag);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(appControllerProvider);
@@ -1604,8 +1627,8 @@ class _CustomGroupEditorSheetState
     final isZh = context.isZh;
     final nodes = state.enabledNodes;
     final availRegions = state.availableRegions;
-    // Include nodes from disabled subscriptions that are being checked in this
-    // editing session so the live preview count matches what will be saved.
+    // Include nodes from disabled subscriptions that are explicitly selected
+    // so the live preview matches what will be saved for later re-enabling.
     final previewNodes = List<ProxyNode>.of(nodes);
     final seenPreview = nodes.map((n) => n.tag).toSet();
     for (final sub in state.subscriptions) {
@@ -1625,265 +1648,527 @@ class _CustomGroupEditorSheetState
       keyword: _kwCtrl.text.trim(),
     ).resolveMembers(previewNodes);
 
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
+    final nq = _nodeQuery.trim().toLowerCase();
+    final filteredSubscriptions = <({Subscription sub, List<ProxyNode> items})>[];
+    for (final sub in state.subscriptions) {
+      if (sub.nodes.isEmpty) continue;
+      final subMatch = nq.isNotEmpty && sub.name.toLowerCase().contains(nq);
+      final items = nq.isEmpty || subMatch
+          ? sub.nodes
+          : sub.nodes
+                .where(
+                  (n) =>
+                      n.name.toLowerCase().contains(nq) ||
+                      n.displayBadge().toLowerCase().contains(nq),
+                )
+                .toList();
+      if (items.isNotEmpty) {
+        filteredSubscriptions.add((sub: sub, items: items));
+      }
+    }
+    final hasAnySubscriptionNodes = state.subscriptions.any(
+      (s) => s.nodes.isNotEmpty,
+    );
+    final canSave = _nameCtrl.text.trim().isNotEmpty;
+
     return Padding(
-      padding: EdgeInsets.fromLTRB(22, 6, 22, 20 + bottom),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.group == null
-                        ? (context.l10n.new_custom_node_group_3449ef)
-                        : (context.l10n.edit_node_group_809808),
-                    style: context.texts.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.group == null
+                      ? context.l10n.new_custom_node_group_3449ef
+                      : context.l10n.edit_node_group_809808,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.texts.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(Icons.close_rounded, color: p.muted),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _nameCtrl,
-              autofocus: widget.group == null,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: context.l10n.group_name_e20c6a,
-                hintText: context.l10n.e_g_ai_fast_low_rate_jp_us_auto_b7f044,
               ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              children: [
-                ChoiceChip(
-                  label: Text(context.l10n.manual_selector_054157),
-                  selected: _kind == NodeGroupKind.selector,
-                  onSelected: (_) =>
-                      setState(() => _kind = NodeGroupKind.selector),
-                ),
-                ChoiceChip(
-                  label: Text(context.l10n.auto_select_urltest_533009),
-                  selected: _kind == NodeGroupKind.urltest,
-                  onSelected: (_) =>
-                      setState(() => _kind = NodeGroupKind.urltest),
-                ),
-                ChoiceChip(
-                  label: Text(context.l10n.failover_fallback_8af2dc),
-                  selected: _kind == NodeGroupKind.fallback,
-                  onSelected: (_) =>
-                      setState(() => _kind = NodeGroupKind.fallback),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _kwCtrl,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: context.l10n.dynamic_keyword_filter_optional_d49cf1,
-                hintText: context.l10n.e_g_iplc_or_0_2x_ac4017,
-              ),
-            ),
-            if (availRegions.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(
-                context.l10n.include_regions_dynamically_2dcc6a,
-                style: context.texts.bodySmall?.copyWith(
-                  color: p.muted,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final r in availRegions)
-                    FilterChip(
-                      label: Text(r.label(isZh)),
-                      selected: _regions.contains(r.code),
-                      onSelected: (v) => setState(() {
-                        if (v) {
-                          _regions.add(r.code);
-                        } else {
-                          _regions.remove(r.code);
-                        }
-                      }),
-                    ),
-                ],
+              IconButton(
+                tooltip: context.l10n.close_3d24bb,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: Icon(Icons.close_rounded, color: p.muted),
               ),
             ],
-            if (state.subscriptions.any((s) => s.nodes.isNotEmpty)) ...[
-              const SizedBox(height: 12),
-              Row(
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Text(
-                      context.l10n.pick_nodes_from_all_subscriptions_adf5e1,
-                      style: context.texts.bodySmall?.copyWith(
-                        color: p.muted,
-                        fontWeight: FontWeight.w600,
+                  TextField(
+                    controller: _nameCtrl,
+                    autofocus: widget.group == null,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: context.l10n.group_name_e20c6a,
+                      hintText:
+                          context.l10n.e_g_ai_fast_low_rate_jp_us_auto_b7f044,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  SectionHeader(
+                    title: context.l10n.group_kind_section_5a1c7e,
+                    padding: const EdgeInsets.only(bottom: 8, left: 2, right: 2),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: Text(context.l10n.manual_selector_054157),
+                        selected: _kind == NodeGroupKind.selector,
+                        onSelected: (_) => setState(
+                          () => _kind = NodeGroupKind.selector,
+                        ),
+                      ),
+                      ChoiceChip(
+                        label: Text(
+                          context.l10n.auto_select_urltest_533009,
+                        ),
+                        selected: _kind == NodeGroupKind.urltest,
+                        onSelected: (_) => setState(
+                          () => _kind = NodeGroupKind.urltest,
+                        ),
+                      ),
+                      ChoiceChip(
+                        label: Text(context.l10n.failover_fallback_8af2dc),
+                        selected: _kind == NodeGroupKind.fallback,
+                        onSelected: (_) => setState(
+                          () => _kind = NodeGroupKind.fallback,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _kindDescription(context),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.35,
+                      color: p.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(RoutaTheme.radiusLg),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          context.l10n.group_dynamic_section_3f8d2a,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: p.text,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          context.l10n.group_dynamic_hint_9c4e1b,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.35,
+                            color: p.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: _kwCtrl,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            labelText: context.l10n
+                                .dynamic_keyword_filter_optional_d49cf1,
+                            hintText: context.l10n
+                                .e_g_iplc_or_0_2x_ac4017,
+                          ),
+                        ),
+                        if (availRegions.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            context.l10n
+                                .include_regions_dynamically_2dcc6a,
+                            style: context.texts.bodySmall?.copyWith(
+                              color: p.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final r in availRegions)
+                                FilterChip(
+                                  label: Text(r.label(isZh)),
+                                  selected: _regions.contains(r.code),
+                                  onSelected: (v) => setState(() {
+                                    if (v) {
+                                      _regions.add(r.code);
+                                    } else {
+                                      _regions.remove(r.code);
+                                    }
+                                  }),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  SectionHeader(
+                    title: context
+                        .l10n
+                        .pick_nodes_from_all_subscriptions_adf5e1,
+                    subtitle:
+                        context.l10n.group_pick_nodes_hint_6a2d7c,
+                    trailing: RoutaPill(
+                      label: context.l10n.arg0_selected_a7b8fc(
+                        l10nArg(_nodeTags.length),
+                      ),
+                      color: p.accent,
+                    ),
+                    padding: const EdgeInsets.only(bottom: 8, left: 2, right: 2),
+                  ),
+                  if (!hasAnySubscriptionNodes)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Text(
+                        context.l10n.no_nodes_yet_b3a39c,
+                        style: TextStyle(fontSize: 12.5, color: p.muted),
+                      ),
+                    )
+                  else ...[
+                    TextField(
+                      controller: _nodeSearchCtrl,
+                      onChanged: (v) => setState(() => _nodeQuery = v),
+                      decoration: routaSearchDecoration(
+                        context,
+                        hintText: context.l10n
+                            .filter_nodes_or_subscription_5311ca,
+                        onSurface: true,
+                        suffixIcon: _nodeQuery.isEmpty
+                            ? null
+                            : IconButton(
+                                icon: Icon(
+                                  Icons.close_rounded,
+                                  size: 17,
+                                  color: p.muted,
+                                ),
+                                onPressed: () {
+                                  _nodeSearchCtrl.clear();
+                                  setState(() => _nodeQuery = '');
+                                },
+                              ),
                       ),
                     ),
-                  ),
-                  Text(
-                    context.l10n.arg0_selected_a7b8fc(l10nArg(_nodeTags.length)),
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: p.accent,
-                      fontFeatures: RoutaTheme.tabular,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              TextField(
-                controller: _nodeSearchCtrl,
-                onChanged: (v) => setState(() => _nodeQuery = v),
-                decoration: routaSearchDecoration(
-                  context,
-                  hintText: context.l10n.filter_nodes_or_subscription_5311ca,
-                  onSurface: true,
-                ),
-              ),
-              const SizedBox(height: 6),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 240),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(RoutaTheme.radiusMd),
-                    border: Border.all(color: p.border),
-                  ),
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (final sub in state.subscriptions) ...[
+                    const SizedBox(height: 10),
+                    if (filteredSubscriptions.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 18),
+                        child: Text(
+                          context.l10n.no_matching_nodes_517f49,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12.5, color: p.muted),
+                        ),
+                      )
+                    else
+                      for (var gi = 0;
+                          gi < filteredSubscriptions.length;
+                          gi++) ...[
                         Builder(
                           builder: (context) {
-                            final nq = _nodeQuery.trim().toLowerCase();
-                            final subMatch =
-                                nq.isNotEmpty &&
-                                sub.name.toLowerCase().contains(nq);
-                            final items = nq.isEmpty || subMatch
-                                ? sub.nodes
-                                : sub.nodes
-                                      .where(
-                                        (n) =>
-                                            n.name.toLowerCase().contains(nq) ||
-                                            n
-                                                .displayBadge()
-                                                .toLowerCase()
-                                                .contains(nq),
-                                      )
-                                      .toList();
-                            if (items.isEmpty) return const SizedBox.shrink();
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 6,
-                                  ),
+                            final entry = filteredSubscriptions[gi];
+                            final sub = entry.sub;
+                            final items = entry.items;
+                            final allSelected = items.every(
+                              (n) => _nodeTags.contains(n.tag),
+                            );
+                            return Padding(
+                              padding: EdgeInsets.only(
+                                top: gi == 0 ? 0 : 10,
+                                bottom: 6,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.fromLTRB(
+                                  10,
+                                  2,
+                                  4,
+                                  2,
+                                ),
+                                decoration: BoxDecoration(
                                   color: p.surfaceAlt,
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          sub.name,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: p.textSecondary,
-                                          ),
-                                        ),
-                                      ),
-                                      if (!sub.enabled) ...[
-                                        const SizedBox(width: 6),
-                                        RoutaPill(
-                                          label: context.l10n.off_82f37d,
-                                          color: p.muted,
-                                          fontSize: 9.5,
-                                        ),
-                                      ],
-                                    ],
+                                  borderRadius: BorderRadius.circular(
+                                    RoutaTheme.radiusMd,
                                   ),
                                 ),
-                                for (final n in items)
-                                  CheckboxListTile(
-                                    dense: true,
-                                    value: _nodeTags.contains(n.tag),
-                                    title: Text(
-                                      n.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 13),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.playlist_play_rounded,
+                                      size: 18,
+                                      color: p.textSecondary,
                                     ),
-                                    subtitle: Text(
-                                      n.displayBadge(),
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: p.muted,
-                                        fontFamily: RoutaTheme.monoFont,
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        sub.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: p.text,
+                                        ),
                                       ),
                                     ),
-                                    onChanged: (v) => setState(() {
-                                      if (v == true) {
-                                        _nodeTags.add(n.tag);
-                                      } else {
-                                        _nodeTags.remove(n.tag);
-                                      }
-                                    }),
-                                  ),
-                              ],
+                                    if (!sub.enabled) ...[
+                                      const SizedBox(width: 6),
+                                      RoutaPill(
+                                        label: context.l10n.off_82f37d,
+                                        color: p.muted,
+                                        fontSize: 9.5,
+                                      ),
+                                    ],
+                                    TextButton(
+                                      onPressed: () {
+                                        setState(() {
+                                          for (final n in items) {
+                                            if (allSelected) {
+                                              _nodeTags.remove(n.tag);
+                                            } else {
+                                              _nodeTags.add(n.tag);
+                                            }
+                                          }
+                                        });
+                                      },
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: p.accent,
+                                        minimumSize: const Size(44, 36),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                        ),
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                      child: Text(
+                                        allSelected
+                                            ? context.l10n.clear_ee45e4
+                                            : context.l10n.select_all_1c7e9a,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             );
                           },
                         ),
+                        for (final n in filteredSubscriptions[gi].items)
+                          _GroupNodeCheckTile(
+                            node: n,
+                            selected: _nodeTags.contains(n.tag),
+                            onTap: () => _toggleNode(
+                              n.tag,
+                              !_nodeTags.contains(n.tag),
+                            ),
+                          ),
                       ],
-                    ],
+                  ],
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: preview.isEmpty ? p.warning.withValues(alpha: p.isDark ? 0.14 : 0.08) : p.accentSoft,
+                      borderRadius: BorderRadius.circular(
+                        RoutaTheme.radiusMd,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.hub_rounded,
+                          size: 18,
+                          color: preview.isEmpty ? p.warning : p.accent,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                context.l10n.matches_arg0_nodes_right_now_2f9aed(
+                                  l10nArg(preview.length),
+                                ),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: preview.isEmpty ? p.warning : p.accent,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                context.l10n.arg0_selected_a7b8fc(
+                                  l10nArg(_nodeTags.length),
+                                ),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: p.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 10),
-            Text(
-              context.l10n.matches_arg0_nodes_right_now_2f9aed(l10nArg(preview.length)),
-              style: context.texts.bodySmall?.copyWith(
-                color: preview.isEmpty ? p.warning : p.accent,
-                fontWeight: FontWeight.w600,
+                ],
               ),
             ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.only(top: 10),
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: p.border.withValues(alpha: 0.65)),
+              ),
+            ),
+            child: Row(
               children: [
-                RoutaButton(
-                  label: context.l10n.cancel_029402,
-                  variant: RoutaButtonVariant.ghost,
-                  onPressed: () => Navigator.of(context).pop(),
+                Expanded(
+                  child: RoutaButton(
+                    label: context.l10n.cancel_029402,
+                    variant: RoutaButtonVariant.ghost,
+                    expand: true,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
                 ),
-                const SizedBox(width: 8),
-                RoutaButton(
-                  label: context.l10n.save_group_6c41c9,
-                  icon: Icons.check_rounded,
-                  onPressed: _nameCtrl.text.trim().isEmpty ? null : _save,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: RoutaButton(
+                    label: context.l10n.save_group_6c41c9,
+                    icon: Icons.check_rounded,
+                    expand: true,
+                    onPressed: canSave ? _save : null,
+                  ),
                 ),
               ],
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GroupNodeCheckTile extends StatelessWidget {
+  const _GroupNodeCheckTile({
+    required this.node,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ProxyNode node;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final radius = BorderRadius.circular(RoutaTheme.radiusMd);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: selected ? p.accentSoft : p.surface,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          canRequestFocus: false,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 6,
+              ),
+              child: Row(
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 140),
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      color: selected ? p.accent : Colors.transparent,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: selected ? p.accent : p.borderStrong,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: selected
+                        ? Icon(
+                            Icons.check_rounded,
+                            size: 15,
+                            color: p.accentContrast,
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          node.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: p.text,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          node.displayBadge(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: p.textSecondary,
+                            fontFamily: RoutaTheme.monoFont,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

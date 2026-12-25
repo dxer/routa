@@ -551,10 +551,6 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                 },
                                 onTestAll: () =>
                                     _testSection(key, sub.nodes, controller),
-                                onOptimize: () =>
-                                    controller.optimizeInScope(
-                                      'sub:${sub.id}',
-                                    ),
                                 onUpdate: sub.url == null
                                     ? null
                                     : () => _updateSingle(sub, controller),
@@ -642,8 +638,6 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> {
                                     _toggleExpand(key, allow: true),
                                 onTestAll: () =>
                                     _testSection(key, groupNodes, controller),
-                                onOptimize: () =>
-                                    controller.optimizeInScope(groupScope),
                                 onEdit: () => showCustomGroupEditorSheet(
                                   context,
                                   ref,
@@ -825,7 +819,6 @@ class _GroupSectionCard extends StatelessWidget {
     required this.compact,
     required this.onToggleExpand,
     required this.onTestAll,
-    required this.onOptimize,
     required this.onEdit,
     required this.onDelete,
     required this.onSelectNode,
@@ -844,7 +837,6 @@ class _GroupSectionCard extends StatelessWidget {
   final bool compact;
   final VoidCallback onToggleExpand;
   final VoidCallback onTestAll;
-  final VoidCallback onOptimize;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final ValueChanged<ProxyNode> onSelectNode;
@@ -968,19 +960,13 @@ class _GroupSectionCard extends StatelessWidget {
                         color: p.muted,
                       ),
                       onSelected: (v) {
-                        if (v == 'optimize') {
-                          onOptimize();
-                        } else if (v == 'edit') {
+                        if (v == 'edit') {
                           onEdit();
                         } else if (v == 'delete') {
                           onDelete();
                         }
                       },
                       itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: 'optimize',
-                          child: Text(context.l10n.optimize_ac1c36),
-                        ),
                         PopupMenuItem(
                           value: 'edit',
                           child: Text(context.l10n.edit_group_57d305),
@@ -1056,7 +1042,6 @@ class _SubscriptionSectionCard extends StatelessWidget {
     required this.onToggleExpand,
     required this.onToggleEnabled,
     required this.onTestAll,
-    required this.onOptimize,
     required this.onUpdate,
     required this.onEdit,
     required this.onCopy,
@@ -1077,7 +1062,6 @@ class _SubscriptionSectionCard extends StatelessWidget {
   final VoidCallback onToggleExpand;
   final ValueChanged<bool> onToggleEnabled;
   final VoidCallback onTestAll;
-  final VoidCallback onOptimize;
   final VoidCallback? onUpdate;
   final VoidCallback onEdit;
   final VoidCallback? onCopy;
@@ -1220,8 +1204,6 @@ class _SubscriptionSectionCard extends StatelessWidget {
                               switch (v) {
                                 case 'toggle':
                                   onToggleEnabled(!sub.enabled);
-                                case 'optimize':
-                                  onOptimize();
                                 case 'update':
                                   onUpdate?.call();
                                 case 'edit':
@@ -1240,10 +1222,6 @@ class _SubscriptionSectionCard extends StatelessWidget {
                                       ? context.l10n.disable_subscription_1b5c41
                                       : context.l10n.enable_subscription_bb4ec5,
                                 ),
-                              ),
-                              PopupMenuItem(
-                                value: 'optimize',
-                                child: Text(context.l10n.optimize_ac1c36),
                               ),
                               if (onUpdate != null)
                                 PopupMenuItem(

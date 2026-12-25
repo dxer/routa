@@ -551,24 +551,6 @@ abstract class AppLocalizations {
   /// **'以管理员重启'**
   String get restart_as_admin_ae9231;
 
-  /// No description provided for @optimize_ac1c36.
-  ///
-  /// In zh, this message translates to:
-  /// **'优选'**
-  String get optimize_ac1c36;
-
-  /// No description provided for @optimizing_e60459.
-  ///
-  /// In zh, this message translates to:
-  /// **'优选中…'**
-  String get optimizing_e60459;
-
-  /// No description provided for @optimize_failed_arg0_2df4ab.
-  ///
-  /// In zh, this message translates to:
-  /// **'优选失败：{arg0}'**
-  String optimize_failed_arg0_2df4ab(String arg0);
-
   /// No description provided for @transport_abb6f3.
   ///
   /// In zh, this message translates to:
@@ -1715,12 +1697,6 @@ abstract class AppLocalizations {
   /// **'已以管理员运行（内置 Wintun）'**
   String get running_elevated_bundled_wintun_56ed8c;
 
-  /// No description provided for @optimized_arg0_arg1_ms_6cc6ab.
-  ///
-  /// In zh, this message translates to:
-  /// **'已优选：{arg0}（{arg1} ms）'**
-  String optimized_arg0_arg1_ms_6cc6ab(String arg0, String arg1);
-
   /// No description provided for @off_82f37d.
   ///
   /// In zh, this message translates to:
@@ -2211,18 +2187,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'当前延迟偏高 · 建议切换'**
   String get high_latency_consider_switching_52281f;
-
-  /// No description provided for @current_line_is_already_good_421959.
-  ///
-  /// In zh, this message translates to:
-  /// **'当前线路已较优'**
-  String get current_line_is_already_good_421959;
-
-  /// No description provided for @current_line_is_already_good_arg0_ms_70c9bc.
-  ///
-  /// In zh, this message translates to:
-  /// **'当前线路已较优（{arg0} ms）'**
-  String current_line_is_already_good_arg0_ms_70c9bc(String arg0);
 
   /// No description provided for @remote_arg0_direct_arg1_1e82fd.
   ///
@@ -3274,12 +3238,6 @@ abstract class AppLocalizations {
   /// **'没有可更新的远程订阅'**
   String get no_remote_subscriptions_to_update_7d8fbf;
 
-  /// No description provided for @no_responsive_node_found_f19ebe.
-  ///
-  /// In zh, this message translates to:
-  /// **'没有找到响应正常的节点'**
-  String get no_responsive_node_found_f19ebe;
-
   /// No description provided for @activity_logs_324fb4.
   ///
   /// In zh, this message translates to:
@@ -3357,12 +3315,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'测速地址'**
   String get test_urls_666aa2;
-
-  /// No description provided for @test_and_optimize_the_line_9d9014.
-  ///
-  /// In zh, this message translates to:
-  /// **'测速并优选线路'**
-  String get test_and_optimize_the_line_9d9014;
 
   /// No description provided for @test_auto_select_dns_71ab89.
   ///
@@ -3483,18 +3435,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'订阅'**
   String get subscriptions_section_5c2d9e;
-
-  /// No description provided for @optimize_in_scope_tooltip_7e1a3b.
-  ///
-  /// In zh, this message translates to:
-  /// **'在当前订阅 / 节点组内优选'**
-  String get optimize_in_scope_tooltip_7e1a3b;
-
-  /// No description provided for @no_nodes_in_scope_4f8c2d.
-  ///
-  /// In zh, this message translates to:
-  /// **'该范围没有可用节点'**
-  String get no_nodes_in_scope_4f8c2d;
 
   /// No description provided for @search_subscription_or_group_9d3e1a.
   ///
@@ -3886,6 +3826,54 @@ abstract class AppLocalizations {
   /// **'编辑节点组'**
   String get edit_node_group_809808;
 
+  /// No description provided for @group_kind_section_5a1c7e.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点组类型'**
+  String get group_kind_section_5a1c7e;
+
+  /// No description provided for @group_kind_selector_desc_2b4d6f.
+  ///
+  /// In zh, this message translates to:
+  /// **'按所选节点顺序排列，可手动控制使用哪一个。'**
+  String get group_kind_selector_desc_2b4d6f;
+
+  /// No description provided for @group_kind_urltest_desc_7e9a1c.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动测试成员节点延迟并选择最低延迟的节点。'**
+  String get group_kind_urltest_desc_7e9a1c;
+
+  /// No description provided for @group_kind_fallback_desc_4c6f8b.
+  ///
+  /// In zh, this message translates to:
+  /// **'优先使用排在前面的节点，不可用时按顺序故障转移。'**
+  String get group_kind_fallback_desc_4c6f8b;
+
+  /// No description provided for @group_dynamic_section_3f8d2a.
+  ///
+  /// In zh, this message translates to:
+  /// **'动态成员'**
+  String get group_dynamic_section_3f8d2a;
+
+  /// No description provided for @group_dynamic_hint_9c4e1b.
+  ///
+  /// In zh, this message translates to:
+  /// **'关键词或地区会自动纳入匹配节点，并与手动勾选的节点合并。'**
+  String get group_dynamic_hint_9c4e1b;
+
+  /// No description provided for @group_pick_nodes_hint_6a2d7c.
+  ///
+  /// In zh, this message translates to:
+  /// **'点按节点切换勾选；搜索只筛选当前列表，不会取消已选节点。'**
+  String get group_pick_nodes_hint_6a2d7c;
+
+  /// No description provided for @select_all_1c7e9a.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get select_all_1c7e9a;
+
   /// No description provided for @edit_rule_8fc6c7.
   ///
   /// In zh, this message translates to:
@@ -4035,12 +4023,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'自定义远程 DNS'**
   String get custom_remote_dns_463dd0;
-
-  /// No description provided for @at_least_two_nodes_are_required_a570a6.
-  ///
-  /// In zh, this message translates to:
-  /// **'至少需要两个节点'**
-  String get at_least_two_nodes_are_required_a570a6;
 
   /// No description provided for @node_b85017.
   ///
@@ -4497,12 +4479,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'连接后可测速'**
   String get connect_to_test_latency_ddd8d4;
-
-  /// No description provided for @connect_first_to_optimize_84d823.
-  ///
-  /// In zh, this message translates to:
-  /// **'连接后才能优选'**
-  String get connect_first_to_optimize_84d823;
 
   /// No description provided for @connect_first_to_switch_this_group_7ef4fb.
   ///

@@ -11,7 +11,6 @@ import '../../app/theme/routa_theme.dart';
 import '../../app/widgets/add_subscription_sheet.dart';
 import '../../app/widgets/import_helpers.dart';
 import '../../app/widgets/network_check_dialog.dart';
-import '../../app/widgets/quick_node_sheet.dart';
 import '../../app/widgets/routa_widgets.dart';
 import '../../core/compiler/singbox_config_compiler.dart';
 import '../../core/engine/engine_service.dart';
@@ -1691,7 +1690,6 @@ class _LineSelector extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    final controller = ref.read(appControllerProvider.notifier);
     final state = ref.watch(appControllerProvider);
     final connected = state.engineStatus == EngineStatus.connected;
     final directMode = state.settings.proxyMode == ProxyMode.direct;
@@ -1700,15 +1698,7 @@ class _LineSelector extends ConsumerWidget {
     final selectedTag = state.settings.selectedNodeTag;
     final latency = node == null ? null : state.latencies[node.tag];
     final tested = node != null && state.latencies.containsKey(node.tag);
-    final switching = state.switching;
     final timedOut = tested && latency == null;
-    final showHint = shouldShowOptimizeHint(
-      connected: connected,
-      nodeCount: nodeCount,
-      latency: latency,
-      tested: tested,
-      directMode: directMode,
-    );
     final source = nodeCount == 0
         ? context.l10n.no_subscription_3e830d
         : _sourceLabel(context, state, selectedTag, node);
@@ -1724,7 +1714,7 @@ class _LineSelector extends ConsumerWidget {
           if (nodeCount == 0) {
             showAddSubscriptionSheet(context);
           } else {
-            showQuickNodeSheet(context, onManageAll: onOpenProxies);
+            onOpenProxies();
           }
         },
         child: ConstrainedBox(
@@ -1797,14 +1787,6 @@ class _LineSelector extends ConsumerWidget {
                     ],
                   ),
                 ),
-                if (showHint && node != null)
-                  _OptimizeButton(
-                    busy: switching,
-                    color: timedOut ? p.danger : p.warning,
-                    onTap: () => controller.optimizeInScope(
-                      state.settings.selectedScope,
-                    ),
-                  ),
                 const SizedBox(width: 2),
                 Icon(
                   Icons.chevron_right_rounded,
@@ -1982,74 +1964,6 @@ class _MiniIconButton extends StatelessWidget {
   }
 }
 
-class _OptimizeButton extends StatelessWidget {
-  const _OptimizeButton({
-    required this.busy,
-    required this.color,
-    required this.onTap,
-  });
-
-  final bool busy;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final label = busy
-        ? context.l10n.optimizing_e60459
-        : context.l10n.optimize_ac1c36;
-    return Tooltip(
-      message: context.l10n.test_and_optimize_the_line_9d9014,
-      child: Semantics(
-        button: true,
-        enabled: !busy,
-        label: label,
-        child: Material(
-          color: color.withValues(alpha: p.isDark ? 0.14 : 0.10),
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: busy ? null : onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 30),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (busy)
-                      SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 1.8,
-                          color: color,
-                        ),
-                      )
-                    else
-                      Icon(Icons.swap_horiz_rounded, size: 15, color: color),
-                    const SizedBox(width: 4),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: color,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _TrafficSparklinePainter extends CustomPainter {
   const _TrafficSparklinePainter({required this.values, required this.color});
 
@@ -2211,21 +2125,6 @@ class _SpeedStat extends StatelessWidget {
 // -----------------------------------------------------------------------------
 
 const int kHighLatencyWarningMs = 200;
-
-/// Shows the node-card optimization hint when switching could actually help:
-/// connected, not in direct mode, more than one candidate, and either a slow
-/// measured latency or a completed ping timeout.
-bool shouldShowOptimizeHint({
-  required bool connected,
-  required int nodeCount,
-  required int? latency,
-  bool tested = false,
-  bool directMode = false,
-}) {
-  if (!connected || directMode || nodeCount <= 1) return false;
-  if (latency != null) return latency >= kHighLatencyWarningMs;
-  return tested;
-}
 
 const Map<String, String> _regionFlags = {
   'hk': '🇭🇰',

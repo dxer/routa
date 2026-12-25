@@ -279,17 +279,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restart_as_admin_ae9231 => '以管理员重启';
 
   @override
-  String get optimize_ac1c36 => '优选';
-
-  @override
-  String get optimizing_e60459 => '优选中…';
-
-  @override
-  String optimize_failed_arg0_2df4ab(String arg0) {
-    return '优选失败：$arg0';
-  }
-
-  @override
   String get transport_abb6f3 => '传输';
 
   @override
@@ -906,11 +895,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get running_elevated_bundled_wintun_56ed8c => '已以管理员运行（内置 Wintun）';
 
   @override
-  String optimized_arg0_arg1_ms_6cc6ab(String arg0, String arg1) {
-    return '已优选：$arg0（$arg1 ms）';
-  }
-
-  @override
   String get off_82f37d => '已关闭';
 
   @override
@@ -1221,14 +1205,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get high_latency_consider_switching_52281f => '当前延迟偏高 · 建议切换';
-
-  @override
-  String get current_line_is_already_good_421959 => '当前线路已较优';
-
-  @override
-  String current_line_is_already_good_arg0_ms_70c9bc(String arg0) {
-    return '当前线路已较优（$arg0 ms）';
-  }
 
   @override
   String remote_arg0_direct_arg1_1e82fd(String arg0, String arg1) {
@@ -1795,9 +1771,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get no_remote_subscriptions_to_update_7d8fbf => '没有可更新的远程订阅';
 
   @override
-  String get no_responsive_node_found_f19ebe => '没有找到响应正常的节点';
-
-  @override
   String get activity_logs_324fb4 => '活动与日志';
 
   @override
@@ -1837,9 +1810,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get test_urls_666aa2 => '测速地址';
-
-  @override
-  String get test_and_optimize_the_line_9d9014 => '测速并优选线路';
 
   @override
   String get test_auto_select_dns_71ab89 => '测速并自动选择';
@@ -1901,12 +1871,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get subscriptions_section_5c2d9e => '订阅';
-
-  @override
-  String get optimize_in_scope_tooltip_7e1a3b => '在当前订阅 / 节点组内优选';
-
-  @override
-  String get no_nodes_in_scope_4f8c2d => '该范围没有可用节点';
 
   @override
   String get search_subscription_or_group_9d3e1a => '搜索订阅 / 节点组';
@@ -2115,6 +2079,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get edit_node_group_809808 => '编辑节点组';
 
   @override
+  String get group_kind_section_5a1c7e => '节点组类型';
+
+  @override
+  String get group_kind_selector_desc_2b4d6f => '按所选节点顺序排列，可手动控制使用哪一个。';
+
+  @override
+  String get group_kind_urltest_desc_7e9a1c => '自动测试成员节点延迟并选择最低延迟的节点。';
+
+  @override
+  String get group_kind_fallback_desc_4c6f8b => '优先使用排在前面的节点，不可用时按顺序故障转移。';
+
+  @override
+  String get group_dynamic_section_3f8d2a => '动态成员';
+
+  @override
+  String get group_dynamic_hint_9c4e1b => '关键词或地区会自动纳入匹配节点，并与手动勾选的节点合并。';
+
+  @override
+  String get group_pick_nodes_hint_6a2d7c => '点按节点切换勾选；搜索只筛选当前列表，不会取消已选节点。';
+
+  @override
+  String get select_all_1c7e9a => '全选';
+
+  @override
   String get edit_rule_8fc6c7 => '编辑规则';
 
   @override
@@ -2193,9 +2181,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get custom_remote_dns_463dd0 => '自定义远程 DNS';
-
-  @override
-  String get at_least_two_nodes_are_required_a570a6 => '至少需要两个节点';
 
   @override
   String get node_b85017 => '节点名称';
@@ -2457,9 +2442,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get connect_to_test_latency_ddd8d4 => '连接后可测速';
-
-  @override
-  String get connect_first_to_optimize_84d823 => '连接后才能优选';
 
   @override
   String get connect_first_to_switch_this_group_7ef4fb => '连接后才能切换该分组';

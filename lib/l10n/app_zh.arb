@@ -173,16 +173,6 @@
   "pick_nodes_from_all_subscriptions_adf5e1": "从所有订阅勾选节点",
   "proxy_mode_ecb611": "代理模式",
   "restart_as_admin_ae9231": "以管理员重启",
-  "optimize_ac1c36": "优选",
-  "optimizing_e60459": "优选中…",
-  "optimize_failed_arg0_2df4ab": "优选失败：{arg0}",
-  "@optimize_failed_arg0_2df4ab": {
-    "placeholders": {
-      "arg0": {
-        "type": "String"
-      }
-    }
-  },
   "transport_abb6f3": "传输",
   "e_g_10_0_0_0_8_e5741d": "例如 10.0.0.0/8",
   "e_g_443_or_8000_9000_aa1097": "例如 443 或 8000:9000",
@@ -475,17 +465,6 @@
   "uploaded_to_webdav_3c200c": "已上传到 WebDAV",
   "configuration_restored_from_backup_b59ed4": "已从备份恢复配置",
   "running_elevated_bundled_wintun_56ed8c": "已以管理员运行（内置 Wintun）",
-  "optimized_arg0_arg1_ms_6cc6ab": "已优选：{arg0}（{arg1} ms）",
-  "@optimized_arg0_arg1_ms_6cc6ab": {
-    "placeholders": {
-      "arg0": {
-        "type": "String"
-      },
-      "arg1": {
-        "type": "String"
-      }
-    }
-  },
   "off_82f37d": "已关闭",
   "disabled_arg0_nodes_6897c5": "已关闭 · {arg0} 节点",
   "@disabled_arg0_nodes_6897c5": {
@@ -788,15 +767,6 @@
   },
   "in_app_install_is_not_supported_on_t_f03d3a": "当前平台不支持应用内安装",
   "high_latency_consider_switching_52281f": "当前延迟偏高 · 建议切换",
-  "current_line_is_already_good_421959": "当前线路已较优",
-  "current_line_is_already_good_arg0_ms_70c9bc": "当前线路已较优（{arg0} ms）",
-  "@current_line_is_already_good_arg0_ms_70c9bc": {
-    "placeholders": {
-      "arg0": {
-        "type": "String"
-      }
-    }
-  },
   "remote_arg0_direct_arg1_1e82fd": "当前远程：{arg0} · 直连：{arg1}",
   "@remote_arg0_direct_arg1_1e82fd": {
     "placeholders": {
@@ -1072,7 +1042,6 @@
   "no_matching_node_or_group_a11519": "没有匹配的节点或节点组",
   "no_apps_to_show_60b12c": "没有可显示的应用",
   "no_remote_subscriptions_to_update_7d8fbf": "没有可更新的远程订阅",
-  "no_responsive_node_found_f19ebe": "没有找到响应正常的节点",
   "activity_logs_324fb4": "活动与日志",
   "active_arg0_d1eafd": "活跃 ({arg0})",
   "@active_arg0_d1eafd": {
@@ -1093,7 +1062,6 @@
   "test_all_527b74": "测速全部",
   "latency_test_urls_585712": "测速地址",
   "test_urls_666aa2": "测速地址",
-  "test_and_optimize_the_line_9d9014": "测速并优选线路",
   "test_auto_select_dns_71ab89": "测速并自动选择",
   "measure_tcp_latency_of_presets_and_p_349224": "测量预设 DNS 的 TCP 延迟并选择最快；自定义配置保持不变",
   "dark_be475f": "深色",
@@ -1114,8 +1082,6 @@
   "rule_legacy_port_condition_2e7b5a": "端口（旧规则兼容）",
   "choose_subscription_or_group_8a4f1c": "选择订阅或节点组",
   "subscriptions_section_5c2d9e": "订阅",
-  "optimize_in_scope_tooltip_7e1a3b": "在当前订阅 / 节点组内优选",
-  "no_nodes_in_scope_4f8c2d": "该范围没有可用节点",
   "search_subscription_or_group_9d3e1a": "搜索订阅 / 节点组",
   "add_subscription_6c35d6": "添加订阅",
   "clear_ded32a": "清空",
@@ -1208,6 +1174,14 @@
   "edit_node_6b35b5": "编辑节点",
   "edit_group_57d305": "编辑节点组",
   "edit_node_group_809808": "编辑节点组",
+  "group_kind_section_5a1c7e": "节点组类型",
+  "group_kind_selector_desc_2b4d6f": "按所选节点顺序排列，可手动控制使用哪一个。",
+  "group_kind_urltest_desc_7e9a1c": "自动测试成员节点延迟并选择最低延迟的节点。",
+  "group_kind_fallback_desc_4c6f8b": "优先使用排在前面的节点，不可用时按顺序故障转移。",
+  "group_dynamic_section_3f8d2a": "动态成员",
+  "group_dynamic_hint_9c4e1b": "关键词或地区会自动纳入匹配节点，并与手动勾选的节点合并。",
+  "group_pick_nodes_hint_6a2d7c": "点按节点切换勾选；搜索只筛选当前列表，不会取消已选节点。",
+  "select_all_1c7e9a": "全选",
   "edit_rule_8fc6c7": "编辑规则",
   "edit_subscription_f6de46": "编辑订阅",
   "missing_a22b4f": "缺失",
@@ -1250,7 +1224,6 @@
     }
   },
   "custom_remote_dns_463dd0": "自定义远程 DNS",
-  "at_least_two_nodes_are_required_a570a6": "至少需要两个节点",
   "node_b85017": "节点名称",
   "node_name_311d55": "节点名称",
   "name_2ca1a7": "节点名称",
@@ -1416,7 +1389,6 @@
   "connection_network_a55131": "连接与网络",
   "connecting_56d14c": "连接中…",
   "connect_to_test_latency_ddd8d4": "连接后可测速",
-  "connect_first_to_optimize_84d823": "连接后才能优选",
   "connect_first_to_switch_this_group_7ef4fb": "连接后才能切换该分组",
   "connect_first_to_test_latency_2a9c04": "连接后才能测速",
   "connection_error_82d608": "连接失败",
