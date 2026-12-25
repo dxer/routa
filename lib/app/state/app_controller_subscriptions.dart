@@ -332,6 +332,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
   }
 
   Future<void> removeSubscription(String id) async {
+    _latencyTests.cancel();
     final removedSub = state.subscriptions.where((s) => s.id == id).firstOrNull;
     final next = state.subscriptions.where((s) => s.id != id).toList();
     final removedTags = <String>{
@@ -655,6 +656,9 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
         renamed: renamed,
         removed: removed,
       );
+      // The refresh replaced/renamed node tags; any probe still in flight for
+      // the old nodes must not write stale latency into the new subscription.
+      _latencyTests.cancel();
       state = state.copyWith(
         subscriptions: next,
         customRules: rewritten.rules,
@@ -789,6 +793,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
   /// Replaces an existing node (by tag) while keeping its subscription slot and
   /// rewriting any routing/group references when the node gets renamed.
   void updateNode(String originalTag, ProxyNode updated) {
+    _latencyTests.cancel();
     var replaced = false;
     var renamedTo = originalTag;
     final subs = state.subscriptions.map((s) {
@@ -852,6 +857,7 @@ mixin _AppControllerSubscriptions on _AppControllerBase {
   /// Removes a single node from its subscription. Empty manual subscriptions
   /// are removed together with the node; references are rewritten safely.
   void removeNode(String tag) {
+    _latencyTests.cancel();
     final sub = state.subscriptions
         .where((s) => s.nodes.any((n) => n.tag == tag))
         .firstOrNull;

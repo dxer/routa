@@ -1,5 +1,7 @@
 package app.routa.routa
 
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -12,12 +14,14 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.IpPrefix
+import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
@@ -67,6 +71,7 @@ import java.io.File
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.net.InterfaceAddress
 import java.net.NetworkInterface
 import java.security.KeyStore
@@ -103,6 +108,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         // budget so high-throughput streaming is not killed prematurely.
         private const val OOM_MEMORY_LIMIT_BYTES = 128L * 1024L * 1024L
         private const val CLOSE_TIMEOUT_MS = 1500L
+        private const val MAX_SYSTEM_RESTARTS = 3
 
         @Volatile
         private var libboxInitialized = false
@@ -152,6 +158,8 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var connectivity: ConnectivityManager
+    private lateinit var networkThread: HandlerThread
+    private lateinit var networkHandler: Handler
 
     @Volatile
     private var commandServer: CommandServer? = null
@@ -271,12 +279,21 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         super.onCreate()
         RoutaVpnState.bindContext(this)
         connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        networkThread = HandlerThread("routa-vpn-network").apply { start() }
+        networkHandler = Handler(networkThread.looper)
         registerScreenReceiver()
         createNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        // Android restarts a sticky service with a null intent after ending
+        // the process. Do not blindly restart the core if the :vpn process
+        // crashed; that would loop in the background with no user present.
+        if (intent == null) return handleSystemRestart()
+        if (intent.action == ACTION_START || intent.action == ACTION_STOP) {
+            RoutaVpnState.resetRestartGuard(this)
+        }
+        when (intent.action) {
             ACTION_STOP -> {
                 stopVpnInternal()
                 return START_NOT_STICKY
@@ -355,15 +372,15 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 }
                 return START_NOT_STICKY
             }
-            ACTION_START, VpnService.SERVICE_INTERFACE, null -> {
-                val cfgPath = intent?.getStringExtra(EXTRA_CONFIG_PATH)
+            ACTION_START, VpnService.SERVICE_INTERFACE -> {
+                val cfgPath = intent.getStringExtra(EXTRA_CONFIG_PATH)
                     ?: RoutaVpnState.lastConfigFile(this).absolutePath
                 val opts = RoutaVpnState.readVpnOptions(this)
-                val nodeName = intent?.getStringExtra(EXTRA_NODE_NAME)
+                val nodeName = intent.getStringExtra(EXTRA_NODE_NAME)
                     ?: opts.nodeName
-                val perAppMode = intent?.getStringExtra(EXTRA_PER_APP_MODE)
+                val perAppMode = intent.getStringExtra(EXTRA_PER_APP_MODE)
                     ?: opts.perAppMode
-                val perAppList = intent?.getStringArrayListExtra(EXTRA_PER_APP_LIST)
+                val perAppList = intent.getStringArrayListExtra(EXTRA_PER_APP_LIST)
                     ?: opts.perAppList
                 RoutaVpnState.activeNodeName = nodeName
                 if (!startForegroundSafe()) {
@@ -374,6 +391,66 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             }
             else -> return START_NOT_STICKY
         }
+    }
+
+    /// Reason Android recorded for this app's last :vpn process exit, if any
+    /// (Android 11+). One binder read, never touches a trace.
+    private fun lastVpnExitReason(): Int? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        return try {
+            val am = getSystemService(ActivityManager::class.java) ?: return null
+            val vpnProcess = "$packageName:vpn"
+            am.getHistoricalProcessExitReasons(packageName, 0, 8)
+                .asSequence()
+                .filter { it.pid != Process.myPid() && it.processName == vpnProcess }
+                .maxByOrNull { it.timestamp }
+                ?.reason
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /// Android's sticky-service restart after the process died. Resume after
+    /// an OS memory kill; stay stopped after a crash so a broken config/native
+    /// crash cannot form a background restart loop.
+    private fun handleSystemRestart(): Int {
+        val status = RoutaVpnState.status
+        if (status == "disconnected" || status == "error" || status == "disconnecting") {
+            if (status == "disconnecting") RoutaVpnState.update("disconnected")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val reason = lastVpnExitReason()
+        if (reason == ApplicationExitInfo.REASON_CRASH ||
+            reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+        ) {
+            Log.w(TAG, "Not restarting VPN core after :vpn process crash (reason=$reason)")
+            val language = RoutaVpnState.readVpnOptions(this).language
+            RoutaVpnState.update("error", RoutaStrings.vpnServiceCrashed(language))
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (reason == null) {
+            // Android < 11 has no ApplicationExitInfo: bound repeated sticky
+            // restarts ourselves so a crash loop still stops in the background.
+            val attempts = RoutaVpnState.registerSystemRestart(this)
+            if (attempts > MAX_SYSTEM_RESTARTS) {
+                Log.w(TAG, "Not restarting VPN core after $attempts system restarts")
+                val language = RoutaVpnState.readVpnOptions(this).language
+                RoutaVpnState.update(
+                    "error",
+                    RoutaStrings.vpnServiceRepeatedRestart(language),
+                )
+                stopSelf()
+                return START_NOT_STICKY
+            }
+        }
+        val cfgPath = RoutaVpnState.lastConfigFile(this).absolutePath
+        val opts = RoutaVpnState.readVpnOptions(this)
+        RoutaVpnState.activeNodeName = opts.nodeName
+        if (!startForegroundSafe()) return START_NOT_STICKY
+        startVpnInternal(cfgPath, opts.nodeName, opts.perAppMode, opts.perAppList)
+        return START_STICKY
     }
 
     override fun onRevoke() {
@@ -395,8 +472,63 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             closeServerAndTun()
         } catch (_: Throwable) {
         }
+        networkHandler.removeCallbacksAndMessages(null)
+        networkThread.quitSafely()
         executor.shutdownNow()
         super.onDestroy()
+    }
+
+    private fun isLoopbackPortFree(port: Int): Boolean {
+        if (port !in 1024..65535) return false
+        return try {
+            ServerSocket().use { socket ->
+                socket.reuseAddress = true
+                socket.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), port))
+            }
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun pickLoopbackPort(preferred: Int): Int {
+        if (isLoopbackPortFree(preferred)) return preferred
+        return try {
+            ServerSocket().use { socket ->
+                socket.reuseAddress = true
+                socket.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0))
+                socket.localPort
+            }
+        } catch (_: Throwable) {
+            preferred
+        }
+    }
+
+    /// Native starts (QS tile, sticky restart) do not run Dart's port picker.
+    /// Check the compiled controller port here, move it to a free loopback
+    /// port when taken and persist the actual port for the UI and notifications.
+    private fun ensureAvailableClashApiPort(configFile: File, configJson: String): String {
+        try {
+            val root = JSONObject(configJson)
+            val experimental = root.optJSONObject("experimental") ?: return configJson
+            val clashApi = experimental.optJSONObject("clash_api") ?: return configJson
+            val controller = clashApi.optString("external_controller", "")
+            if (controller.isEmpty()) return configJson
+            val colon = controller.lastIndexOf(':')
+            val current = if (colon >= 0) controller.substring(colon + 1).toIntOrNull() else null
+            if (current != null && isLoopbackPortFree(current)) return configJson
+            val port = pickLoopbackPort(if (current != null && current in 1024..65535) current else 9090)
+            clashApi.put("external_controller", "127.0.0.1:$port")
+            experimental.put("clash_api", clashApi)
+            root.put("experimental", experimental)
+            val patched = root.toString()
+            configFile.writeText(patched)
+            RoutaVpnState.updateVpnOptions(this) { it.copy(clashApiPort = port) }
+            Log.w(TAG, "Clash API port ${current ?: -1} unavailable; using $port")
+            return patched
+        } catch (_: Throwable) {
+            return configJson
+        }
     }
 
     private fun reloadVpnInternal(configPath: String, nodeName: String, perAppMode: String, perAppList: List<String>) {
@@ -580,8 +712,9 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     throw IllegalStateException("Config file not found: $configPath")
                 }
                 val configJson = file.readText()
+                val effectiveConfig = ensureAvailableClashApiPort(file, configJson)
                 val opts = RoutaVpnState.readVpnOptions(this)
-                saveRuleRouteSnapshotIfNeeded(opts.proxyMode, configJson)
+                saveRuleRouteSnapshotIfNeeded(opts.proxyMode, effectiveConfig)
 
                 val (includePkgs, excludePkgs) = resolvePerAppPackages(perAppMode, perAppList)
 
@@ -597,7 +730,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     return@execute
                 }
                 server.startOrReloadService(
-                    configJson,
+                    effectiveConfig,
                     OverrideOptions(
                         autoRedirect = false,
                         includePackage = includePkgs,
@@ -610,6 +743,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 }
 
                 RoutaVpnState.update("connected")
+                RoutaVpnState.resetRestartGuard(this)
                 mainHandler.post { onConnectedUi() }
             } catch (t: Throwable) {
                 if (gen != startGeneration) {
@@ -903,16 +1037,17 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         networkCallback = cb
         try {
             connectivity.registerNetworkCallback(request, cb)
-            refreshBestUnderlyingNetwork()
+            scheduleNetworkRefresh(0L)
         } catch (t: Throwable) {
+            networkCallback = null
             Log.w(TAG, "registerNetworkCallback failed", t)
         }
     }
 
     private fun scheduleNetworkRefresh(delayMs: Long) {
         if (networkCallback == null) return
-        mainHandler.removeCallbacks(networkRefreshRunnable)
-        mainHandler.postDelayed(networkRefreshRunnable, delayMs)
+        networkHandler.removeCallbacks(networkRefreshRunnable)
+        networkHandler.postDelayed(networkRefreshRunnable, delayMs)
     }
 
     private fun networkPriority(caps: NetworkCapabilities): Int {
@@ -982,28 +1117,53 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     private fun notifyDefaultInterface(network: Network) {
         val listener = interfaceListener ?: return
         try {
-            val lp = connectivity.getLinkProperties(network) ?: return
-            val caps = connectivity.getNetworkCapabilities(network) ?: return
-            val ifName = lp.interfaceName ?: return
-            val ifIndex = if (ifName == lastInterfaceName && lastInterfaceIndex >= 0) {
+            // A newly available network may not have its interface name/index
+            // populated yet. Wait briefly on this dedicated network thread
+            // (never the main thread: updateDefaultInterface calls into the
+            // core and can block while it rescans interfaces).
+            var lp: LinkProperties? = null
+            var caps: NetworkCapabilities? = null
+            var ifName: String? = null
+            var ifIndex = -1
+            for (attempt in 0 until 10) {
+                lp = connectivity.getLinkProperties(network)
+                caps = connectivity.getNetworkCapabilities(network)
+                ifName = lp?.interfaceName
+                ifIndex = ifName?.let { NetworkInterface.getByName(it)?.index } ?: -1
+                if (lp != null && caps != null && ifName != null && ifIndex >= 0) break
+                if (attempt < 9) {
+                    try {
+                        Thread.sleep(100L)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        return
+                    }
+                }
+            }
+            val link = lp ?: return
+            val capabilities = caps ?: return
+            val name = ifName ?: return
+            if (ifIndex < 0) return
+            val index = if (name == lastInterfaceName && lastInterfaceIndex >= 0) {
                 lastInterfaceIndex
             } else {
-                NetworkInterface.getByName(ifName)?.index ?: 0
+                ifIndex
             }
-            val isExpensive = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+            val isExpensive = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+            val displayName = name
 
             val handle = network.networkHandle
             val previousHandle = lastNetworkHandle
             val interfaceChanged =
-                lastInterfaceName != ifName ||
-                    lastInterfaceIndex != ifIndex ||
+                lastInterfaceName != displayName ||
+                    lastInterfaceIndex != index ||
                     lastInterfaceExpensive != isExpensive
 
             if (interfaceChanged) {
-                lastInterfaceName = ifName
-                lastInterfaceIndex = ifIndex
+                lastInterfaceName = displayName
+                lastInterfaceIndex = index
                 lastInterfaceExpensive = isExpensive
-                listener.updateDefaultInterface(ifName, ifIndex, isExpensive, false)
+                listener.updateDefaultInterface(displayName, index, isExpensive, false)
             }
 
             // Reset stalled sockets when switching between distinct real networks
@@ -1020,6 +1180,13 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                         commandServer?.resetNetwork()
                     } catch (_: Throwable) {
                     }
+                    try {
+                        sendBroadcast(
+                            Intent(RoutaVpnState.ACTION_NETWORK_CHANGED)
+                                .setPackage(packageName),
+                        )
+                    } catch (_: Throwable) {
+                    }
                 }
             }
         } catch (t: Throwable) {
@@ -1034,7 +1201,7 @@ class RoutaVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         lastInterfaceExpensive = false
         awaitingNetworkReset = false
         lastUnderlyingNetwork = null
-        mainHandler.removeCallbacks(networkRefreshRunnable)
+        networkHandler.removeCallbacks(networkRefreshRunnable)
         val cb = networkCallback
         networkCallback = null
         if (cb != null) {

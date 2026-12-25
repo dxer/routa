@@ -36,12 +36,15 @@ data class VpnOptions(
 object RoutaVpnState {
     const val ACTION_STATE_CHANGED = "app.routa.routa.VPN_STATE_CHANGED"
     const val ACTION_MODE_CHANGED = "app.routa.routa.ACTION_MODE_CHANGED"
+    const val ACTION_NETWORK_CHANGED = "app.routa.routa.ACTION_NETWORK_CHANGED"
     const val EXTRA_PROXY_MODE = "proxy_mode"
     const val EXTRA_NEEDS_RELOAD = "needs_reload"
     const val BUNDLED_CORE_VERSION = "1.15.0-beta.1.h5"
     private const val STATE_FILE = "vpn_state.json"
     private const val OPTIONS_FILE = "vpn_options.json"
     private const val RULE_ROUTE_FILE = "rule_route_snapshot.json"
+    private const val RESTART_FILE = "vpn_restart_guard.json"
+    private const val RESTART_WINDOW_MS = 60_000L
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -69,9 +72,22 @@ object RoutaVpnState {
     @Volatile
     var eventSink: EventChannel.EventSink? = null
 
+    // Cached from the options/state files so snapshot() never performs file
+    // I/O or takes the cross-process options lock on the caller (often main)
+    // thread. State broadcasts update these via syncFromDisk().
+    @Volatile
+    private var cachedProxyMode: String = "rule"
+
+    @Volatile
+    private var cachedClashApiPort: Int = 9090
+
     fun bindContext(context: Context) {
         appContext = context.applicationContext
         syncFromDisk(context)
+        // The options file is authoritative for proxy mode/API port (written
+        // by both the UI and :vpn processes under a lock). Prime the cache
+        // once per process; snapshots afterwards stay in memory.
+        readVpnOptions(appContext)
     }
 
     private fun stateFile(context: Context): File {
@@ -108,6 +124,10 @@ object RoutaVpnState {
                 } else {
                     null
                 }
+                val storedMode = json.optString("proxyMode", "").trim()
+                if (storedMode.isNotEmpty()) cachedProxyMode = storedMode
+                val storedPort = json.optInt("clashApiPort", 0)
+                if (storedPort in 1024..65535) cachedClashApiPort = storedPort
             } catch (_: Throwable) {
             }
         }
@@ -155,6 +175,8 @@ object RoutaVpnState {
                     .put("coreVersion", coreVersion)
                     .put("activeNodeName", activeNodeName)
                     .put("connectedAt", connectedAtEpochMs ?: JSONObject.NULL)
+                    .put("proxyMode", cachedProxyMode)
+                    .put("clashApiPort", cachedClashApiPort)
                 atomicWrite(file, json.toString())
             } catch (_: Throwable) {
             }
@@ -228,7 +250,10 @@ object RoutaVpnState {
         "coreVersion" to coreVersion,
         "connectedAt" to connectedAtEpochMs,
         "activeNodeName" to activeNodeName,
-        "proxyMode" to readVpnOptions().proxyMode,
+        "proxyMode" to cachedProxyMode,
+        // The :vpn process may have moved the internal Clash API off a
+        // taken port; the UI client must follow the actual port.
+        "clashApiPort" to cachedClashApiPort,
     )
 
     fun lastConfigFile(context: Context): File {
@@ -247,6 +272,56 @@ object RoutaVpnState {
         val dir = File(context.filesDir, "routa/runtime")
         if (!dir.exists()) dir.mkdirs()
         return File(dir, OPTIONS_FILE)
+    }
+
+    private fun restartFile(context: Context): File {
+        val dir = File(context.filesDir, "routa/runtime")
+        if (!dir.exists()) dir.mkdirs()
+        return File(dir, RESTART_FILE)
+    }
+
+    /// Counts Android's sticky restarts inside a short window. Used on older
+    /// Android versions without ApplicationExitInfo so a repeatedly crashing
+    /// process cannot loop forever in the background.
+    fun registerSystemRestart(context: Context): Int {
+        val ctx = context.applicationContext
+        synchronized(this) {
+            return try {
+                val now = System.currentTimeMillis()
+                val file = restartFile(ctx)
+                var first = now
+                var count = 0
+                if (file.exists()) {
+                    val json = JSONObject(file.readText())
+                    val stamp = json.optLong("stamp", 0L)
+                    val prev = json.optInt("count", 0)
+                    if (stamp > 0L && now >= stamp && now - stamp <= RESTART_WINDOW_MS) {
+                        first = stamp
+                        count = prev.coerceAtLeast(0)
+                    }
+                }
+                count += 1
+                if (count == 1) first = now
+                atomicWrite(
+                    file,
+                    JSONObject().put("stamp", first).put("count", count).toString(),
+                )
+                count
+            } catch (_: Throwable) {
+                1
+            }
+        }
+    }
+
+    fun resetRestartGuard(context: Context? = appContext) {
+        val ctx = context ?: appContext ?: return
+        synchronized(this) {
+            try {
+                val file = restartFile(ctx)
+                if (file.exists()) file.delete()
+            } catch (_: Throwable) {
+            }
+        }
     }
 
     private fun optionsLockFile(context: Context): File {
@@ -295,6 +370,11 @@ object RoutaVpnState {
         }
     }
 
+    private fun cacheOptions(options: VpnOptions) {
+        cachedProxyMode = options.proxyMode.ifEmpty { "rule" }
+        cachedClashApiPort = options.clashApiPort.takeIf { it in 1024..65535 } ?: 9090
+    }
+
     private fun writeVpnOptionsUnlocked(ctx: Context, options: VpnOptions) {
         try {
             val file = optionsFile(ctx)
@@ -316,11 +396,13 @@ object RoutaVpnState {
     /// Atomically updates the cross-process options file under a file lock so
     /// concurrent writes from the UI and `:vpn` processes do not clobber fields.
     fun updateVpnOptions(context: Context, transform: (VpnOptions) -> VpnOptions): VpnOptions {
-        return withOptionsLock(context) {
-            val next = transform(readVpnOptionsUnlocked(context))
-            writeVpnOptionsUnlocked(context, next)
-            next
+        val next = withOptionsLock(context) {
+            val updated = transform(readVpnOptionsUnlocked(context))
+            writeVpnOptionsUnlocked(context, updated)
+            updated
         }
+        cacheOptions(next)
+        return next
     }
 
     /// Single-writer cross-process options file (replaces multi-process
@@ -337,28 +419,29 @@ object RoutaVpnState {
         clashApiPort: Int = 9090,
         clashApiSecret: String = "",
     ) {
+        val options = VpnOptions(
+            perAppMode = perAppMode,
+            perAppList = perAppList,
+            nodeName = nodeName,
+            language = language,
+            proxyMode = proxyMode,
+            notifyShowSpeed = notifyShowSpeed,
+            notifyShowNode = notifyShowNode,
+            clashApiPort = clashApiPort,
+            clashApiSecret = clashApiSecret,
+        )
         withOptionsLock(context) {
-            writeVpnOptionsUnlocked(
-                context,
-                VpnOptions(
-                    perAppMode = perAppMode,
-                    perAppList = perAppList,
-                    nodeName = nodeName,
-                    language = language,
-                    proxyMode = proxyMode,
-                    notifyShowSpeed = notifyShowSpeed,
-                    notifyShowNode = notifyShowNode,
-                    clashApiPort = clashApiPort,
-                    clashApiSecret = clashApiSecret,
-                ),
-            )
+            writeVpnOptionsUnlocked(context, options)
         }
+        cacheOptions(options)
     }
 
     fun readVpnOptions(context: Context? = appContext): VpnOptions {
         val ctx = context ?: appContext ?: return VpnOptions()
-        return withOptionsLock(ctx) {
+        val options = withOptionsLock(ctx) {
             readVpnOptionsUnlocked(ctx)
         }
+        cacheOptions(options)
+        return options
     }
 }

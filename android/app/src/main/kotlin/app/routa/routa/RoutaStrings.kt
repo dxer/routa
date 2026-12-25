@@ -37,4 +37,8 @@ object RoutaStrings {
 
     fun configCheckTimeout(language: String) = lookup(language, "native_config_check_timeout")
     fun activityDestroyed(language: String) = lookup(language, "native_activity_destroyed")
+
+    fun vpnServiceCrashed(language: String) = lookup(language, "native_vpn_service_crashed")
+    fun vpnServiceRepeatedRestart(language: String) =
+        lookup(language, "native_vpn_repeated_restart")
 }

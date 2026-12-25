@@ -3040,4 +3040,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get export_diagnostic_logs_title => 'Export diagnostic logs';
+
+  @override
+  String get native_vpn_service_crashed =>
+      'VPN service stopped after an unexpected crash';
+
+  @override
+  String get native_vpn_repeated_restart =>
+      'VPN service stopped after repeated unexpected restarts';
 }

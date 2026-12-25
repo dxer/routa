@@ -11,6 +11,7 @@ import '../../core/l10n.dart';
 import '../../core/engine/android_vpn_channel.dart';
 import '../../core/engine/clash_api.dart';
 import '../../core/engine/engine_service.dart';
+import '../../core/engine/latency_test_coordinator.dart';
 import '../../core/models/app_settings.dart';
 import '../../core/models/proxy_node.dart';
 import '../../core/models/routing.dart';
@@ -564,6 +565,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   String buildBackupJson();
   Future<void> checkAutoUpdateSubscriptions();
   Future<Map<String, dynamic>?> detectExitIp({bool silent = false});
+  void _cancelExitIpCheck();
   Future<void> updateRuleSets({Set<String>? only, bool notify = true});
   Future<void> _ensureRuleSetsOnConnect();
   AppSettings _sanitizeSelectedNode(
@@ -575,12 +577,23 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   /// Successful latency values stay useful across restarts for 24h. Timeouts
   /// and failed probes are never persisted (except within the current session).
   static const Duration latencyCacheTtl = Duration(hours: 24);
+  static const Duration latencyNetworkGrace = Duration(seconds: 15);
 
   late AppRepository _repo;
   late EngineService _engine;
   late RuleSetManager _ruleSets;
   late TelemetryNotifier _telemetry;
   final Map<String, int> _latencyMeasuredAt = {};
+  final LatencyTestCoordinator _latencyTests = LatencyTestCoordinator();
+  DateTime? _latencyGraceUntil;
+
+  /// Exit IP probe generation/client state. Only the latest generation may
+  /// mutate [AppState.exitIp] or clear [AppState.checkingExitIp].
+  int _exitIpGeneration = 0;
+  HttpClient? _exitIpClient;
+  bool _exitIpRefreshPending = false;
+  @visibleForTesting
+  Future<Map<String, dynamic>?> Function(String language)? debugExitIpFetcher;
 
   final List<StreamSubscription<dynamic>> _subs = [];
   Timer? _prefetchTimer;
@@ -602,6 +615,24 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   bool get _isZh => state.settings.language == 'zh';
 
   AppLocalizations get _l10n => L10n.forCode(state.settings.language);
+
+  bool get _inLatencyGrace =>
+      _latencyGraceUntil != null &&
+      DateTime.now().isBefore(_latencyGraceUntil!);
+
+  void _markLatencyGrace([Duration duration = latencyNetworkGrace]) {
+    _latencyGraceUntil = DateTime.now().add(duration);
+  }
+
+  @visibleForTesting
+  void debugCancelLatencyTests() => _latencyTests.cancel();
+
+  @visibleForTesting
+  void debugMarkLatencyGrace({Duration duration = latencyNetworkGrace}) =>
+      _markLatencyGrace(duration);
+
+  @visibleForTesting
+  bool get debugExitIpRefreshPending => _exitIpRefreshPending;
 
   @override
   AppState build() {
@@ -651,6 +682,10 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       _startupSubCheckTimer?.cancel();
       _applyDebounceTimer?.cancel();
       _exitIpTimer?.cancel();
+      _latencyTests.cancel();
+      _exitIpGeneration++;
+      _exitIpClient?.close(force: true);
+      _exitIpClient = null;
     });
 
     Future<void>.microtask(_afterInit);
@@ -811,6 +846,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
 
   void _onEngineStatus(EngineStatusInfo info) {
     final connected = info.status == EngineStatus.connected;
+    if (!connected) _cancelExitIpCheck();
     state = state.copyWith(
       engineStatus: info.status,
       engineError: info.error,
@@ -826,7 +862,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       _refreshProxies();
       unawaited(_syncSessionTraffic());
       unawaited(_ensureRuleSetsOnConnect());
-      if (state.exitIp == null) _scheduleExitIpRefresh();
+      if (state.exitIp == null) _requestExitIpRefresh();
       if (state.appInForeground &&
           state.settings.proxyMode != ProxyMode.direct) {
         final activeTag = state.activeNodeTag;
@@ -837,6 +873,8 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     } else if (info.status == EngineStatus.disconnected ||
         info.status == EngineStatus.error) {
       _coreRuleSetsCheckedOnConnect = false;
+      _latencyTests.cancel();
+      _exitIpRefreshPending = false;
       _exitIpTimer?.cancel();
       _telemetry.disconnectConnections();
       _telemetry.clearMemory();
@@ -935,6 +973,10 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     _syncMonitoringDesired();
     if (foreground) {
       if (Platform.isAndroid) unawaited(_engine.refreshAndroidStatus());
+      if (_exitIpRefreshPending && state.engineStatus == EngineStatus.connected) {
+        _exitIpRefreshPending = false;
+        _scheduleExitIpRefresh(force: true);
+      }
       if (state.engineStatus == EngineStatus.connected) {
         if (_activeTabIndex == 1) _refreshProxies();
         if (_activeTabIndex == 0 || _activityPageOpen) {
@@ -956,6 +998,11 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     } else if (state.settings.powerSaver) {
       _autoUpdateTimer?.cancel();
       _autoUpdateTimer = null;
+      if (_exitIpTimer?.isActive ?? false) {
+        _exitIpTimer?.cancel();
+        _exitIpTimer = null;
+        _exitIpRefreshPending = true;
+      }
     }
   }
 
@@ -1090,7 +1137,8 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       }
       if (state.engineStatus != EngineStatus.connected) return;
       state = state.copyWith(lastConfigJson: json, clearExitIp: true);
-      _scheduleExitIpRefresh(force: true);
+      _markLatencyGrace();
+      _requestExitIpRefresh(force: true);
     } catch (e) {
       final message = EngineService.humanizeError(e.toString(), isZh: _isZh);
       _engine.appendLog('error', 'Apply config failed: $e', 'app');
@@ -1233,10 +1281,31 @@ abstract class _AppControllerBase extends Notifier<AppState> {
         );
       }
       await _refreshProxies();
-      if (isProxyGroup) _scheduleExitIpRefresh(force: true);
+      if (isProxyGroup) _requestExitIpRefresh(force: true);
     } catch (e) {
       _notify(_l10n.switch_failed_arg0_31cb58(l10nArg(e)), error: true);
     }
+  }
+
+  /// Handles a real underlying network switch reported by the Android VPN
+  /// process (Wi-Fi <-> cellular, offline -> online). Transient probe failures
+  /// during the switch should not overwrite good latency results.
+  void onNetworkChanged() {
+    _markLatencyGrace();
+    _requestExitIpRefresh(force: true);
+  }
+
+  /// Schedules an exit-IP probe only when background work is allowed. Power
+  /// saver pauses probes in the background; the pending flag defers the
+  /// refresh until [setForeground] resumes the UI.
+  void _requestExitIpRefresh({bool force = false}) {
+    if (state.engineStatus != EngineStatus.connected) return;
+    if (state.appInForeground || !state.settings.powerSaver) {
+      _exitIpRefreshPending = false;
+      _scheduleExitIpRefresh(force: force);
+      return;
+    }
+    _exitIpRefreshPending = true;
   }
 
   void _scheduleExitIpRefresh({bool force = false}) {
@@ -1249,6 +1318,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
   }
 
   void _recordLatency(String tag, int? latencyMs) {
+    if (latencyMs == null && _inLatencyGrace) return;
     final latencies = Map<String, int?>.of(state.latencies)..[tag] = latencyMs;
     final health = Map<String, List<bool>>.of(state.health);
     final next = List<bool>.of(health[tag] ?? const [])..add(latencyMs != null);
@@ -1267,11 +1337,14 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       _notify(_l10n.connect_first_to_test_latency_2a9c04, error: true);
       return null;
     }
-    final latency = await _engine.clashApi.delay(
-      tag,
-      state.settings.delayTestUrl,
-      5000,
+    final url = state.settings.delayTestUrl;
+    final epoch = _latencyTests.epoch;
+    final latency = await _latencyTests.run(
+      tag: tag,
+      url: url,
+      action: () => _engine.clashApi.delay(tag, url, 5000),
     );
+    if (!_latencyTests.isCurrent(epoch)) return null;
     // Silent auto probes during connect can fail transiently; they must not
     // turn an untested/cached node into a red "timeout" on restart.
     if (automatic && latency == null) return null;
@@ -1290,6 +1363,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     }
     if (state.testingDelays) return;
     state = state.copyWith(testingDelays: true);
+    final epoch = _latencyTests.epoch;
     try {
       final url = state.settings.delayTestUrl;
       final api = _engine.clashApi;
@@ -1315,9 +1389,16 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       }
       if (targets.isEmpty) return;
       final results = await api.groupDelay(groupTag, url, 5000);
+      if (!_latencyTests.isCurrent(epoch)) return;
       if (results.isNotEmpty) {
         for (final node in targets) {
-          _recordLatency(node.tag, results[node.tag]);
+          final latency = await _latencyTests.run(
+            tag: node.tag,
+            url: url,
+            action: () async => results[node.tag],
+          );
+          if (!_latencyTests.isCurrent(epoch)) return;
+          _recordLatency(node.tag, latency);
         }
       } else {
         // Selector groups may not support group delay on every fork build; fall back
@@ -1326,7 +1407,12 @@ abstract class _AppControllerBase extends Notifier<AppState> {
         Future<void> worker() async {
           while (cursor < targets.length) {
             final node = targets[cursor++];
-            final latency = await api.delay(node.tag, url, _bulkDelayTimeoutMs);
+            final latency = await _latencyTests.run(
+              tag: node.tag,
+              url: url,
+              action: () => api.delay(node.tag, url, _bulkDelayTimeoutMs),
+            );
+            if (!_latencyTests.isCurrent(epoch)) return;
             _recordLatency(node.tag, latency);
           }
         }
@@ -1342,7 +1428,7 @@ abstract class _AppControllerBase extends Notifier<AppState> {
       }
     } finally {
       state = state.copyWith(testingDelays: false);
-      await _persistLatencyCache();
+      if (_latencyTests.isCurrent(epoch)) await _persistLatencyCache();
     }
   }
 
@@ -1355,11 +1441,17 @@ abstract class _AppControllerBase extends Notifier<AppState> {
     final enabledSet = state.enabledNodes.map((n) => n.tag).toSet();
     final runnable = targets.where((n) => enabledSet.contains(n.tag)).toList();
     if (runnable.isEmpty) return;
+    final epoch = _latencyTests.epoch;
     var cursor = 0;
     Future<void> worker() async {
       while (cursor < runnable.length) {
         final node = runnable[cursor++];
-        final latency = await api.delay(node.tag, url, _bulkDelayTimeoutMs);
+        final latency = await _latencyTests.run(
+          tag: node.tag,
+          url: url,
+          action: () => api.delay(node.tag, url, _bulkDelayTimeoutMs),
+        );
+        if (!_latencyTests.isCurrent(epoch)) return;
         _recordLatency(node.tag, latency);
       }
     }

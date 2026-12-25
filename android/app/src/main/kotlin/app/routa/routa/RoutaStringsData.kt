@@ -19,6 +19,8 @@ object RoutaStringsData {
             "native_tile_connecting" to "Connecting…",
             "native_tile_disconnecting" to "Stopping…",
             "native_tile_off" to "Off",
+            "native_vpn_repeated_restart" to "VPN service stopped after repeated unexpected restarts",
+            "native_vpn_service_crashed" to "VPN service stopped after an unexpected crash",
         ),
         "zh" to mapOf(
             "native_action_cycle_mode" to "切换模式",
@@ -36,6 +38,8 @@ object RoutaStringsData {
             "native_tile_connecting" to "正在连接…",
             "native_tile_disconnecting" to "正在断开…",
             "native_tile_off" to "已关闭",
+            "native_vpn_repeated_restart" to "VPN 服务连续异常重启，已停止",
+            "native_vpn_service_crashed" to "VPN 服务异常崩溃后已停止",
         ),
     )
 }

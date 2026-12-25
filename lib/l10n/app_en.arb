@@ -872,5 +872,7 @@
   "confirm_clear_logs": "Clear all logs?",
   "confirm_delete_custom_rule": "Delete this custom rule?",
   "core_redetected": "Core re-detected",
-  "export_diagnostic_logs_title": "Export diagnostic logs"
+  "export_diagnostic_logs_title": "Export diagnostic logs",
+  "native_vpn_service_crashed": "VPN service stopped after an unexpected crash",
+  "native_vpn_repeated_restart": "VPN service stopped after repeated unexpected restarts"
 }

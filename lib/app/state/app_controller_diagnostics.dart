@@ -62,6 +62,8 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
           retention: state.settings.backupRetentionCount,
         );
       } catch (_) {}
+      _latencyTests.cancel();
+      _cancelExitIpCheck();
       if (state.engineStatus == EngineStatus.connected) {
         await _engine.stop();
       }
@@ -204,15 +206,14 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
     return lines.join('\n');
   }
 
-  @override
-  Future<Map<String, dynamic>?> detectExitIp({bool silent = false}) async {
-    if (state.checkingExitIp) return null;
-    state = state.copyWith(checkingExitIp: true);
+  Future<Map<String, dynamic>?> _fetchExitIp(String lang) async {
+    final debugFetch = debugExitIpFetcher;
+    if (debugFetch != null) return debugFetch(lang);
     final client = ProxyHttp.createIoClient(
       connectionTimeout: const Duration(seconds: 8),
     );
+    _exitIpClient = client;
     try {
-      final lang = _l10n.en_7b333c;
       final req = await client
           .getUrl(
             Uri.parse(
@@ -223,8 +224,39 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
       final resp = await req.close().timeout(const Duration(seconds: 10));
       final body = await resp.transform(utf8.decoder).join();
       final json = jsonDecode(body);
-      if (json is Map && json['query'] != null) {
-        final map = Map<String, dynamic>.from(json);
+      if (json is Map) return Map<String, dynamic>.from(json);
+      return null;
+    } finally {
+      if (identical(_exitIpClient, client)) _exitIpClient = null;
+      client.close(force: true);
+    }
+  }
+
+  @override
+  void _cancelExitIpCheck() {
+    _exitIpGeneration++;
+    final client = _exitIpClient;
+    _exitIpClient = null;
+    client?.close(force: true);
+    if (state.checkingExitIp) {
+      state = state.copyWith(checkingExitIp: false);
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> detectExitIp({bool silent = false}) async {
+    // A newer probe supersedes any older in-flight one (node/mode switch,
+    // manual retry, or diagnostics). Stale responses must not overwrite the
+    // exit IP of the currently active node.
+    final generation = ++_exitIpGeneration;
+    final previousClient = _exitIpClient;
+    _exitIpClient = null;
+    previousClient?.close(force: true);
+    state = state.copyWith(checkingExitIp: true);
+    try {
+      final map = await _fetchExitIp(_l10n.en_7b333c);
+      if (generation != _exitIpGeneration) return null;
+      if (map != null && map['query'] != null) {
         if (state.engineStatus == EngineStatus.connected) {
           state = state.copyWith(exitIp: map);
         }
@@ -233,6 +265,7 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
       if (!silent) _notify(_l10n.exit_ip_check_failed_607ae5, error: true);
       return null;
     } catch (e) {
+      if (generation != _exitIpGeneration) return null;
       if (!silent) {
         _notify(
           _l10n.exit_ip_check_failed_connection_may_f67b53,
@@ -241,8 +274,9 @@ mixin _AppControllerDiagnostics on _AppControllerBase {
       }
       return null;
     } finally {
-      client.close(force: true);
-      state = state.copyWith(checkingExitIp: false);
+      if (generation == _exitIpGeneration && state.checkingExitIp) {
+        state = state.copyWith(checkingExitIp: false);
+      }
     }
   }
 }

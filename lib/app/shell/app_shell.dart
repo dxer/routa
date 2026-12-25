@@ -122,6 +122,10 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   void _onAction(String action) {
     final controller = ref.read(appControllerProvider.notifier);
+    if (action == 'networkChanged') {
+      controller.onNetworkChanged();
+      return;
+    }
     if (action == 'cycleMode') {
       hapticSelect();
       controller.cycleProxyMode();

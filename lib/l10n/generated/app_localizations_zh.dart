@@ -2915,4 +2915,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get export_diagnostic_logs_title => '导出诊断日志';
+
+  @override
+  String get native_vpn_service_crashed => 'VPN 服务异常崩溃后已停止';
+
+  @override
+  String get native_vpn_repeated_restart => 'VPN 服务连续异常重启，已停止';
 }

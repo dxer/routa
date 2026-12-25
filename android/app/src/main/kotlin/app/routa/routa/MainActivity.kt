@@ -59,6 +59,7 @@ class MainActivity : FlutterActivity() {
     private var vpnStateReceiver: BroadcastReceiver? = null
     private var checkResultReceiver: BroadcastReceiver? = null
     private var modeChangedReceiver: BroadcastReceiver? = null
+    private var networkChangedReceiver: BroadcastReceiver? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val checkSeq = AtomicInteger(0)
     private val pendingChecks = ConcurrentHashMap<Int, MethodChannel.Result>()
@@ -148,6 +149,26 @@ class MainActivity : FlutterActivity() {
             this,
             modeReceiver,
             IntentFilter(RoutaVpnState.ACTION_MODE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+
+        networkChangedReceiver?.let { runCatching { unregisterReceiver(it) } }
+        val networkReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != RoutaVpnState.ACTION_NETWORK_CHANGED) return
+                val sink = actionSink
+                if (sink != null) {
+                    sink.success("networkChanged")
+                } else {
+                    pendingAction = "networkChanged"
+                }
+            }
+        }
+        networkChangedReceiver = networkReceiver
+        ContextCompat.registerReceiver(
+            this,
+            networkReceiver,
+            IntentFilter(RoutaVpnState.ACTION_NETWORK_CHANGED),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
 
@@ -276,6 +297,8 @@ class MainActivity : FlutterActivity() {
         checkResultReceiver = null
         modeChangedReceiver?.let { runCatching { unregisterReceiver(it) } }
         modeChangedReceiver = null
+        networkChangedReceiver?.let { runCatching { unregisterReceiver(it) } }
+        networkChangedReceiver = null
         appIconCache.evictAll()
         iconExecutor.shutdownNow()
         val language = RoutaVpnState.readVpnOptions(this).language

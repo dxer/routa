@@ -6,6 +6,7 @@ import 'dart:math';
 import '../models/app_settings.dart';
 import '../routing/rule_set_manager.dart';
 import '../storage/app_repository.dart';
+import '../utils/port_utils.dart';
 import '../utils/proxy_http.dart';
 import 'android_vpn_channel.dart';
 import 'clash_api.dart';
@@ -165,6 +166,14 @@ class EngineService {
       'error' => EngineStatus.error,
       _ => EngineStatus.disconnected,
     };
+    final reportedPort = activeNativeClashPort(event);
+    if (reportedPort != null) {
+      // The native service may have moved the controller off a taken port;
+      // keep the Dart client pointed at the port the :vpn process really uses.
+      // Ignore disconnected/error snapshots: their options still carry the
+      // previous session's port and must not overwrite a new start's choice.
+      _clashPort = reportedPort;
+    }
     if (mapped == EngineStatus.connected) {
       final at = event.connectedAtEpochMs == null
           ? null
@@ -183,6 +192,10 @@ class EngineService {
   Future<void> detectCore() async {
     if (Platform.isAndroid) {
       final status = await AndroidVpnChannel.getStatus();
+      final reportedPort = activeNativeClashPort(status);
+      if (reportedPort != null) {
+        _clashPort = reportedPort;
+      }
       _corePath = 'libbox.aar';
       _coreVersion =
           (status.coreVersion != null && status.coreVersion!.isNotEmpty)
@@ -374,6 +387,22 @@ class EngineService {
         if (!granted) {
           throw _EngineFailure('VPN permission was denied.');
         }
+        // The internal Clash API port can collide with another copy or a
+        // shared loopback listener. Pick a free fallback before the core binds
+        // and rewrite the compiled controller to match.
+        final preferredClashPort = settings.clashApiPort;
+        final clashPort = await pickAvailableLoopbackPort(preferredClashPort);
+        if (gen != _generation) return;
+        _clashPort = clashPort;
+        var startConfig = configJson;
+        if (clashPort != preferredClashPort) {
+          startConfig = withClashApiPort(configJson, clashPort);
+          appendLog(
+            'warning',
+            'Clash API port $preferredClashPort is in use; using $clashPort',
+            'app',
+          );
+        }
         // The native service writes the final config and validates it while
         // starting core; skip the extra temp write/parse round-trip here to
         // shorten connect time on Android.
@@ -383,7 +412,7 @@ class EngineService {
           'app',
         );
         await AndroidVpnChannel.startVpn(
-          configJson: configJson,
+          configJson: startConfig,
           perAppMode: settings.perAppMode,
           perAppList: settings.perAppList,
           nodeName: nodeName,
@@ -391,7 +420,7 @@ class EngineService {
           proxyMode: settings.proxyMode.name,
           notifyShowSpeed: settings.notifyShowSpeed,
           notifyShowNode: settings.notifyShowNode,
-          clashApiPort: settings.clashApiPort,
+          clashApiPort: clashPort,
           clashApiSecret: _clashSecret,
         );
         // Wait briefly for the service to reach connected state or Clash API readiness.
@@ -636,7 +665,10 @@ class EngineService {
           'Per-app proxy allow-list mode has no selected applications.',
         );
       }
-      final (ok, output) = await AndroidVpnChannel.checkConfig(configJson);
+      final reloadConfig = _clashPort == settings.clashApiPort
+          ? configJson
+          : withClashApiPort(configJson, _clashPort);
+      final (ok, output) = await AndroidVpnChannel.checkConfig(reloadConfig);
       if (!ok) {
         final message =
             'Configuration check failed${output.isEmpty ? '' : ':\n${_truncate(output, 800)}'}';
@@ -645,7 +677,7 @@ class EngineService {
       }
       try {
         await AndroidVpnChannel.reloadVpn(
-          configJson: configJson,
+          configJson: reloadConfig,
           perAppMode: settings.perAppMode,
           perAppList: settings.perAppList,
           nodeName: nodeName,
@@ -653,7 +685,7 @@ class EngineService {
           proxyMode: settings.proxyMode.name,
           notifyShowSpeed: settings.notifyShowSpeed,
           notifyShowNode: settings.notifyShowNode,
-          clashApiPort: settings.clashApiPort,
+          clashApiPort: _clashPort,
           clashApiSecret: _clashSecret,
         );
         appendLog('info', 'Routing configuration hot-reloaded', 'app');
@@ -684,7 +716,7 @@ class EngineService {
         proxyMode: settings.proxyMode.name,
         notifyShowSpeed: settings.notifyShowSpeed,
         notifyShowNode: settings.notifyShowNode,
-        clashApiPort: settings.clashApiPort,
+        clashApiPort: _clashPort,
         clashApiSecret: _clashSecret,
       );
     }

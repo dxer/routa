@@ -65,6 +65,7 @@ class AndroidVpnStatus {
     this.coreVersion,
     this.connectedAtEpochMs,
     this.proxyMode,
+    this.clashApiPort,
   });
 
   final String
@@ -73,6 +74,7 @@ class AndroidVpnStatus {
   final String? coreVersion;
   final int? connectedAtEpochMs;
   final String? proxyMode;
+  final int? clashApiPort;
 
   factory AndroidVpnStatus.fromMap(Map<dynamic, dynamic> map) =>
       AndroidVpnStatus(
@@ -81,7 +83,23 @@ class AndroidVpnStatus {
         coreVersion: map['coreVersion']?.toString(),
         connectedAtEpochMs: (map['connectedAt'] as num?)?.toInt(),
         proxyMode: map['proxyMode']?.toString(),
+        clashApiPort: (map['clashApiPort'] as num?)?.toInt(),
       );
+}
+
+/// The native Clash API port to adopt from a status event.
+///
+/// Disconnected/error/disconnecting snapshots come from persisted options of
+/// an older session, and a `connecting` snapshot can be persisted before the
+/// native start has moved a taken port. Only a confirmed connected session
+/// reports the port the running core actually owns.
+int? activeNativeClashPort(AndroidVpnStatus status) {
+  if (status.status != 'connected') {
+    return null;
+  }
+  final port = status.clashApiPort;
+  if (port == null || port < 1024 || port > 65535) return null;
+  return port;
 }
 
 class AndroidAppVersion {

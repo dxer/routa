@@ -5356,6 +5356,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'导出诊断日志'**
   String get export_diagnostic_logs_title;
+
+  /// No description provided for @native_vpn_service_crashed.
+  ///
+  /// In zh, this message translates to:
+  /// **'VPN 服务异常崩溃后已停止'**
+  String get native_vpn_service_crashed;
+
+  /// No description provided for @native_vpn_repeated_restart.
+  ///
+  /// In zh, this message translates to:
+  /// **'VPN 服务连续异常重启，已停止'**
+  String get native_vpn_repeated_restart;
 }
 
 class _AppLocalizationsDelegate
